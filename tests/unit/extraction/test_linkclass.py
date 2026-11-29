@@ -33,6 +33,9 @@ def kind(
         ("https://isaidub.com/dl/abc", "Download", K.CANDIDATE_DOWNLOAD),
         ("https://isaidub.com/x/abc", "Download 720p", K.CANDIDATE_DOWNLOAD),
         ("https://host.example/f/abc", "Direct Link", K.CANDIDATE_DOWNLOAD),
+        ("https://mirror.example/get/1", "\u2b07 Download Mirror 1", K.CANDIDATE_DOWNLOAD),
+        ("https://mirror.example/get/1", "[ Download Server 2 ]", K.CANDIDATE_DOWNLOAD),
+        ("https://host.example/f/abc", "Download the free antivirus now", K.EXTERNAL_NAVIGATION),
         ("https://isaidub.com/download/abc", None, K.INTERNAL_NAVIGATION),  # path alone: 0.4
         ("https://host.example/download/abc", None, K.EXTERNAL_NAVIGATION),  # external + path alone
         ("https://host.example/whatever", "Click here", K.EXTERNAL_NAVIGATION),

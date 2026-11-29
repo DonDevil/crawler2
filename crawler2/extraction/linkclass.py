@@ -70,9 +70,13 @@ _SHORTENERS = frozenset(
 _AD_PATH = re.compile(r"/(ads?|adserver|banners?|popunder|sponsor(ed)?)(/|$)")
 _TRACKER_PATH = re.compile(r"/(track(ing|er)?|pixel|beacon|analytics|collect)(/|$)")
 _DOWNLOAD_TEXT = re.compile(
-    r"^(?:(?:free |direct |fast |high speed |hd )?download(?: now| here| link| file| movie)?|"
-    r"direct link|dl link|mirror(?: \d+)?|download (?:\d{3,4}p|hd|sd|720p|1080p|480p)\b.*)$"
+    r"^(?:(?:free |direct |fast |hd )?download"
+    r"(?: (?:now|here|link|file|movie|mirror|server|button))*"
+    r"(?: \d{1,2})?|direct link|dl link|mirror(?: \d+)?|"
+    r"download (?:\d{3,4}p|hd|sd)\b.*)$"
 )
+_EDGE_SYMBOLS = re.compile(r"^[\W_]+|[\W_]+$")
+"""Arrows/emoji/punctuation around a button label ("⬇ Download Mirror 1") are not evidence."""
 _DOWNLOAD_SEGMENT = frozenset({"download", "downloads", "dl", "mirror", "getfile"})
 _DOWNLOAD_PARAMS = frozenset({"download", "dl", "file", "fid"})
 
@@ -149,7 +153,7 @@ def classify_link(
 
     # 3. Candidate download: needs a link on an allowed-domain page, a real anchor, and
     #    explicit download intent (anchor text) and/or a structural download segment.
-    text = " ".join((anchor_text or "").lower().split())
+    text = _EDGE_SYMBOLS.sub("", " ".join((anchor_text or "").lower().split()))
     score = 0.0
     if relation is LinkRelation.ANCHOR and source_internal:
         if text and len(text) <= 80 and _DOWNLOAD_TEXT.match(text):
