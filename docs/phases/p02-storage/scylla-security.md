@@ -70,3 +70,31 @@ node (`test_tablet_keyspaces_are_flagged`) passes on the live node; cause not in
 Create the new role/password, update `CRAWLER2_SCYLLA__PASSWORD` on each host, restart workers, then
 `ALTER ROLE … ` the old one out. Certificates: reissue with `provision-scylla-tls.sh` (same CA keeps
 clients valid; new CA means redistributing `ca.pem`), restart Scylla. Neither procedure was drilled.
+
+## Update 2026-11-29 (second Scylla-side session, execution host NitKit) — deployment state
+
+| Check | Result | Scope |
+|---|---|---|
+| Live `crawler2-scylla-1` | CQL `127.0.0.1:19042` only; `rpc_address: localhost`; **no authenticator, no TLS**; no `/etc/scylla/tls` | Docker/loopback, inspected, **not changed** |
+| `fs.aio-max-nr` | 65536 in use of 65536 (the one dev node) → a second Scylla cannot start | live |
+| Certificates | none existed. Generated in git-ignored `secrets/tls` (CA 5 y, server 1 y, SAN `NitKit, NitKit.local, localhost, scylla, 127.0.0.1, 192.168.2.3`); `openssl verify` OK | local file check only |
+| `Dhanush-Ubuntu` from NitKit | plain `Dhanush-Ubuntu` does not resolve (as before), but **`Dhanush-Ubuntu.local` resolves via mDNS to `192.168.2.192` and answers ping (~2 ms)**: same `192.168.2.0/24` LAN | LAN, ICMP only; no TCP/TLS/CQL test |
+| TLS + auth server behaviour | **not re-run** (that needs a second node; live node must not be stopped). The loopback results in the section above are from the earlier session and still stand | historical |
+| Overlay / health probe | unchanged; `docker compose config` valid earlier | config only |
+| NitKit LAN address | `192.168.2.3` on **Wi-Fi (DHCP)** — it can change; the certificate SAN and `SCYLLA_ADVERTISE_ADDR` must then be reissued. Prefer a DHCP reservation or Ethernet | — |
+
+**Cross-machine test: NOT performed. Exact blocker layer: the server side.** No TLS-enabled Scylla is
+listening on the LAN, and one cannot be started without (1) raising `fs.aio-max-nr` (needs root) and (2) the
+operator accepting a LAN-bound port with an unverified firewall (`ufw` not readable without sudo).
+Prepared, not run: `deploy/tls/run-isolated-tls-node.sh up` (throwaway node on its own volume, bound to one
+LAN IP, TLS + auth). The crawler-side host then runs the steps in `scylla-implementation.md` §6
+against `192.168.2.3:29042` with only `ca.pem` (copy `secrets/tls/ca.pem`; never the keys).
+
+### Isolated TLS node attempt (2026-11-29, NitKit, third Scylla-side session)
+
+`LAN_IP=192.168.2.3 deploy/tls/run-isolated-tls-node.sh up` was run once (certificates in git-ignored `secrets/tls`). The container started but
+Scylla aborted at startup: `Could not setup Async I/O: Resource temporarily unavailable. The required nr_event (1) exceeds the limit of request
+capacity in /proc/sys/fs/aio-max-nr (65536)` (`aio-nr` = 65536 = `aio-max-nr`, consumed by the live dev node). The container and its volume were
+removed; the live node stayed healthy throughout. **The cross-machine TLS test is therefore blocked by host configuration**: an administrator must run
+`sudo sysctl -w fs.aio-max-nr=1048576` (persist in `/etc/sysctl.d/`) before the isolated node can start. Nothing was exposed beyond the container's own
+brief `192.168.2.3:29042` proxy, which had no working Scylla behind it.

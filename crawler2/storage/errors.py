@@ -22,3 +22,10 @@ class ConflictError(StorageError):
 
 class SchemaError(StorageError):
     """The database schema is missing, outdated, or its history was tampered with."""
+
+
+class InvalidRecordError(StorageError, ValueError):
+    """A record is missing identity needed to store it (e.g. an empty partition-key value).
+
+    Raised before any write; never retry with the same input.
+    """

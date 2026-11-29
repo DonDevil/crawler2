@@ -35,3 +35,63 @@ Measured (isolated TLS+auth node, one connection, loopback, 300 records): write 
 
 Stable identities used elsewhere are unchanged: page = `UrlId` of the canonical URL, domain = canonical
 host, page version = `UrlId + body digest`; media links live in V005 (`media*` tables), not here.
+
+## V009 — Phase 3 fields (additive; V008 untouched)
+
+Execution host of every test: NitKit (Scylla-side); live dev node via Docker network, isolated keyspaces.
+
+| Phase 3 field (`NavigationRecord` / `Provenance`) | Stored in | Column | Representation |
+|---|---|---|---|
+| `status` (`TraversalStatus`, 7 values) | N1, N2, N3, N4 | `status` | exact enum value; **never collapsed** |
+| (derived) coarse bucket | N1–N4 | `final_status` | `completed/blocked/failed/stopped`, derived from `status` (success→completed; policy_blocked, budget_exhausted→blocked; fetch_failed, timeout→failed; redirect_loop, ssrf_blocked→stopped) |
+| `started_at`, `finished_at` (ISO-8601 strings) | N1 | `started_at`, `finished_at` | `timestamp` (UTC instant, ms precision). `""`→NULL; naive time → `InvalidRecordError` |
+| `recorded_at` (caller argument) | key of N1–N4 | `recorded_at` | must be tz-aware; the crawler passes the parsed `finished_at` |
+| `surface` | N1, N2, N3, N4 | `surface` | `http`/`browser` |
+| step `at` | N1 | inside `steps_json` | ISO string preserved verbatim, with all other step fields |
+| `link_kind`, `classification_confidence`, `strict_mode`, `resume_url`, `charged_url` | N1 only | same names | text / double |
+| `max_external_hops`, `mode`, `pending_url`, blocked fields, `link_class`, `chain_id` | N1 (as in V008) | unchanged | unchanged |
+
+Rows written under V008 read back with NULL in the new columns (`status is None` = "written before V009").
+
+Validation (before any write, `InvalidRecordError`): empty `link_id`, `origin_domain` or `origin_page_url`;
+naive `recorded_at`/`started_at`/`finished_at`; a non-URL page. An empty `chain_id` is **valid** (it is a
+clustering column; non-candidate provenance uses it).
+
+Identity/idempotency: superseded by V010 below (V008/V009 tables keyed `(link_id, recorded_at, chain_id)`).
+
+Contract gap found (crawler-side): `NavigationRecord.to_dict()` omits `provenance.charged_url` and
+`resume_url`. The repository reads the dataclass directly and stores both; consumers of `to_dict()` do not see them.
+
+## V010 — attempt identity (additive; V008/V009 untouched)
+
+**Problem fixed.** In V008/V009 the key was `(link_id, recorded_at, chain_id)`; `fetch_attempt_id` was only a column, so two different
+attempts of one link/chain completing in the same millisecond overwrote each other. A Scylla primary key cannot be altered, hence V010
+creates `navigation_by_link_v2`, `navigation_by_source_page_v2`, `navigation_by_domain_v2`, `navigation_blocked_by_domain_v2` with the same
+partition keys and ordering as N1–N4 and `attempt_id uuid` as the final clustering column:
+
+| Table | Partition | Clustering (newest first) |
+|---|---|---|
+| `navigation_by_link_v2` (N1, canonical, all fields) | `link_id` | `recorded_at DESC, attempt_id` |
+| `navigation_by_source_page_v2` (N2) | `(source_url_id, month)` | `recorded_at DESC, link_id, attempt_id` |
+| `navigation_by_domain_v2` (N3) | `(origin_domain, month, shard)` | `recorded_at DESC, link_id, attempt_id` |
+| `navigation_blocked_by_domain_v2` (N4, TTL 90 d) | `(origin_domain, month, shard)` | `recorded_at DESC, link_id, attempt_id` |
+
+`chain_id` is now a plain column (empty string valid) and no longer part of the key. Partition sizes are unchanged from N1–N4
+(partition keys identical; `attempt_id` only adds rows for genuinely distinct attempts).
+
+**`attempt_id`** = the crawler's `fetch_attempt_id` when supplied; otherwise a **deterministic UUIDv5** of
+`link_id, chain_id, recorded_at(ms), started_at, finished_at, status, pending_url, steps_json`. Never random: replaying the same
+record (same `recorded_at`) rewrites the same rows; two different records or attempts, even within one millisecond, are different rows.
+Production writes should always pass `fetch_attempt_id`; the derived id exists so a missing id can never cause an overwrite or a duplicate.
+Replaying an attempt with a *different* `recorded_at` is a different row — the caller must keep the original completion time.
+
+**Migration sequence / existing data.** V008 → V009 → V010, all additive; nothing is dropped or copied. The repository **writes only the `_v2`
+tables** and **reads both generations** (legacy rows have `attempt_id = None`, and `status = None` if they predate V009).
+Retiring the legacy tables is a separate, reviewed future migration after they are verified empty. None of V008–V010 has been
+applied to the live `crawler2` keyspace (operator runs `crawler2-storage migrate`; until then `ScyllaStorage.open` refuses the older schema).
+
+`finished_at` is optional in the repository (NULL = unknown): the key depends on `recorded_at`, which is mandatory and tz-aware;
+`finished_at` is stored when present, and must carry a timezone.
+
+Why N1-only for provenance fields: they are read when one traversal is inspected (by link / attempt), not used to select or order lists;
+the list tables (N2–N4) carry only what a list row needs (`status`, `surface`, coarse status, urls, hops).

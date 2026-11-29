@@ -26,6 +26,7 @@ EXPECTED_TTL = {
     "feedback_evidence": TTL_90D,
     "feedback_sources": TTL_90D,
     "navigation_blocked_by_domain": TTL_90D,
+    "navigation_blocked_by_domain_v2": TTL_90D,
 }
 # One row per key, overwritten in place; the TTL only expires abandoned keys. TWCS
 # would keep the overwritten cells of every window, so these stay size-tiered.

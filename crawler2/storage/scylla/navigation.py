@@ -1,8 +1,9 @@
-"""Durable NavigationRecord storage (V008, N1-N4). See docs/phases/p02-storage/navigation.md.
+"""Durable NavigationRecord storage (V008-V010, N1-N4). See docs/phases/p02-storage/navigation.md.
 
 Input is the crawler's own ``NavigationRecord`` (``crawler2.crawlers.policy``); this module adds
 no competing model. ``record`` is an idempotent upsert keyed by
-(``link_id``, ``recorded_at``, ``chain_id``): replaying the same record converges to the same rows.
+(``link_id``, ``recorded_at``, ``attempt_id``) (V010): replaying the same record converges to the
+same rows and different attempts never share one. Reads also return legacy V008/V009 rows.
 The caller supplies ``recorded_at`` (the traversal's completion time), never "now" inside the
 repository, so a retried write cannot create a second row.
 """
@@ -10,14 +11,17 @@ repository, so a retried write cannot create a second row.
 from __future__ import annotations
 
 import json
+import uuid
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 from antipiracy_contracts.ids import FetchAttemptId, UrlId
 from antipiracy_contracts.urls import CanonicalUrl, canonicalize_url
+from cassandra.query import BoundStatement
 
-from crawler2.crawlers.policy import NavigationRecord
+from crawler2.crawlers.policy import NavigationRecord, TraversalStatus
+from crawler2.storage.errors import InvalidRecordError
 from crawler2.storage.layout import NAVIGATION_SHARDS, month_bucket, months_back, shard_of_text
 from crawler2.storage.scylla.session import Consistency, ScyllaSession, utc
 
@@ -25,51 +29,123 @@ AUTH = Consistency.AUTHORITATIVE_WRITE
 EC = Consistency.EVENTUAL_READ
 STRONG = Consistency.STRONG_READ
 
-_BY_LINK = (
-    "INSERT INTO {ks}.navigation_by_link (link_id, recorded_at, chain_id, origin_domain, "
-    "origin_page_url, link_url, link_class, mode, max_external_hops, external_hops_consumed, "
-    "last_fetched_url, final_status, stop_reason, blocked_source_url, blocked_url, "
-    "blocked_domain, blocked_verdict, pending_url, steps_json, fetch_attempt_id) "
-    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+_COLS_LINK = (
+    "link_id, recorded_at, attempt_id, chain_id, origin_domain, origin_page_url, link_url, "
+    "link_class, mode, max_external_hops, external_hops_consumed, last_fetched_url, final_status, "
+    "status, stop_reason, blocked_source_url, blocked_url, blocked_domain, blocked_verdict, "
+    "pending_url, steps_json, fetch_attempt_id, started_at, finished_at, surface, link_kind, "
+    "classification_confidence, strict_mode, resume_url, charged_url"
 )
-_BY_SOURCE = (
-    "INSERT INTO {ks}.navigation_by_source_page (source_url_id, month, recorded_at, link_id, "
-    "chain_id, origin_domain, link_url, link_class, final_status, stop_reason, "
-    "last_fetched_url, external_hops_consumed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+_COLS_SOURCE = (
+    "source_url_id, month, recorded_at, link_id, attempt_id, chain_id, origin_domain, link_url, "
+    "link_class, final_status, status, surface, stop_reason, last_fetched_url, "
+    "external_hops_consumed"
 )
-_BY_DOMAIN = (
-    "INSERT INTO {ks}.navigation_by_domain (origin_domain, month, shard, recorded_at, link_id, "
-    "chain_id, origin_page_url, link_url, link_class, final_status, stop_reason, "
-    "last_fetched_url, external_hops_consumed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+_COLS_DOMAIN = (
+    "origin_domain, month, shard, recorded_at, link_id, attempt_id, chain_id, origin_page_url, "
+    "link_url, link_class, final_status, status, surface, stop_reason, last_fetched_url, "
+    "external_hops_consumed"
 )
-_BLOCKED = (
-    "INSERT INTO {ks}.navigation_blocked_by_domain (origin_domain, month, shard, recorded_at, "
-    "link_id, chain_id, origin_page_url, blocked_source_url, blocked_url, blocked_domain, "
-    "blocked_verdict, stop_reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+_COLS_BLOCKED = (
+    "origin_domain, month, shard, recorded_at, link_id, attempt_id, chain_id, origin_page_url, "
+    "blocked_source_url, blocked_url, blocked_domain, blocked_verdict, stop_reason, status, surface"
 )
-_GET_LINK = "SELECT * FROM {ks}.navigation_by_link WHERE link_id = ? LIMIT ?"
-_GET_SOURCE = (
-    "SELECT * FROM {ks}.navigation_by_source_page WHERE source_url_id = ? AND month = ? LIMIT ?"
-)
-_GET_DOMAIN = (
-    "SELECT * FROM {ks}.navigation_by_domain "
-    "WHERE origin_domain = ? AND month = ? AND shard = ? LIMIT ?"
-)
-_GET_BLOCKED = (
-    "SELECT * FROM {ks}.navigation_blocked_by_domain "
-    "WHERE origin_domain = ? AND month = ? AND shard = ? LIMIT ?"
-)
+
+
+def _insert(table: str, cols: str) -> str:
+    marks = ", ".join("?" * len(cols.split(",")))
+    return f"INSERT INTO {{ks}}.{table} ({cols}) VALUES ({marks})"
+
+
+_BY_LINK = _insert("navigation_by_link_v2", _COLS_LINK)
+_BY_SOURCE = _insert("navigation_by_source_page_v2", _COLS_SOURCE)
+_BY_DOMAIN = _insert("navigation_by_domain_v2", _COLS_DOMAIN)
+_BLOCKED = _insert("navigation_blocked_by_domain_v2", _COLS_BLOCKED)
+
+# Reads cover both generations: V10 (`_v2`, written now) and V8/V9 (legacy, no longer written).
+_LINK_TABLES = ("navigation_by_link_v2", "navigation_by_link")
+_SOURCE_TABLES = ("navigation_by_source_page_v2", "navigation_by_source_page")
+_DOMAIN_TABLES = ("navigation_by_domain_v2", "navigation_by_domain")
+_BLOCKED_TABLES = ("navigation_blocked_by_domain_v2", "navigation_blocked_by_domain")
+_GET_LINK = "SELECT * FROM {{ks}}.{t} WHERE link_id = ? LIMIT ?"
+_GET_SOURCE = "SELECT * FROM {{ks}}.{t} WHERE source_url_id = ? AND month = ? LIMIT ?"
+_GET_DOMAIN = "SELECT * FROM {{ks}}.{t} WHERE origin_domain = ? AND month = ? AND shard = ? LIMIT ?"
+
+_ATTEMPT_NS = uuid.UUID("7f1d8c40-5a52-4c37-9b0e-3c6f2f6b1a11")
+
+
+def attempt_identity(
+    record: NavigationRecord, recorded_at: datetime, fetch_attempt_id: FetchAttemptId | None
+) -> uuid.UUID:
+    """Key component that separates attempts. Deterministic: a replay maps to the same row.
+
+    The crawler's ``fetch_attempt_id`` wins. Without one, a UUIDv5 of the record's identity and
+    content is used (never random), so replaying the same record stays idempotent while two
+    different records of one link/chain/millisecond stay distinct.
+    """
+    if fetch_attempt_id is not None:
+        return fetch_attempt_id.uuid
+    p = record.provenance
+    material = "\x1f".join(
+        (
+            p.link_id,
+            p.chain_id,
+            recorded_at.astimezone(UTC).isoformat(timespec="milliseconds"),
+            record.started_at,
+            record.finished_at,
+            TraversalStatus(record.status).value,
+            record.pending_url or "",
+            _steps_json(record),
+        )
+    )
+    return uuid.uuid5(_ATTEMPT_NS, material)
+
+
+_COARSE = {
+    TraversalStatus.SUCCESS: "completed",
+    TraversalStatus.POLICY_BLOCKED: "blocked",
+    TraversalStatus.BUDGET_EXHAUSTED: "blocked",
+    TraversalStatus.FETCH_FAILED: "failed",
+    TraversalStatus.TIMEOUT: "failed",
+    TraversalStatus.REDIRECT_LOOP: "stopped",
+    TraversalStatus.SSRF_BLOCKED: "stopped",
+}
 
 
 def final_status(record: NavigationRecord) -> str:
-    """completed | blocked | failed | stopped: derived from the crawler's own fields."""
-    if record.stop_reason is None:
-        return "completed"
-    if record.blocked_url is not None:
-        return "blocked"
-    if record.pending_url is not None or record.stop_reason == "transport_failure":
-        return "failed"
-    return "stopped"
+    """Coarse bucket (completed | blocked | failed | stopped) derived from the exact status.
+
+    Lossy by design; the exact value is stored separately as ``status``.
+    """
+    return _COARSE[TraversalStatus(record.status)]
+
+
+def parse_instant(value: str, field: str) -> datetime | None:
+    """ISO-8601 string from the crawler -> aware UTC datetime. '' -> None; naive -> error.
+
+    A naive time is refused rather than guessed: the producer always emits an offset.
+    """
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError as exc:
+        raise InvalidRecordError(f"{field} is not ISO-8601: {value!r}") from exc
+    if parsed.tzinfo is None:
+        raise InvalidRecordError(f"{field} has no timezone offset: {value!r}")
+    return parsed.astimezone(UTC)
+
+
+def validate(record: NavigationRecord) -> None:
+    """Identity required to store the record; raises ``InvalidRecordError`` before any write."""
+    p = record.provenance
+    for name, value in (
+        ("link_id", p.link_id),
+        ("origin_domain", p.origin_domain),
+        ("origin_page_url", p.origin_page_url),
+    ):
+        if not value or not value.strip():
+            raise InvalidRecordError(f"navigation record has an empty {name}")
 
 
 @dataclass(frozen=True, slots=True)
@@ -84,6 +160,7 @@ class NavigationRow:
     link_url: str | None
     link_class: str | None
     final_status: str | None
+    status: str | None
     stop_reason: str | None
     last_fetched_url: str | None
     external_hops_consumed: int | None
@@ -91,6 +168,23 @@ class NavigationRow:
     blocked_domain: str | None
     blocked_verdict: str | None
     steps: tuple[dict[str, Any], ...]
+    surface: str | None = None
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+    link_kind: str | None = None
+    classification_confidence: float | None = None
+    strict_mode: str | None = None
+    resume_url: str | None = None
+    charged_url: str | None = None
+    pending_url: str | None = None
+    mode: str | None = None
+    max_external_hops: int | None = None
+    fetch_attempt_id: str | None = None
+    attempt_id: str | None = None
+
+
+def _instant(value: datetime | None) -> datetime | None:
+    return None if value is None else utc(value)
 
 
 def _row(r: Any) -> NavigationRow:
@@ -107,6 +201,7 @@ def _row(r: Any) -> NavigationRow:
         link_url=get("link_url"),
         link_class=get("link_class"),
         final_status=get("final_status"),
+        status=get("status"),
         stop_reason=get("stop_reason"),
         last_fetched_url=get("last_fetched_url"),
         external_hops_consumed=get("external_hops_consumed"),
@@ -114,6 +209,19 @@ def _row(r: Any) -> NavigationRow:
         blocked_domain=get("blocked_domain"),
         blocked_verdict=get("blocked_verdict"),
         steps=tuple(json.loads(steps)) if steps else (),
+        surface=get("surface"),
+        started_at=_instant(get("started_at")),
+        finished_at=_instant(get("finished_at")),
+        link_kind=get("link_kind"),
+        classification_confidence=get("classification_confidence"),
+        strict_mode=get("strict_mode"),
+        resume_url=get("resume_url"),
+        charged_url=get("charged_url"),
+        pending_url=get("pending_url"),
+        mode=get("mode"),
+        max_external_hops=get("max_external_hops"),
+        fetch_attempt_id=str(get("fetch_attempt_id")) if get("fetch_attempt_id") else None,
+        attempt_id=str(get("attempt_id")) if get("attempt_id") else None,
     )
 
 
@@ -128,6 +236,7 @@ def _steps_json(record: NavigationRecord) -> str:
                 "status": s.status,
                 "external": s.external,
                 "hops_consumed": s.hops_consumed,
+                "at": s.at,
             }
             for s in record.steps
         ],
@@ -152,108 +261,96 @@ class ScyllaNavigationRepository:
         recorded_at: datetime,
         fetch_attempt_id: FetchAttemptId | None = None,
     ) -> None:
-        """Persist one finished (or stopped) traversal. Idempotent; raises on any failure."""
+        """Persist one finished (or stopped) traversal. Idempotent; raises on any failure.
+
+        Row identity is ``(link_id, recorded_at, attempt_id)`` (see ``attempt_identity``): the same
+        attempt replayed with the same ``recorded_at`` rewrites identical rows; different attempts
+        never share a row, even within one millisecond.
+        """
+        validate(record)
+        if recorded_at.tzinfo is None:
+            raise InvalidRecordError("recorded_at must be timezone-aware")
         s, p = self._s, record.provenance
-        status = final_status(record)
+        started = parse_instant(record.started_at, "started_at")
+        finished = parse_instant(record.finished_at, "finished_at")
+        exact = TraversalStatus(record.status).value
+        coarse = final_status(record)
+        recorded_at = recorded_at.astimezone(UTC)
+        attempt = attempt_identity(record, recorded_at, fetch_attempt_id)
         month = month_bucket(recorded_at)
         shard = shard_of_text(p.link_id, NAVIGATION_SHARDS)
         source_id = source_page_id(p.origin_page_url).uuid
-        domain = p.origin_domain
-        link_class = p.link_class.value if hasattr(p.link_class, "value") else str(p.link_class)
+        verdict = record.blocked_verdict.value if record.blocked_verdict else None
+        common = {
+            "link_id": p.link_id,
+            "recorded_at": recorded_at,
+            "attempt_id": attempt,
+            "chain_id": p.chain_id,
+            "origin_domain": p.origin_domain,
+            "origin_page_url": p.origin_page_url,
+            "link_url": p.link_url,
+            "link_class": p.link_class.value,
+            "final_status": coarse,
+            "status": exact,
+            "surface": record.surface,
+            "stop_reason": record.stop_reason,
+            "last_fetched_url": record.last_fetched_url,
+            "external_hops_consumed": record.external_hops_consumed,
+            "month": month,
+            "shard": shard,
+            "source_url_id": source_id,
+        }
+        link_only = {
+            "mode": record.mode.value,
+            "max_external_hops": record.max_external_hops,
+            "blocked_source_url": record.blocked_source_url,
+            "blocked_url": record.blocked_url,
+            "blocked_domain": record.blocked_domain,
+            "blocked_verdict": verdict,
+            "pending_url": record.pending_url,
+            "steps_json": _steps_json(record),
+            "fetch_attempt_id": fetch_attempt_id.uuid if fetch_attempt_id else None,
+            "started_at": started,
+            "finished_at": finished,
+            "link_kind": p.link_kind,
+            "classification_confidence": p.classification_confidence,
+            "strict_mode": p.strict_mode,
+            "resume_url": p.resume_url,
+            "charged_url": p.charged_url,
+        }
+        values = {**common, **link_only}
+
+        def row(cql: str, cols: str) -> BoundStatement:
+            return s.bind(cql, AUTH, tuple(values[c.strip()] for c in cols.split(",")))
+
         statements = [
-            s.bind(
-                _BY_LINK,
-                AUTH,
-                (
-                    p.link_id,
-                    recorded_at,
-                    p.chain_id,
-                    domain,
-                    p.origin_page_url,
-                    p.link_url,
-                    link_class,
-                    record.mode.value,
-                    record.max_external_hops,
-                    record.external_hops_consumed,
-                    record.last_fetched_url,
-                    status,
-                    record.stop_reason,
-                    record.blocked_source_url,
-                    record.blocked_url,
-                    record.blocked_domain,
-                    record.blocked_verdict.value if record.blocked_verdict else None,
-                    record.pending_url,
-                    _steps_json(record),
-                    fetch_attempt_id.uuid if fetch_attempt_id else None,
-                ),
-            ),
-            s.bind(
-                _BY_SOURCE,
-                AUTH,
-                (
-                    source_id,
-                    month,
-                    recorded_at,
-                    p.link_id,
-                    p.chain_id,
-                    domain,
-                    p.link_url,
-                    link_class,
-                    status,
-                    record.stop_reason,
-                    record.last_fetched_url,
-                    record.external_hops_consumed,
-                ),
-            ),
-            s.bind(
-                _BY_DOMAIN,
-                AUTH,
-                (
-                    domain,
-                    month,
-                    shard,
-                    recorded_at,
-                    p.link_id,
-                    p.chain_id,
-                    p.origin_page_url,
-                    p.link_url,
-                    link_class,
-                    status,
-                    record.stop_reason,
-                    record.last_fetched_url,
-                    record.external_hops_consumed,
-                ),
-            ),
+            row(_BY_LINK, _COLS_LINK),
+            row(_BY_SOURCE, _COLS_SOURCE),
+            row(_BY_DOMAIN, _COLS_DOMAIN),
         ]
         if record.blocked_url is not None:
-            statements.append(
-                s.bind(
-                    _BLOCKED,
-                    AUTH,
-                    (
-                        domain,
-                        month,
-                        shard,
-                        recorded_at,
-                        p.link_id,
-                        p.chain_id,
-                        p.origin_page_url,
-                        record.blocked_source_url,
-                        record.blocked_url,
-                        record.blocked_domain,
-                        record.blocked_verdict.value if record.blocked_verdict else None,
-                        record.stop_reason,
-                    ),
-                )
-            )
+            statements.append(row(_BLOCKED, _COLS_BLOCKED))
         # Up to four rows in four partitions: a small logged batch, applied all-or-nothing.
         s.execute(s.logged_batch(statements, AUTH))
 
-    # --- reads -------------------------------------------------------------------------------
+    # --- reads (V10 tables first, then legacy V8/V9 rows) --------------------------------------
+
+    def _read(
+        self, cql: str, tables: tuple[str, ...], consistency: Consistency, args: tuple[Any, ...]
+    ) -> list[NavigationRow]:
+        rows: list[NavigationRow] = []
+        for table in tables:
+            rows.extend(
+                _row(r)
+                for r in self._s.execute(self._s.bind(cql.format(t=table), consistency, args))
+            )
+        return rows
 
     def by_link(self, link_id: str, *, limit: int = 20) -> list[NavigationRow]:
-        """Traversals of one link, newest first (N1). Read-after-write (STRONG)."""
-        return [_row(r) for r in self._s.execute(self._s.bind(_GET_LINK, STRONG, (link_id, limit)))]
+        """Attempts of one link, newest first (N1), both generations. Read-after-write."""
+        rows = self._read(_GET_LINK, _LINK_TABLES, STRONG, (link_id, limit))
+        rows.sort(key=lambda r: r.recorded_at, reverse=True)
+        return rows[:limit]
 
     def latest(self, link_id: str) -> NavigationRow | None:
         rows = self.by_link(link_id, limit=1)
@@ -267,11 +364,9 @@ class ScyllaNavigationRepository:
         for month in months_back(newest, oldest):
             if len(out) >= limit:
                 break
-            rows = self._s.execute(
-                self._s.bind(_GET_SOURCE, EC, (source_id, month, limit - len(out)))
-            )
-            out.extend(_row(r) for r in rows)
-        return out
+            out.extend(self._read(_GET_SOURCE, _SOURCE_TABLES, EC, (source_id, month, limit)))
+        out.sort(key=lambda r: (r.recorded_at, r.link_id), reverse=True)
+        return out[:limit]
 
     def for_domain(
         self,
@@ -282,12 +377,13 @@ class ScyllaNavigationRepository:
         limit: int = 200,
         blocked_only: bool = False,
     ) -> list[NavigationRow]:
-        """Traversals (or only blocked ones, N4) of a domain, newest first, merged across shards."""
-        cql = _GET_BLOCKED if blocked_only else _GET_DOMAIN
+        """Attempts (or only blocked ones, N4) of a domain, newest first, merged across shards."""
+        tables = _BLOCKED_TABLES if blocked_only else _DOMAIN_TABLES
         merged: list[NavigationRow] = []
         for month in months_back(newest, oldest):
             statements = [
-                self._s.bind(cql, EC, (domain, month, shard, limit))
+                self._s.bind(_GET_DOMAIN.format(t=table), EC, (domain, month, shard, limit))
+                for table in tables
                 for shard in range(NAVIGATION_SHARDS)
             ]
             for result in self._s.execute_many(statements):
