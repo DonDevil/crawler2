@@ -5,7 +5,7 @@ model is introduced; `ScyllaNavigationRepository.record(record, recorded_at=…)
 The persisted field set is exactly what the dataclasses carry (link_id, chain_id, origin domain/page,
 link url/class, mode, hop budget and consumption, steps, blocked source/destination/verdict, stop reason,
 pending url) plus a derived `final_status` (`completed | blocked | failed | stopped`) and an optional
-`fetch_attempt_id`. If F15 renames fields, change `navigation.py` only.
+`fetch_attempt_id`. If the crawler-side workstream renames fields, change `navigation.py` only.
 
 ## Access patterns → tables
 

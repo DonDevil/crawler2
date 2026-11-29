@@ -1,5 +1,11 @@
 # Scylla authentication, TLS and two-machine deployment
 
+> Workstream: Scylla-side. Execution host of every test below: **NitKit** (i5-11400H). Target service:
+> a local throwaway Scylla on NitKit (loopback) and the local dev node. The intended database host is
+> `Dhanush-Ubuntu`; **nothing was deployed or tested there and no cross-machine test was performed.**
+> (Originally labelled "A15" from the assignment prompt; that label was wrong. See
+> `workspace/project/machine-and-workstream-reference.md`.)
+
 Status legend: **Tested** = executed against a live Scylla; **Impl** = code written, not run end-to-end;
 **Open** = not done.
 
@@ -34,7 +40,7 @@ Startup checklist on the DB host: (1) `sysctl fs.aio-max-nr` ≥ 1048576 persist
 (4) `crawler2-storage migrate`, (5) create the app role (security.md §2.1), (6) drop/disable
 the default `cassandra` superuser, (7) firewall tcp/9042 from crawler hosts only.
 
-## What was tested (isolated single node, loopback, 2026-11-29)
+## What was tested (execution host NitKit; isolated single node; loopback only; 2026-11-29)
 
 | Check | Result |
 |---|---|

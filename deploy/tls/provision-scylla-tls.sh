@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Generates a private CA and a Scylla server certificate for the database host (A15).
+# Generates a private CA and a Scylla server certificate for the database host (run it ON the host that will run Scylla).
 # Output: ./secrets/tls/{ca.pem,ca.key,scylla.pem,scylla.key}  (git-ignored, key files 0600/0640)
 #
 #   SCYLLA_TLS_NAMES="scylla,localhost" SCYLLA_TLS_IPS="127.0.0.1,192.168.2.3" \
