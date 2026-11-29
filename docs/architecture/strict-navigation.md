@@ -1,8 +1,8 @@
 # Strict navigation (Internal / External Strict Mode)
 
-Current-state description. Status: **off by default**; implemented on the HTTP, Tor and browser
-fetch paths, link admission and the Redis task lifecycle. Persistence of `NavigationRecord` in
-Scylla is **not** implemented (contract only, below).
+Current-state description (authoritative for strict navigation). Status: **off by default**; implemented on
+the HTTP, Tor and browser fetch paths, link admission and the Redis task lifecycle. Persistence of
+`NavigationRecord` is **not** connected; read [Known limitations](#known-limitations-and-open-dependencies).
 
 ## Flow
 
@@ -81,85 +81,89 @@ used; the **worker's configured policy is authoritative**. JSON form: `to_json()
 
 ## Redis task lifecycle
 
-`Admission.context = TaskContext(key=link_id, payload=Provenance.to_json())`.
+A candidate download is admitted with `TaskContext(key=link_id, payload=Provenance.to_json())`; the frontier
+stores it opaquely, returns it on `claim`, and the worker writes the evolved provenance back on `fail`/`defer`
+so a retry resumes at the failed hop without resetting or double-charging the budget. Mechanics (task ids,
+Lua arguments, crash semantics): [frontier.md](frontier.md#per-task-context-strict-navigation).
+External destinations are never admitted as tasks; ordinary tasks carry no context.
 
-1. admit: task id `url_id~sha256(link_id)[:16]` (plain tasks keep `url_id`); same link → `duplicate`/`merged`,
-   same URL with another link → a separate task. Payload stored in the task hash field `ctx`.
-2. claim: `Claim.context` (payload), `Claim.task_id`, `Claim.url_id` (real URL id).
-3. runtime: parses the context (unreadable → `policy_blocked`, never run unrestricted); request URL is
-   `provenance.resume_url or claim.url`.
-4. fetch evolves the provenance (hops consumed, `charged_url`) and returns it in `FetchResult.navigation`.
-5. `fail`/`defer` write `navigation.resume_provenance()` back (`context=`); a retry therefore continues at
-   the failed hop with the consumed hops and does not charge that hop again. Only the lease owner can
-   write it (stale tokens are ignored).
-6. crash/lease expiry: the context as of the **last write** survives; hops spent inside the crashed attempt
-   are not persisted, so the retry re-walks the chain from the last persisted state (same `link_id`,
-   same ceiling; the budget is never larger, but progress inside a crashed attempt is repeated).
-7. external destinations are never admitted as tasks; ordinary crawling is unaffected (no context, no extra
-   Redis round trip: one extra `HSET` only for contextual tasks).
+## Browser enforcement
 
-## Browser enforcement (`crawlers/browser.py`)
-
-With a policy, each fetch gets a **dedicated Chromium context** (`BrowserPool.page(setup=…)`): hooks are
-installed on the context **before any page exists**, so popups and new tabs are covered from their first
-request; `service_workers="block"`; `accept_downloads=False` (a download-starting navigation is still
-gated as a navigation); the context is closed after the fetch.
-
-* Every request passes SSRF and the policy before it leaves the browser (`route.abort("blockedbyclient")`
-  otherwise). Main-frame navigations (initial, redirects, JS `location`, meta refresh, popups, new tabs)
-  are charged via `NavigationTracker.check`; everything else (scripts, XHR, images, sub-frames,
-  websockets) is screened read-only: in-scope hosts, plus, during a candidate traversal, the destination's
-  own host. Third-party sub-resources are blocked.
-* **Redirects**: Chromium follows redirects after `route.continue_()` *without* calling the route again
-  (verified; this also affects the non-strict browser path, see Known limitations). In strict mode the
-  response is fetched with `max_redirects=0`: a sub-resource chain is followed hop by hop with every hop
-  screened; a main-frame redirect is aborted and re-issued as a new policy-checked `goto` of the target.
-* **Popups**: a popup's first request has no frame yet and is treated as a new page's main-frame
-  navigation. Ad/tracker/shortener-looking popups are blocked even inside a traversal
-  (`popup_not_candidate_download`); a non-ad popup is allowed only for a candidate traversal and is
-  charged. A popup's own redirect chain is not followed (the popup is closed).
-* Result: a refused or exhausted main navigation is `policy_blocked` / `redirect_budget_exhausted`;
-  a script-initiated navigation blocked *after* the page loaded leaves the page result `ok` with the block
-  recorded in `NavigationRecord`.
+Same `NavigationPolicy`/`NavigationTracker` as HTTP, enforced before any request leaves Chromium: a dedicated
+context per strict fetch with hooks installed before any page exists (so popups/new tabs are covered from their
+first request), service workers blocked, every request gated by SSRF + policy, redirects followed by the crawler
+rather than by Chromium. Implementation details and the Chromium redirect limitation:
+[fetch-workers.md](fetch-workers.md#browser-strict-navigation-enforcement). A refused or exhausted main
+navigation is `policy_blocked` / `redirect_budget_exhausted`; a script navigation blocked *after* the page loaded
+leaves the page result `ok` with the block recorded in the `NavigationRecord`.
 
 ## Configuration
 
-```
-CRAWLER2_WORKERS__FETCH__STRICT__MODE=internal_strict|external_strict    # unset = off
-CRAWLER2_WORKERS__FETCH__STRICT__ALLOWED_DOMAINS=isaidub.com,isaidub.net
-CRAWLER2_WORKERS__FETCH__STRICT__MAX_EXTERNAL_REDIRECT_HOPS=3            # external_strict only
-CRAWLER2_WORKERS__FETCH__SSRF_ALLOWED_NETWORKS=192.168.29.136/32         # local test only; refused when environment=prod
-```
-Read once at process start by `crawler2-worker` (http, tor and browser pools) and `crawler2-discover admit`;
-**restart workers and the admission process after a change**, and set the same values on both (the
-admission copy only stamps `strict_mode`/ceiling into provenance; the worker's value is what is enforced).
-The mode needs ≥ 1 allowed domain (validated at start).
+Variables, examples and restart rules live in one place: [usage.md](../../usage.md#strict-navigation-optional).
+Settings are static (read at process start); the worker's configured policy is authoritative, the admission
+process only stamps `strict_mode`/ceiling into provenance for audit.
 
-## `NavigationRecord` (`FetchResult.navigation`, `to_dict()`)
+## `NavigationRecord` (`FetchResult.navigation`, `to_dict()` v1)
 
-Crawler-side persistence contract (JSON-safe, `v: 1`); **no Scylla schema exists for it yet** — the table
-design is to be agreed with the Scylla owner. Fields: identity `link_id` (primary key candidate with
-`started_at`), `origin_domain`, `origin_page_url`, `link_url`, `link_class`, `link_kind`,
-`classification_confidence`, `chain_id`; policy `mode`, `max_external_hops`, `external_hops_consumed`;
-`surface` (`http`|`browser`); `status` (`success`, `budget_exhausted`, `policy_blocked`, `fetch_failed`,
-`timeout`, `redirect_loop`, `ssrf_blocked`); `stop_reason`; `last_fetched_url`; `blocked`
-`{source_url, destination_url, source_domain, destination_domain, verdict}`; `pending_url`;
-`started_at`, `finished_at`; `steps[]` `{url, disposition (fetched|blocked|failed), verdict, reason,
-status, external, hops_consumed, at}` (≤ 300). A blocked destination has `status=null` and is never marked
-fetched. Needed for retries: `provenance` + `pending_url`/`last_fetched_url` (already carried by the Redis
-context). Needed for audit: everything above. Link-admission blocks (links never queued) are only logged and
-counted today.
+Crawler-side contract (`crawlers/policy.py`). Current fields:
 
-## Known limitations
+| Group | Fields |
+|---|---|
+| identity | `provenance.link_id` (stable), `provenance.chain_id` (= `link_id` for admission-created candidates, `""` otherwise), `provenance.origin_domain`, `origin_page_url`, `link_url`, `link_class`, `link_kind`, `classification_confidence` |
+| policy | `mode`, `max_external_hops`, `provenance.external_hops_consumed`, `provenance.strict_mode`, `provenance.max_external_hops` (admission-time copy) |
+| outcome | `status` ∈ `success`, `budget_exhausted`, `policy_blocked`, `fetch_failed`, `timeout`, `redirect_loop`, `ssrf_blocked`; `stop_reason` (None = chain ended normally; else e.g. `external_hop_budget_exhausted`, `external_not_permitted`, `external_not_candidate_download`, `popup_not_candidate_download`, `external_subrequest_not_permitted`, `invalid_or_unsupported_url`, `redirect_loop`, `ssrf_blocked`, `transport_failure`) |
+| evidence | `last_fetched_url`, `blocked_source_url`/`blocked_url`/`blocked_source_domain`/`blocked_domain`/`blocked_verdict` (the **first** block), `pending_url` (approved, never answered), `steps[]` ≤ 300 `{url, disposition fetched\|blocked\|failed, verdict, reason, status, external, hops_consumed, at}` |
+| time / surface | `started_at`, `finished_at` (UTC ISO-8601, ms), `surface` `http`\|`browser` |
+| resume (provenance) | `charged_url`, `resume_url` — carried in the Redis task context and, since the persistence integration, also in `to_dict()` |
 
-* Not persisted (Scylla), no Control Center fields, settings are static (restart).
-* Candidate classification is conservative and evidence-limited (anchor text, URL, scope); JS-generated links
-  and countdown flows are not interpreted; a missed candidate is simply not followed.
-* A crash loses hops spent inside the crashed attempt (re-walked on retry); a timeout produced by the runtime
-  (not the fetcher) writes no progress.
-* Browser: SSRF is a check, not a pin (Chromium resolves again); strict mode fetches documents through
-  Playwright's request API (`route.fetch`), so strict browser fetches are slower and use Playwright's network
-  stack for the HTTP exchange; popup redirect chains are not followed; Selenium is not implemented.
-* **Pre-existing, outside strict mode**: because Chromium does not re-route redirect hops after
-  `route.continue_()`, the *non-strict* browser path's SSRF check sees only the first URL of a redirect chain.
-  Not changed here; recorded for follow-up.
+Semantics: one record per fetch **attempt** (a retried traversal yields one record per attempt, same `link_id`);
+a blocked destination has no `status` and is never marked fetched; `status=success` means the chain ended without
+a policy/transport stop (an HTTP error page at the end is `fetch_failed`). `to_dict()` is JSON-safe and is the
+serialisation boundary; `Provenance.to_json()` is the (separate, smaller) task-context form.
+
+### Persistence status
+
+Store: `ScyllaStorage.navigation` (`ScyllaNavigationRepository`, schema V008–V010; design and attempt identity:
+[p02-storage/navigation.md](../phases/p02-storage/navigation.md)).
+
+| Step | State |
+|---|---|
+| `StorageRecorder.record` → `navigation.record(result.navigation, recorded_at=<record.finished_at, tz kept>, fetch_attempt_id=attempt.fetch_attempt_id)` after the attempt is stored; only when `result.navigation` is not None; `build_recorder` passes `storage.navigation` | **Implemented** |
+| Call semantics (attempt id, own completion time, timezone, no call without navigation / for non-attempts, error handling, `to_dict()` includes `resume_url`/`charged_url`) | **Unit-tested** (`tests/unit/crawlers/test_recorder_navigation.py`, fake store) |
+| Real Scylla (test keyspace, Docker network of one host): exact `status` and all Phase 3 fields read back, same-attempt replay converges, distinct attempts at the same millisecond both survive | **Integration-tested** (`tests/integration/crawlers/test_navigation_persistence.py`, `tests/integration/storage/test_navigation.py`) |
+| Across machines over TLS + authentication | **Not verified** (see Known limitations) |
+
+Failure semantics: a `StorageError` from the navigation store **propagates** — the runtime defers the task (target not
+charged) and the re-fetch is a new attempt with its own id and `finished_at`. Consequently the earlier attempt row can
+exist **without** its navigation row (there is no outbox/retry of the original record). An `InvalidRecordError` (empty
+identity such as `origin_domain`; can never succeed) is logged as `navigation_record_invalid` and dropped so the task is
+not re-fetched forever; the attempt stays recorded. The crawler always supplies `fetch_attempt_id`, so identity is the
+attempt id, never a regenerated value. Link-admission blocks (links never queued) are only logged and counted.
+
+## Known limitations and open dependencies
+
+Phase 3 is **not** production-ready. Nothing below is hidden elsewhere.
+
+1. **Persistence is wired and integration-tested on one host, but not verified across machines** (TLS + auth) —
+   see [Persistence status](#persistence-status); a storage failure can leave an attempt without its navigation record.
+2. **Non-strict browser SSRF gap (pre-existing, not fixed).** Chromium does not re-route redirect hops after
+   `route.continue_()`, so the non-strict browser path (`_PageObserver.route` → `route.continue_()`,
+   `crawlers/browser.py`) SSRF-checks only the first URL of a redirect chain. Strict mode closes this *only for strict
+   fetches*. Acceptance criteria for a fix: a main-frame and a sub-resource redirect to a loopback/link-local/metadata
+   address from an allowed first URL is refused before any request to the target (test with a local server that records
+   what it receives); no change for non-redirecting pages.
+3. **Shortener-wrapped downloads** (e.g. FilmHub `shortlink-*`) are classified `shortener` and cannot start a traversal.
+   Conservative by design; whether and how to allow them is an open policy decision. Any proposal must keep original
+   page provenance, the stable `link_id`, the per-link hop budget (the shortener hop counts), SSRF, the policy and
+   external-destination isolation.
+4. **Crash progress**: hops spent inside a crashed attempt are not persisted and are re-walked on retry; a
+   runtime-generated timeout writes no progress.
+5. **Popups**: a popup's own redirect chain is not followed (its first request is policed and charged).
+6. **Static configuration**: restart workers and the admission process after any change.
+7. **Browser cost**: strict browser fetches use a fresh context and `route.fetch` for every request — slower and heavier
+   than the pooled path; size strict browser pools accordingly. SSRF in the browser is a check, not a pin.
+8. **Classification evidence** is limited to the `urls.discovered` contract (URL, relation, anchor text, `nofollow`,
+   scope); JS-generated links and countdown pages are not interpreted; a missed candidate is simply not followed.
+9. **Control Center** has no strict-mode fields; Selenium is not implemented; Tor browser is not covered.
+10. **Unverified**: any two-machine operation (shared Redis, Scylla over the network), Scylla/MinIO-dependent integration,
+    the full test suite, and a full FilmHub qualification (only a targeted smoke test exists).

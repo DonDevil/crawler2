@@ -71,11 +71,19 @@ Every call is one Lua script on Redis `TIME`; every Redis failure raises
 
 ## Per-task context (strict navigation)
 
-`Admission.context = TaskContext(key, payload)` attaches an opaque payload (≤ 8 KiB) to a task and
-makes the task identity `(url_id, key)`: the Redis task id is `url_id` for a plain task and
-`url_id~<sha256(key)[:16]>` for a contextual one, so two links to one URL are two tasks while the
-same link is still deduplicated (`duplicate`/`merged`). The payload is stored in the task hash
-(`ctx`), returned by `claim` (`Claim.context`, `Claim.task_id`; `Claim.url_id` is always the real
-URL id), survives lease expiry/recovery and retries, and is replaced only by the lease owner via
-`fail(..., context=)` / `defer(..., context=)` (a stale token changes nothing). The frontier never
-interprets it. Plain tasks are byte-for-byte unchanged. Details: [strict-navigation.md](strict-navigation.md).
+Policy semantics are in [strict-navigation.md](strict-navigation.md); this is the frontier mechanics.
+
+`Admission.context = TaskContext(key, payload)` attaches an opaque payload (≤ 8 KiB) and makes the task identity
+`(url_id, key)`: Redis task id `url_id` for a plain task, `url_id~<sha256(key)[:16]>` for a contextual one (so two
+links to one URL are two tasks; the same link is still `duplicate`/`merged`). The producer uses `key = link_id`,
+`payload = Provenance.to_json()`.
+
+* `admit` (Lua arg 12) stores the payload in the task hash field `ctx`; plain tasks are byte-for-byte unchanged.
+* `claim` returns it (`Claim.context`, `Claim.task_id`; `Claim.url_id` is always the real URL id). The worker
+  rebuilds `Provenance`, starts at `resume_url or claim.url`; an unreadable payload fails closed (`policy_blocked`).
+* `fail(..., context=)` (arg 12) / `defer(..., context=)` (arg 8) replace the payload, only for the current lease owner
+  (a stale token changes nothing). The worker writes the traversal's consumed hops and resume point, so a retry
+  continues at the failed hop and does not charge it twice.
+* Lease expiry/crash: recovery keeps the payload as of the last write; hops spent inside the crashed attempt are not
+  persisted and are re-walked (same `link_id`, same ceiling).
+* The frontier never interprets the payload. Cost: one `HSET` at admit, one optional `HSET` on fail/defer.

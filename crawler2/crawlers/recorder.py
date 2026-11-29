@@ -37,7 +37,8 @@ from antipiracy_contracts.ownership import Component, Producer
 
 from crawler2.core.observability import get_logger
 from crawler2.crawlers.model import FetchResult, Outcome
-from crawler2.storage.errors import StorageError
+from crawler2.crawlers.policy import NavigationRecord
+from crawler2.storage.errors import InvalidRecordError, StorageError
 from crawler2.storage.objectstore.base import ObjectStore
 from crawler2.storage.repositories import (
     DiscoveryRepository,
@@ -133,6 +134,36 @@ def project_attempt(
     )
 
 
+class NavigationSink(Protocol):
+    """The durable navigation store (``ScyllaStorage.navigation``); idempotent per record.
+
+    Raises ``StorageError`` on failure. ``recorded_at`` is the traversal's completion time,
+    never "now", so repeating a call with the same arguments converges to the same row.
+    """
+
+    def record(
+        self,
+        record: NavigationRecord,
+        *,
+        recorded_at: datetime,
+        fetch_attempt_id: FetchAttemptId | None = None,
+    ) -> None: ...
+
+
+def completed_at(record: NavigationRecord, fallback: datetime) -> datetime:
+    """The traversal's own completion time (tz-aware UTC), else ``fallback`` (logged)."""
+    raw = record.finished_at
+    if raw:
+        try:
+            parsed = datetime.fromisoformat(raw)
+        except ValueError:
+            parsed = None
+        if parsed is not None and parsed.tzinfo is not None:
+            return parsed
+    _log.warning("navigation_finished_at_unusable", link_id=record.provenance.link_id)
+    return fallback
+
+
 class StorageRecorder:
     def __init__(
         self,
@@ -142,7 +173,9 @@ class StorageRecorder:
         *,
         worker: str,
         interceptions: DiscoveryRepository | None = None,
+        navigation: NavigationSink | None = None,
     ) -> None:
+        self._navigation = navigation
         self._attempts = attempts
         self._pages = pages
         self._objects = objects
@@ -195,7 +228,32 @@ class StorageRecorder:
                 correlation_id=correlation,
             ),
         )
+        if self._navigation is not None and result.navigation is not None:
+            self._persist_navigation(result.navigation, attempt, finished_at)
         return attempt
+
+    def _persist_navigation(
+        self, record: NavigationRecord, attempt: FetchAttempt, finished_at: datetime
+    ) -> None:
+        """After the attempt is durable. A ``StorageError`` propagates (the runtime defers the
+        task without charging the target; the re-fetch is a new attempt with its own time and
+        id, and the stored attempt may briefly lack its navigation row). An
+        ``InvalidRecordError`` can never succeed on retry (deferring would re-fetch forever), so
+        it is logged as an error and dropped: the attempt itself stays recorded."""
+        assert self._navigation is not None  # noqa: S101
+        try:
+            self._navigation.record(
+                record,
+                recorded_at=completed_at(record, finished_at),
+                fetch_attempt_id=attempt.fetch_attempt_id,
+            )
+        except InvalidRecordError as exc:
+            _log.error(
+                "navigation_record_invalid",
+                link_id=record.provenance.link_id,
+                attempt_id=str(attempt.fetch_attempt_id),
+                error=str(exc)[:200],
+            )
 
     def _record_interceptions(
         self, observation_id: ObservationId, result: FetchResult, at: datetime

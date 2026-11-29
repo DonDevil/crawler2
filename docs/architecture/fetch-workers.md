@@ -89,6 +89,29 @@ Local capacity never bypasses P3 domain politeness.
 
 ## Strict navigation policy
 
-Optional policy that restricts every network navigation (HTTP, Tor, browser) to the configured
-piracy-site domains, plus bounded external redirect chains for candidate download links. Off by
-default. Full description, configuration and limitations: [strict-navigation.md](strict-navigation.md).
+Optional policy restricting every network navigation (HTTP, Tor, browser) to the configured piracy-site domains, plus
+bounded external redirect chains for candidate download links. Off by default. Semantics, configuration pointer and
+limitations: [strict-navigation.md](strict-navigation.md). HTTP/Tor: enforced in `HttpFetcher._run` before every request
+(`TorFetcher` inherits it).
+
+### Browser strict navigation enforcement
+
+(`crawlers/browser.py`; only when the pool is built with a policy — otherwise the pooled, unchanged path is used.)
+
+* `BrowserPool.page(setup=…)` creates a **dedicated context per fetch**: `_PageObserver.install` registers the
+  context-level `route` and `route_web_socket` and the `response` listener **before** the page exists, so popups and new
+  tabs are covered from their first request; `service_workers="block"`, `accept_downloads=False`; the context is retired
+  (closed) with the page.
+* `_PageObserver.route`: SSRF (`destination_ok`) → policy (`_policy_allows`) → resource-type/filter interception →
+  `_forward_strict`. Main-frame navigations (page, JS `location`, meta refresh, popups, new tabs) go through
+  `NavigationTracker.check` (charged); sub-resources, sub-frames and websockets through `screen` (read-only: in-scope hosts
+  and, in a candidate traversal, the destination's own host). A popup's first request has no frame yet and is treated as
+  a new page's main-frame navigation; ad/tracker/shortener-looking popups are refused even inside a traversal.
+* **Chromium redirect limitation**: after `route.continue_()` (and after `route.fulfill()` of a 3xx) Chromium follows
+  redirects without calling the route again (verified with a standalone local-server probe), so a route check sees only
+  the first URL of a chain. Strict mode therefore fetches with `route.fetch(max_redirects=0)`: a sub-resource chain is
+  followed hop by hop with every hop screened (≤ 10); a main-frame redirect is aborted and re-issued as a fresh
+  policy-checked `page.goto(target)` (`_redirect_main` / `_follow`, charged once; loops detected; bounded by the
+  navigation deadline); a popup's redirect is policed but not followed.
+* The non-strict path still uses `route.continue_()` and therefore still has this gap — see
+  [strict-navigation.md](strict-navigation.md#known-limitations-and-open-dependencies) item 2.

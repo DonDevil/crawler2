@@ -246,6 +246,8 @@ class NavigationRecord:
             "link_kind": p.link_kind,
             "classification_confidence": p.classification_confidence,
             "chain_id": p.chain_id,
+            "resume_url": p.resume_url,
+            "charged_url": p.charged_url,
             "mode": self.mode.value,
             "max_external_hops": self.max_external_hops,
             "external_hops_consumed": p.external_hops_consumed,
