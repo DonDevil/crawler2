@@ -11,13 +11,14 @@ repository, so a retried write cannot create a second row.
 from __future__ import annotations
 
 import json
+import math
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
 from antipiracy_contracts.ids import FetchAttemptId, UrlId
-from antipiracy_contracts.urls import CanonicalUrl, canonicalize_url
+from antipiracy_contracts.urls import CanonicalUrl, InvalidUrlError, canonicalize_url
 from cassandra.query import BoundStatement
 
 from crawler2.crawlers.policy import NavigationRecord, TraversalStatus
@@ -146,6 +147,23 @@ def validate(record: NavigationRecord) -> None:
     ):
         if not value or not value.strip():
             raise InvalidRecordError(f"navigation record has an empty {name}")
+    # Anything the write path would otherwise reject with a bare ValueError is a permanent,
+    # non-retryable record defect: surface it as InvalidRecordError, before any write.
+    try:
+        TraversalStatus(record.status)
+    except ValueError as exc:
+        raise InvalidRecordError(
+            f"navigation record has an invalid status: {record.status!r}"
+        ) from exc
+    try:
+        source_page_id(p.origin_page_url)
+    except InvalidUrlError as exc:
+        raise InvalidRecordError(
+            f"origin_page_url is not a valid URL: {p.origin_page_url!r}"
+        ) from exc
+    conf = p.classification_confidence
+    if conf is not None and not math.isfinite(conf):
+        raise InvalidRecordError("classification_confidence is not finite")
 
 
 @dataclass(frozen=True, slots=True)
@@ -223,6 +241,17 @@ def _row(r: Any) -> NavigationRow:
         fetch_attempt_id=str(get("fetch_attempt_id")) if get("fetch_attempt_id") else None,
         attempt_id=str(get("attempt_id")) if get("attempt_id") else None,
     )
+
+
+def _newest_first(rows: list[NavigationRow]) -> None:
+    """Order newest first; ties follow the tables' clustering order (link_id, attempt_id ASC).
+
+    Matching the clustering order matters: a per-partition ``LIMIT`` returns the smallest keys
+    among rows sharing a millisecond, so a different tie order would make page 1 disagree with
+    the head of the full list.
+    """
+    rows.sort(key=lambda r: (r.link_id, r.attempt_id or ""))
+    rows.sort(key=lambda r: r.recorded_at, reverse=True)
 
 
 def _steps_json(record: NavigationRecord) -> str:
@@ -349,7 +378,7 @@ class ScyllaNavigationRepository:
     def by_link(self, link_id: str, *, limit: int = 20) -> list[NavigationRow]:
         """Attempts of one link, newest first (N1), both generations. Read-after-write."""
         rows = self._read(_GET_LINK, _LINK_TABLES, STRONG, (link_id, limit))
-        rows.sort(key=lambda r: r.recorded_at, reverse=True)
+        _newest_first(rows)
         return rows[:limit]
 
     def latest(self, link_id: str) -> NavigationRow | None:
@@ -365,7 +394,7 @@ class ScyllaNavigationRepository:
             if len(out) >= limit:
                 break
             out.extend(self._read(_GET_SOURCE, _SOURCE_TABLES, EC, (source_id, month, limit)))
-        out.sort(key=lambda r: (r.recorded_at, r.link_id), reverse=True)
+        _newest_first(out)
         return out[:limit]
 
     def for_domain(
@@ -390,5 +419,5 @@ class ScyllaNavigationRepository:
                 merged.extend(_row(r) for r in result)
             if len(merged) >= limit:
                 break
-        merged.sort(key=lambda r: (r.recorded_at, r.link_id), reverse=True)
+        _newest_first(merged)
         return merged[:limit]

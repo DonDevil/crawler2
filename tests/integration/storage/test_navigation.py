@@ -320,3 +320,51 @@ def test_upgrade_path_keeps_legacy_rows_and_adds_attempt_tables(settings: Settin
     finally:
         session.execute_raw(f"DROP KEYSPACE IF EXISTS {ks}")
         session.close()
+
+
+@pytest.mark.parametrize("status", list(TraversalStatus))
+def test_all_seven_exact_statuses_roundtrip_through_every_access_path(
+    storage: ScyllaStorage, host: str, status: TraversalStatus
+) -> None:
+    link = f"{host}#{status.value}"
+    rec = _record(host, link, blocked=True, status=status)
+    storage.navigation.record(rec, recorded_at=NOW, fetch_attempt_id=FetchAttemptId.new())
+    span = {"newest": NOW + timedelta(days=1), "oldest": NOW - timedelta(days=1)}
+    paths = [
+        storage.navigation.by_link(link),
+        storage.navigation.for_domain(host, **span),
+        storage.navigation.for_domain(host, blocked_only=True, **span),
+        storage.navigation.for_source_page(f"https://{host}/watch/1", **span),
+    ]
+    for i, rows in enumerate(paths):
+        assert [r.status for r in rows] == [status.value]
+        if i != 2:  # N4 (blocked list) carries the exact status only
+            assert [r.final_status for r in rows] == [final_status(rec)]  # derived from exact
+
+
+def test_invalid_status_and_url_are_invalid_records_not_bare_errors(
+    storage: ScyllaStorage, host: str
+) -> None:
+    good = _record(host, f"{host}#inv")
+    with pytest.raises(InvalidRecordError, match="status"):
+        storage.navigation.record(replace(good, status="bogus"), recorded_at=NOW)  # type: ignore[arg-type]
+    bad_url = replace(good, provenance=replace(good.provenance, origin_page_url="not a url"))
+    with pytest.raises(InvalidRecordError, match="origin_page_url"):
+        storage.navigation.record(bad_url, recorded_at=NOW)
+    nan = replace(good, provenance=replace(good.provenance, classification_confidence=float("nan")))
+    with pytest.raises(InvalidRecordError, match="confidence"):
+        storage.navigation.record(nan, recorded_at=NOW)
+    assert storage.navigation.by_link(f"{host}#inv") == []
+
+
+def test_same_millisecond_ordering_is_deterministic(storage: ScyllaStorage, host: str) -> None:
+    link = f"{host}#order"
+    ids = [FetchAttemptId.new() for _ in range(4)]
+    for i in ids:
+        storage.navigation.record(_record(host, link), recorded_at=NOW, fetch_attempt_id=i)
+    first = [r.attempt_id for r in storage.navigation.by_link(link)]
+    assert len(first) == 4
+    assert first == sorted(first)  # ties follow the clustering order (attempt_id ASC)
+    assert [r.attempt_id for r in storage.navigation.by_link(link)] == first
+    page = [r.attempt_id for r in storage.navigation.by_link(link, limit=2)]
+    assert page == first[:2]

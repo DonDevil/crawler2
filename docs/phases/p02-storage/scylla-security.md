@@ -98,3 +98,49 @@ capacity in /proc/sys/fs/aio-max-nr (65536)` (`aio-nr` = 65536 = `aio-max-nr`, c
 removed; the live node stayed healthy throughout. **The cross-machine TLS test is therefore blocked by host configuration**: an administrator must run
 `sudo sysctl -w fs.aio-max-nr=1048576` (persist in `/etc/sysctl.d/`) before the isolated node can start. Nothing was exposed beyond the container's own
 brief `192.168.2.3:29042` proxy, which had no working Scylla behind it.
+
+## Phase 4 audit (2026-11-29, NitKit; static/safe checks only)
+
+**State.** NitKit LAN address `192.168.2.3/24` on `wlp45s0` (DHCP lease, default route via `192.168.2.1`) — unchanged. Live node
+`crawler2-scylla-1` is healthy, plaintext, unauthenticated, bound to `127.0.0.1:19042`. `fs.aio-nr = fs.aio-max-nr = 65536` — still exhausted,
+so the isolated TLS node was **not** started again (it would fail identically).
+
+**Certificate (`secrets/tls/scylla.pem`, git-ignored; `.gitignore:/secrets/`; keys mode 0600/0640).** CN `NitKit`; SAN `NitKit`, `NitKit.local`,
+`localhost`, `scylla`, `127.0.0.1`, `192.168.2.3`; expires 2027-11-29. Matches the intended contact points and `--broadcast-rpc-address`.
+The client context is `CERT_REQUIRED` with `check_hostname=True` (`session.py`); `tests/unit/storage/test_scylla_tls.py` covers it.
+If the DHCP lease changes, the certificate no longer matches the advertised IP and clients fail verification: **reserve 192.168.2.3 for NitKit on the
+router (DHCP reservation by MAC)** or use stable LAN DNS for `NitKit` and put that name in `CONTACT_POINTS`; regenerate only if the address must change.
+
+**Compose validation.** `docker compose -f docker-compose.yml -f docker-compose.tls.yml config` renders with `SCYLLA_ADVERTISE_ADDR` and
+`SCYLLA_BIND_ADDR` set: CQL published on `host_ip: 192.168.2.3` only, `PasswordAuthenticator`, `CassandraAuthorizer`, TLS options file,
+`--broadcast-rpc-address` = LAN IP; without `SCYLLA_BIND_ADDR` it fails with the intended message. The `secure` overlay could not be rendered
+here because `secrets/crawler2.secrets.env` has not been provisioned on this host (not generated: no credentials were created). Limitation:
+Compose only requires the variable to be *set*; `SCYLLA_BIND_ADDR=0.0.0.0` is not rejected (the `run-isolated-tls-node.sh` helper does reject it).
+
+**Remaining security risks.** `plaintext_acknowledged` is only checked in `environment=prod` and does not verify that the contact point is loopback.
+The live dev node still uses the default `cassandra` role. Both are unchanged and acceptable only for the loopback dev stack.
+
+**Backup/recovery (not qualified for TLS).** `crawler2.ops.backup` reaches Scylla through `docker exec <container> cqlsh` / the node's REST API with no
+TLS or credential options, so it works only against the plaintext dev node and **cannot back up or restore the TLS+auth node as written**. It
+snapshots the given keyspaces and `DESCRIBE KEYSPACE` (the migration-history table lives in the keyspace, so it is included), refuses to restore into
+an existing keyspace and into the same name (never over a live database), and verifies checksums. `scripts/backup/rehearsal.py` (throwaway
+`c2_drill_*` keyspaces/buckets) **could not be run**: MinIO credentials are not available in this shell and were not guessed. Backup/restore is
+therefore *unverified in this phase* and TLS-capable backup is a deferred gap (needs cqlsh `--ssl`/credentials passthrough or a driver-based dump).
+
+## Operator procedure: AIO headroom and the isolated cross-machine TLS node (NOT executed)
+
+*Why.* Scylla sizes its asynchronous-I/O context from `fs.aio-max-nr`; the live node holds all 65536 slots, so a second Scylla process aborts at start.
+Stopping the live node to make room is not acceptable for this test.
+
+1. Check: `cat /proc/sys/fs/aio-nr /proc/sys/fs/aio-max-nr` (currently equal, 65536).
+2. Raise (runtime, no reboot, takes effect immediately; only raises a ceiling, allocates nothing by itself): `sudo sysctl -w fs.aio-max-nr=1048576`.
+3. Persist: `echo 'fs.aio-max-nr = 1048576' | sudo tee /etc/sysctl.d/99-scylla-aio.conf && sudo sysctl --system`.
+4. Verify: `sysctl fs.aio-max-nr` → 1048576; `docker ps` shows `crawler2-scylla-1` still healthy (the live node is not restarted).
+5. Start the isolated node (certificates already present, SAN contains the IP): `LAN_IP=192.168.2.3 deploy/tls/run-isolated-tls-node.sh up`, wait for `init - serving`
+   in `docker logs scylla-tls-xhost`, then create a role/keyspace over TLS+auth, run `crawler2-storage migrate` against **that** node only. Firewall: allow
+   tcp/29042 from `192.168.2.192` only. Copy only `secrets/tls/ca.pem` to Dhanush-Ubuntu; never `ca.key`/`scylla.key`.
+6. Client (Dhanush-Ubuntu): `CRAWLER2_SCYLLA__CONTACT_POINTS=192.168.2.3 CRAWLER2_SCYLLA__PORT=29042 CRAWLER2_SCYLLA__TLS_ENABLED=true CRAWLER2_SCYLLA__TLS_CA_FILE=<ca.pem>` plus the role credentials; write and read back a navigation record.
+7. Stop/remove only the test node: `deploy/tls/run-isolated-tls-node.sh down` (removes `scylla-tls-xhost` and its volume; the live node and volume are not named by the script).
+8. Revert: `sudo rm /etc/sysctl.d/99-scylla-aio.conf && sudo sysctl -w fs.aio-max-nr=65536` (only if no Scylla process is using more than that). No reboot is required in either direction.
+
+**Status: Blocked** (administrator action required). Cross-machine write/readback: **Not tested**.

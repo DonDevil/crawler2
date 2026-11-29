@@ -95,3 +95,42 @@ applied to the live `crawler2` keyspace (operator runs `crawler2-storage migrate
 
 Why N1-only for provenance fields: they are read when one traversal is inspected (by link / attempt), not used to select or order lists;
 the list tables (N2–N4) carry only what a list row needs (`status`, `surface`, coarse status, urls, hops).
+
+## Phase 4 qualification (2026-11-29, execution host NitKit, Scylla-side)
+
+Scope: code correctness and local integration against the live dev node's **isolated test keyspaces** only (`crawler2_nav_*`, created and dropped by
+the tests). No migration was applied to the live `crawler2` keyspace. Not a production or cross-machine qualification.
+
+**Defects found and fixed in `ScyllaNavigationRepository`**
+
+1. *Wrong exception class for permanent record defects.* An unknown `status` raised a bare `ValueError` and a malformed `origin_page_url` raised
+   `InvalidUrlError` (also a `ValueError`), neither a `StorageError`. `validate()` now converts both, and a non-finite `classification_confidence`,
+   to `InvalidRecordError` **before any write**, so the crawler recorder's `except InvalidRecordError` drop-and-log path applies and nothing else
+   is swallowed. `StorageUnavailableError` (driver outage) is untouched and still propagates as retryable.
+2. *Non-deterministic order among rows sharing a millisecond.* Merged reads sorted on `recorded_at` (or `recorded_at, link_id`) only, while the
+   per-partition `LIMIT` returns rows in clustering order (`link_id, attempt_id` ASC). With ties, page 1 could disagree with the head of the full
+   list. Reads now order `recorded_at DESC, link_id ASC, attempt_id ASC` (same as the tables), so limits and pagination are consistent.
+
+**Audit results (no change needed)**
+
+* V001–V008 files are unchanged since their introduction; V009 is `ALTER … ADD` only; V010 is `CREATE TABLE IF NOT EXISTS` only.
+* V2 primary keys all end in `attempt_id`; `INSERT`s target only `_v2` tables; reads query the `_v2` and legacy tables and concatenate.
+* Fallback `attempt_id` (UUIDv5) is stable: namespace constant, `recorded_at` normalised to UTC milliseconds, `steps_json` serialised with
+  `sort_keys=True`, `None` rendered as `""`, so dictionary key order and timezone spelling do not change it (unit-tested, no DB).
+* A record present in both a legacy and a `_v2` table (not produced by any code path: legacy tables are no longer written) would be returned twice
+  by `by_link`; legacy rows have `attempt_id = None`, so they can be told apart. Not de-duplicated by design.
+* `chain_id = ""` is valid (plain column). `finished_at` empty → NULL; it is not required by the repository (documented above).
+* There is **no `by_attempt` accessor**: an attempt is reached through `by_link(link_id)` and matched on `attempt_id`/`fetch_attempt_id`.
+
+**Tests (real Scylla, isolated keyspaces; env `RUN_INTEGRATION_TESTS=1`, contact point `172.18.0.4`)**
+
+* `tests/integration/storage/test_navigation.py` + `test_schema.py` + `tests/unit/storage`: **87 passed, 0 failed, 0 skipped**.
+  New: all seven `TraversalStatus` values round-trip through by-link, by-domain, blocked, by-source-page (exact `status` preserved; coarse
+  `final_status` derived from it; the blocked list N4 carries exact status only); invalid status / URL / NaN confidence → `InvalidRecordError`
+  with zero rows written; deterministic same-millisecond ordering and paging; fallback identity stability (`test_navigation_identity.py`).
+  Existing: V008→V009→V010 upgrade with a legacy row, same-millisecond distinct attempts, idempotent replay, naive timestamps refused,
+  store outage raised.
+* Full repository suite, run from this host shell: `30 failed, 1343 passed, 33 skipped, 107 errors` in 529 s. Every failure/error seen is
+  environmental: `redis:6379` does not resolve outside the Docker network (123 occurrences), MinIO credentials are not configured (15), one test needs
+  `CRAWLER2_HOST_ID`. None is in navigation/storage code; this is **not** a clean full-suite result and should be re-run inside the compose network.
+  Browser tests were skipped (`RUN_BROWSER_TESTS` unset; Crawler-side scope).
