@@ -194,6 +194,32 @@ _KIB = 1024
 _MIB = 1024 * 1024
 
 
+class StrictMode(StrEnum):
+    INTERNAL_STRICT = "internal_strict"
+    EXTERNAL_STRICT = "external_strict"
+
+
+class StrictSettings(BaseModel):
+    """Strict navigation policy of the HTTP/Tor fetch path (static; restart to change).
+
+    ``mode=None`` (default) keeps the historical behaviour: SSRF guard and ``max_redirects`` only.
+    Env prefix ``CRAWLER2_WORKERS__FETCH__STRICT__``: ``MODE``, ``ALLOWED_DOMAINS``,
+    ``MAX_EXTERNAL_REDIRECT_HOPS``.
+    """
+
+    mode: StrictMode | None = None
+    allowed_domains: CsvList = Field(default_factory=list)
+    """Piracy-site domains; a domain covers itself and its subdomains (hostname boundary)."""
+    max_external_redirect_hops: int = Field(default=3, ge=0, le=30)
+    """External hops per originating candidate download link (external_strict only)."""
+
+    @model_validator(mode="after")
+    def _needs_domains(self) -> Self:
+        if self.mode is not None and not self.allowed_domains:
+            raise ValueError("strict mode requires at least one allowed domain")
+        return self
+
+
 class HttpFetchSettings(BaseModel):
     """One HTTP attempt (P4 design §11, §15, §18). Also used by the Tor pool."""
 
@@ -216,6 +242,7 @@ class HttpFetchSettings(BaseModel):
     """Outbound proxy URL (benchmarks' counting proxy); the Tor pool sets its own."""
     ssrf_allowed_networks: CsvList = Field(default_factory=list)
     """CIDRs exempt from the SSRF guard. Must be empty when ``environment=prod``."""
+    strict: StrictSettings = Field(default_factory=StrictSettings)
 
 
 class BrowserSettings(BaseModel):

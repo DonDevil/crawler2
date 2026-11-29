@@ -42,6 +42,8 @@ _COMPLETE = frozenset(
         Outcome.CAPTCHA,
         Outcome.TOO_LARGE,
         Outcome.REDIRECT_ERROR,
+        Outcome.POLICY_BLOCKED,  # recorded as policy evidence; retrying cannot change it
+        Outcome.REDIRECT_BUDGET_EXHAUSTED,
         Outcome.UNSAFE_DESTINATION,  # a property of the URL: retrying cannot change it
     }
 )

@@ -21,6 +21,7 @@ from antipiracy_contracts.models.web import FetchCapability
 from crawler2.core.configuration.settings import HttpFetchSettings, TorSettings
 from crawler2.crawlers.http import HttpFetcher
 from crawler2.crawlers.model import FetcherHealth, FetcherState, FetcherUnavailableError
+from crawler2.crawlers.policy import NavigationPolicy
 
 _PROBE_TIMEOUT_S = 1.0
 
@@ -52,10 +53,18 @@ async def resolve_tor_proxy(settings: TorSettings) -> str | None:
 
 class TorFetcher(HttpFetcher):
     def __init__(
-        self, settings: HttpFetchSettings, tor: TorSettings, *, max_connections: int = 16
+        self,
+        settings: HttpFetchSettings,
+        tor: TorSettings,
+        *,
+        max_connections: int = 16,
+        policy: NavigationPolicy | None = None,
     ) -> None:
         super().__init__(
-            settings, capability=FetchCapability.TOR_HTTP, max_connections=max_connections
+            settings,
+            capability=FetchCapability.TOR_HTTP,
+            max_connections=max_connections,
+            policy=policy,
         )
         self._tor = tor
         self._reachable = False

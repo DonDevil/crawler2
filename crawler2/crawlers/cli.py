@@ -27,6 +27,7 @@ from crawler2.crawlers.health import NetworkHealth
 from crawler2.crawlers.http import HttpFetcher
 from crawler2.crawlers.interception import RequestInterceptor
 from crawler2.crawlers.model import Fetcher, FetchResult
+from crawler2.crawlers.policy import NavigationPolicy
 from crawler2.crawlers.recorder import Recorder, StorageRecorder
 from crawler2.crawlers.runtime import WorkerRuntime
 from crawler2.crawlers.tor import TorFetcher
@@ -60,10 +61,19 @@ def build_fetcher(
 ) -> Fetcher:
     w = settings.workers
     if pool == "http":
-        return HttpFetcher(w.fetch, max_connections=w.http.concurrency * 2)
+        return HttpFetcher(
+            w.fetch,
+            max_connections=w.http.concurrency * 2,
+            policy=NavigationPolicy.from_settings(w.fetch.strict),
+        )
     if pool == "browser":
         return BrowserFetcher(w.browser_engine, w.fetch, interceptor=interceptor)
-    return TorFetcher(w.fetch, w.tor_network, max_connections=w.tor.concurrency * 2)
+    return TorFetcher(
+        w.fetch,
+        w.tor_network,
+        max_connections=w.tor.concurrency * 2,
+        policy=NavigationPolicy.from_settings(w.fetch.strict),
+    )
 
 
 def build_recorder(settings: Settings, worker: str, storage: ScyllaStorage) -> Recorder:

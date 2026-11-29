@@ -16,6 +16,8 @@ from typing import Protocol
 from antipiracy_contracts.ids import UrlId
 from antipiracy_contracts.models.web import FetchCapability, HttpValidators
 
+from crawler2.crawlers.policy import NavigationRecord, Provenance
+
 
 class Outcome(StrEnum):
     """How one attempt ended: facts, never strategy (design §9)."""
@@ -32,6 +34,10 @@ class Outcome(StrEnum):
     NETWORK_ERROR = "network_error"
     TLS_ERROR = "tls_error"
     REDIRECT_ERROR = "redirect_error"
+    POLICY_BLOCKED = "policy_blocked"
+    """Strict navigation policy refused a destination before any request was sent."""
+    REDIRECT_BUDGET_EXHAUSTED = "redirect_budget_exhausted"
+    """External-hop ceiling of the originating download link reached; next hop not sent."""
     INVALID_RESPONSE = "invalid_response"
     TOO_LARGE = "too_large"
     UNSAFE_DESTINATION = "unsafe_destination"
@@ -90,6 +96,8 @@ class FetchRequest:
     attempt: int = 1
     validators: HttpValidators | None = None
     expect: Expectation = Expectation.PAGE
+    provenance: Provenance | None = None
+    """Originating page/link and external-hop accounting for the strict policy (None = seed)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -184,6 +192,8 @@ class FetchResult:
     error: ErrorInfo | None = None
     signals: tuple[str, ...] = ()
     """Markers behind needs_js/captcha/blocked, for P7 and debugging."""
+    navigation: NavigationRecord | None = None
+    """Set only when a strict navigation policy was enforced for this attempt."""
 
     @property
     def detail(self) -> str:

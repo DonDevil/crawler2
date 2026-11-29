@@ -47,6 +47,7 @@ from crawler2.crawlers.classify import classify_exception, error_info
 from crawler2.crawlers.model import (
     BodyKind,
     Conditional,
+    ErrorInfo,
     Expectation,
     FetcherHealth,
     FetcherState,
@@ -56,6 +57,16 @@ from crawler2.crawlers.model import (
     MediaProbe,
     Outcome,
     Timings,
+)
+from crawler2.crawlers.policy import (
+    Disposition,
+    NavigationDecision,
+    NavigationPolicy,
+    NavigationRecord,
+    NavStep,
+    Provenance,
+    Verdict,
+    normalize_host,
 )
 
 _REDIRECTS = frozenset({301, 302, 303, 307, 308})
@@ -197,7 +208,9 @@ class HttpFetcher:
         max_connections: int = 64,
         transport: httpx.AsyncBaseTransport | None = None,
         resolver: Resolver = default_resolver,
+        policy: NavigationPolicy | None = None,
     ) -> None:
+        self._policy = policy
         self._settings = settings
         self._resolver = resolver
         self._allowed = parse_networks(settings.ssrf_allowed_networks)
@@ -264,6 +277,8 @@ class HttpFetcher:
             await self.start()
         started = time.monotonic()
         state = _Attempt(request)
+        if self._policy is not None:
+            state.nav = _Nav(self._policy, request)
         try:
             async with asyncio.timeout(self._settings.total_timeout_s):
                 result = await self._run(request, state, started)
@@ -274,6 +289,8 @@ class HttpFetcher:
         except _BadEncodingError as exc:
             result = state.failure(self, Outcome.INVALID_RESPONSE, exc)
         except UnsafeDestinationError as exc:
+            if state.nav is not None:
+                state.nav.stop = "ssrf_blocked"
             result = state.failure(self, Outcome.UNSAFE_DESTINATION, exc)
         except httpx.InvalidURL as exc:
             result = state.failure(self, Outcome.REDIRECT_ERROR, exc)
@@ -285,6 +302,8 @@ class HttpFetcher:
                 outcome = Outcome.PROXY_UNAVAILABLE
             result = state.failure(self, outcome, exc)
         timings = replace(result.timings, total_s=round(time.monotonic() - started, 4))
+        if state.nav is not None:
+            result = replace(result, navigation=state.nav.record())
         return replace(result, timings=timings, bytes_read=state.bytes_read)
 
     async def proxy_unavailable(self) -> bool:
@@ -298,7 +317,14 @@ class HttpFetcher:
         cookies = httpx.Cookies()
         seen = {url}
         conditional = Conditional.NONE
+        nav = state.nav
+        source: str | None = None
         while True:
+            if nav is not None:  # strict policy: decided before ANY request is sent
+                decision = nav.policy.decide(url, nav.prov, source_url=source)
+                if not decision.allowed:
+                    return nav.blocked_result(self, state, decision, source)
+                nav.approve(decision)
             headers: dict[str, str] = {}
             ranged = request.expect is Expectation.MEDIA_PROBE or signals.has_media_extension(url)
             if ranged:
@@ -319,6 +345,21 @@ class HttpFetcher:
                 cookies.extract_cookies(response)
                 status = response.status_code
                 location = response.headers.get("location")
+                if nav is not None:
+                    nav.fetched(url, status)
+                if nav is not None and status in _REDIRECTS and location:
+                    # Strict policy replaces the global hop ceiling; loops are still fatal.
+                    try:
+                        target = urljoin(url, location.strip())
+                    except ValueError:
+                        target = location.strip()
+                    state.hops.append(Hop(status, target))
+                    if target in seen:
+                        nav.stop = "redirect_loop"
+                        return state.result(self, Outcome.REDIRECT_ERROR, response, url, ttfb)
+                    seen.add(target)
+                    source, url = url, target
+                    continue
                 if status in _REDIRECTS and location:
                     target = urljoin(url, location.strip())
                     if urlsplit(target).scheme not in ("http", "https"):
@@ -417,6 +458,7 @@ class _Attempt:
         self.request = request
         self.hops: list[Hop] = []
         self.bytes_read = 0
+        self.nav: _Nav | None = None
 
     def result(
         self,
@@ -451,4 +493,99 @@ class _Attempt:
             final_url=self.hops[-1].location if self.hops else None,
             redirects=tuple(self.hops),
             error=error_info(exc) if exc is not None else None,
+        )
+
+
+class _Nav:
+    """Strict-policy bookkeeping of one attempt (provenance evolution + audit trail)."""
+
+    def __init__(self, policy: NavigationPolicy, request: FetchRequest) -> None:
+        self.policy = policy
+        self.prov = request.provenance or Provenance.for_seed(request.url)
+        self.steps: list[NavStep] = []
+        self.last_fetched: str | None = None
+        self.last_status: int | None = None
+        self.pending: str | None = None
+        self._decision: NavigationDecision | None = None
+        self.stop: str | None = None
+        self.blocked: tuple[NavigationDecision, str | None] | None = None
+
+    def approve(self, decision: NavigationDecision) -> None:
+        self.prov = self.policy.adopt(self.prov, decision)
+        self._decision = decision
+        self.pending = decision.destination_url
+
+    def fetched(self, url: str, status: int) -> None:
+        d = self._decision
+        assert d is not None  # noqa: S101
+        self.steps.append(
+            NavStep(
+                url, Disposition.FETCHED, d.verdict, d.reason, status, d.external, d.hops_consumed
+            )
+        )
+        self.last_fetched, self.last_status, self.pending = url, status, None
+
+    def blocked_result(
+        self,
+        fetcher: HttpFetcher,
+        state: _Attempt,
+        decision: NavigationDecision,
+        source: str | None,
+    ) -> FetchResult:
+        self.blocked = (decision, source)
+        self.stop = decision.reason
+        self.steps.append(
+            NavStep(
+                decision.destination_url,
+                Disposition.BLOCKED,
+                decision.verdict,
+                decision.reason,
+                None,
+                decision.external,
+                decision.hops_consumed,
+            )
+        )
+        exhausted = decision.verdict is Verdict.BLOCK_BUDGET_EXHAUSTED
+        return FetchResult(
+            outcome=Outcome.REDIRECT_BUDGET_EXHAUSTED if exhausted else Outcome.POLICY_BLOCKED,
+            capability=fetcher.capability,
+            requested_url=state.request.url,
+            final_url=self.last_fetched,
+            redirects=tuple(state.hops),
+            status=self.last_status,
+            error=ErrorInfo(kind="NavigationPolicy", message=decision.reason),
+        )
+
+    def record(self) -> NavigationRecord:
+        steps = list(self.steps)
+        pending = None
+        stop = self.stop
+        if self.pending is not None and self._decision is not None:  # approved, never answered
+            d = self._decision
+            steps.append(
+                NavStep(
+                    self.pending,
+                    Disposition.FAILED,
+                    d.verdict,
+                    d.reason,
+                    None,
+                    d.external,
+                    d.hops_consumed,
+                )
+            )
+            pending, stop = self.pending, stop or "transport_failure"
+        b = self.blocked
+        return NavigationRecord(
+            mode=self.policy.mode,
+            provenance=self.prov,
+            max_external_hops=self.policy.max_external_hops,
+            steps=tuple(steps),
+            last_fetched_url=self.last_fetched,
+            blocked_source_url=b[1] if b else None,
+            blocked_url=b[0].destination_url if b else None,
+            blocked_source_domain=normalize_host(b[1]) if b and b[1] else None,
+            blocked_domain=b[0].destination_domain if b else None,
+            blocked_verdict=b[0].verdict if b else None,
+            stop_reason=stop,
+            pending_url=pending,
         )
