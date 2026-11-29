@@ -113,5 +113,9 @@ limitations: [strict-navigation.md](strict-navigation.md). HTTP/Tor: enforced in
   followed hop by hop with every hop screened (≤ 10); a main-frame redirect is aborted and re-issued as a fresh
   policy-checked `page.goto(target)` (`_redirect_main` / `_follow`, charged once; loops detected; bounded by the
   navigation deadline); a popup's redirect is policed but not followed.
-* The non-strict path still uses `route.continue_()` and therefore still has this gap — see
-  [strict-navigation.md](strict-navigation.md#known-limitations-and-open-dependencies) item 2.
+* **Phase 4:** the non-strict (pooled) path no longer uses `route.continue_()`. `_PageObserver.route` always ends in
+  `_forward` (`route.fetch(max_redirects=0)`, per-hop SSRF check, main-frame redirects re-issued via `_redirect_main` /
+  `_follow`; tracker checks only when a policy exists). Pooled contexts also get `service_workers="block"` and a
+  context-level `BrowserPool.context_guard` so popups/new tabs are SSRF-checked. A main-frame loop or > 10 hops maps to
+  `REDIRECT_ERROR`; a `route.fetch` timeout maps to `TIMEOUT`. Details, tests and remaining limits:
+  [strict-navigation.md](strict-navigation.md#redirect-ssrf-handling-in-the-browser-phase-4).

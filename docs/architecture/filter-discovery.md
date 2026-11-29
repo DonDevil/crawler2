@@ -72,3 +72,11 @@ everything else is **not admitted**, logged (`strict_link_blocked`), counted
 (`discovery_link_events_total{result=strict_blocked_*}`) and kept in `LinkAdmissionService.blocked_log` (in memory,
 last 1000). Links on a page outside the allowed domains are never expanded. Revisit state per URL is not written for
 contextual tasks; the filter engine (ad lists) still runs on every candidate.
+
+## Phase 4 classification regression
+
+`tests/unit/discovery`, `tests/unit/extraction` (link classification, admission, stable `link_id`, provenance) and
+`tests/unit/crawlers`: 415 passed. Against FilmHub (5 movie pages, 221 links) no ad, tracker or shortener became a
+candidate and shortener traversal policy is unchanged (deferred). **Finding:** external `rel="nofollow"` links never
+qualify, and FilmHub marks its download mirrors `nofollow`, so none of its 7 mirror links was a candidate — an owner
+decision is needed ([strict-navigation.md](strict-navigation.md#known-limitations-and-open-dependencies) item 11).

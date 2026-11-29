@@ -726,3 +726,11 @@ export CRAWLER2_WORKERS__FETCH__SSRF_ALLOWED_NETWORKS=192.168.29.136/32
 ```
 Browser pool workers (`--pool browser`) apply the same policy to every navigation, popup, new tab and
 sub-resource; Chromium must be installed on the worker host as before.
+
+Browser redirects (Phase 4): in **both** strict and non-strict browser pools every redirect hop is SSRF-checked before it
+is requested (a rejected hop is never sent; a refused main-frame hop ends the fetch as `unsafe_destination`, or the
+policy outcome in strict mode). Cost versus the old pass-through path on the local bench: about +4 ms and +8 MB per
+fetch; responses are buffered through Playwright. This is a URL check, not a network pin (DNS rebinding is not
+prevented). Running the browser tests needs Chromium matching Playwright 1.62.0 (revision 1234); if only another
+revision is installed, point `PLAYWRIGHT_BROWSERS_PATH` at a scratch directory of symlinks instead of changing the
+system install. Details: [docs/architecture/strict-navigation.md](docs/architecture/strict-navigation.md).

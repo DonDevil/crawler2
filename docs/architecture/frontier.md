@@ -87,3 +87,13 @@ links to one URL are two tasks; the same link is still `duplicate`/`merged`). Th
 * Lease expiry/crash: recovery keeps the payload as of the last write; hops spent inside the crashed attempt are not
   persisted and are re-walked (same `link_id`, same ceiling).
 * The frontier never interprets the payload. Cost: one `HSET` at admit, one optional `HSET` on fail/defer.
+
+## Phase 4 verification
+
+Redis integration (`tests/integration/frontier`, db 9, random namespace per test, `audit()` at teardown; the live
+database is never flushed): URL + `link_id` task identity (same URL with different `link_id` is two tasks, the same task is
+deduplicated), context survives claim/fail/defer, only the current lease owner can replace it, a retry resumes at
+`resume_url`, lease recovery keeps the last written payload. Result with the Phase 4 tree: frontier and crawler
+integration 84 passed, 1 pre-existing timing failure (`test_e2e.py::test_b51…`, see
+[strict-navigation.md](strict-navigation.md#known-limitations-and-open-dependencies) item 12). Bounded latency (300 tasks,
+one host, Docker Redis): admit/claim/complete median 0.2 ms.

@@ -93,9 +93,48 @@ Same `NavigationPolicy`/`NavigationTracker` as HTTP, enforced before any request
 context per strict fetch with hooks installed before any page exists (so popups/new tabs are covered from their
 first request), service workers blocked, every request gated by SSRF + policy, redirects followed by the crawler
 rather than by Chromium. Implementation details and the Chromium redirect limitation:
-[fetch-workers.md](fetch-workers.md#browser-strict-navigation-enforcement). A refused or exhausted main
+[fetch-workers.md](fetch-workers.md#browser-strict-navigation-enforcement). The redirect handling below applies to
+**both** strict and non-strict browser fetches. A refused or exhausted main
 navigation is `policy_blocked` / `redirect_budget_exhausted`; a script navigation blocked *after* the page loaded
 leaves the page result `ok` with the block recorded in the `NavigationRecord`.
+
+## Redirect SSRF handling in the browser (Phase 4)
+
+Chromium follows redirects after `route.continue_()` — and after a fulfilled 3xx — without calling the route again
+(re-verified in Phase 4 with a local two-server probe: the "forbidden" server received the redirected request). The
+pre-Phase-4 non-strict path (`route.continue_()`) therefore SSRF-checked **only the first URL of a chain**. Measured
+before the fix, with an allowed first URL on `127.0.0.1` and a disallowed `127.0.0.2` target, the disallowed server
+received a request for: main-frame redirect, multi-hop redirect, popup, `fetch()` redirect, sub-resource (`<img>`)
+redirect and download redirect. A *JavaScript* navigation (`location.href = …`) was already caught, because it is a new
+request and so a new route event.
+
+| Redirect type | Strict | Non-strict (before) | Non-strict (now) |
+|---|---|---|---|
+| main-frame HTTP redirect, every hop | checked, charged | first URL only | checked: aborted and re-issued as a fresh `goto` (`_redirect_main`) |
+| sub-resource / `fetch()` / download redirect | checked per hop | first URL only | checked per hop in `_forward` (≤ 10 hops) |
+| JS / meta-refresh navigation | checked (new request) | checked | checked |
+| popup / new tab | checked (context-level route) | **unprotected** (`page.route` is not inherited) | pooled contexts carry a context-level guard (`BrowserPool.context_guard`) that applies SSRF + redirect handling to pages without a page route |
+| redirect loop / hop budget | `redirect_loop` / budget | Chromium's own cap | refused by the crawler (`REDIRECT_ERROR`, > 10 main-frame hops) |
+
+Every pooled and dedicated context now routes through one forwarder (`_PageObserver._forward`): `route.fetch(max_redirects=0)`,
+inspect `Location`, SSRF-check (and, under a policy, screen/charge) the target, and only then request it. A rejected hop
+is aborted (`blockedbyclient`) and never requested; a main-frame rejection ends the fetch as `UNSAFE_DESTINATION`
+(or the policy outcome in strict mode) instead of returning an empty page. Method semantics follow RFC 9110: 303, and
+301/302 after a POST, become a body-less GET; 307/308 keep method and body. A main-frame 307/308 of a **non-GET**
+navigation is followed in place (so the method survives) and the page URL stays the first URL. Request headers, cookies
+and referer are those `route.fetch` takes from the browser request/context. Pooled contexts now block service workers
+(they bypass page routes).
+
+Proof: `tests/contract/crawlers/test_browser_redirect_ssrf.py` (real Chromium, two local servers; the forbidden server's
+request log must be empty for main-frame, multi-hop, JS, popup, `fetch()`, sub-resource and download redirects; plus
+allowed chains, loop, hop budget and POST/303/307 semantics).
+
+**Remaining limitations (do not read this as complete SSRF protection).** The browser check is still a URL/DNS check,
+not a network-level pin: Chromium resolves the name again when `route.fetch`/the browser connects (TOCTOU / DNS
+rebinding). Non-strict fetches now buffer every response through Playwright's network stack (like strict mode): about
++4 ms and +8 MB per fetch on the bench in [usage.md](../../usage.md), but large downloads are buffered in memory. A
+popup's own redirect chain is policed on its first request only and not followed. Sub-resource responses are
+fulfilled by the crawler, so page-visible redirect metadata (`response.redirected`) differs from native behaviour.
 
 ## Configuration
 
@@ -131,6 +170,8 @@ Store: `ScyllaStorage.navigation` (`ScyllaNavigationRepository`, schema V008–V
 | `StorageRecorder.record` → `navigation.record(result.navigation, recorded_at=<record.finished_at, tz kept>, fetch_attempt_id=attempt.fetch_attempt_id)` after the attempt is stored; only when `result.navigation` is not None; `build_recorder` passes `storage.navigation` | **Implemented** |
 | Call semantics (attempt id, own completion time, timezone, no call without navigation / for non-attempts, error handling, `to_dict()` includes `resume_url`/`charged_url`) | **Unit-tested** (`tests/unit/crawlers/test_recorder_navigation.py`, fake store) |
 | Real Scylla (test keyspace, Docker network of one host): exact `status` and all Phase 3 fields read back, same-attempt replay converges, distinct attempts at the same millisecond both survive | **Integration-tested** (`tests/integration/crawlers/test_navigation_persistence.py`, `tests/integration/storage/test_navigation.py`) |
+| Field-by-field real-repository readback (all Phase 3 fields incl. `classification_confidence`, `resume_url`, `charged_url`, step fields, tz-aware timestamps, sparse/`None` record, all 7 statuses) | **Integration-tested** (Phase 4, same file) |
+| Failure semantics with a stand-in repository: outage → `StorageUnavailableError` propagates; `InvalidRecordError` logged and dropped (one call, no retry); a generic `StorageError` is **not** mistaken for an invalid record | **Integration-tested** (Phase 4) |
 | Across machines over TLS + authentication | **Not verified** (see Known limitations) |
 
 Failure semantics: a `StorageError` from the navigation store **propagates** — the runtime defers the task (target not
@@ -138,7 +179,12 @@ charged) and the re-fetch is a new attempt with its own id and `finished_at`. Co
 exist **without** its navigation row (there is no outbox/retry of the original record). An `InvalidRecordError` (empty
 identity such as `origin_domain`; can never succeed) is logged as `navigation_record_invalid` and dropped so the task is
 not re-fetched forever; the attempt stays recorded. The crawler always supplies `fetch_attempt_id`, so identity is the
-attempt id, never a regenerated value. Link-admission blocks (links never queued) are only logged and counted.
+attempt id, never a regenerated value. Link-admission blocks (links never queued) are only logged and counted. Guarantee, precisely: *a navigation record is
+written at least once per attempt that completed and was recorded, unless the process dies or the store is down between
+the attempt row and the navigation row* — that window is the failure window; there is no outbox. Within one
+`record()` call the attempt id and the original `finished_at` are fixed; a deferred task's re-fetch is a **new**
+attempt (new id). Known read gap (Scylla-side): `NavigationRow` does not expose `blocked_source_url`/`blocked_source_domain`
+although the record carries them.
 
 ## Known limitations and open dependencies
 
@@ -146,24 +192,66 @@ Phase 3 is **not** production-ready. Nothing below is hidden elsewhere.
 
 1. **Persistence is wired and integration-tested on one host, but not verified across machines** (TLS + auth) —
    see [Persistence status](#persistence-status); a storage failure can leave an attempt without its navigation record.
-2. **Non-strict browser SSRF gap (pre-existing, not fixed).** Chromium does not re-route redirect hops after
-   `route.continue_()`, so the non-strict browser path (`_PageObserver.route` → `route.continue_()`,
-   `crawlers/browser.py`) SSRF-checks only the first URL of a redirect chain. Strict mode closes this *only for strict
-   fetches*. Acceptance criteria for a fix: a main-frame and a sub-resource redirect to a loopback/link-local/metadata
-   address from an allowed first URL is refused before any request to the target (test with a local server that records
-   what it receives); no change for non-redirecting pages.
+2. **Browser SSRF is a check, not a network pin.** The non-strict redirect gap is **fixed** (Phase 4, see
+   [Redirect SSRF handling](#redirect-ssrf-handling-in-the-browser-phase-4)); a hostname that resolves differently when
+   Chromium connects (DNS rebinding) is still not prevented, and a main-frame 307/308 of a non-GET navigation is
+   followed in place.
 3. **Shortener-wrapped downloads** (e.g. FilmHub `shortlink-*`) are classified `shortener` and cannot start a traversal.
    Conservative by design; whether and how to allow them is an open policy decision. Any proposal must keep original
    page provenance, the stable `link_id`, the per-link hop budget (the shortener hop counts), SSRF, the policy and
    external-destination isolation.
 4. **Crash progress**: hops spent inside a crashed attempt are not persisted and are re-walked on retry; a
    runtime-generated timeout writes no progress.
-5. **Popups**: a popup's own redirect chain is not followed (its first request is policed and charged).
+5. **Popups**: a popup's own redirect chain is not followed (its first request is policed and charged in strict
+   mode; SSRF-checked in non-strict mode, where popups are also closed immediately).
 6. **Static configuration**: restart workers and the admission process after any change.
 7. **Browser cost**: strict browser fetches use a fresh context and `route.fetch` for every request — slower and heavier
    than the pooled path; size strict browser pools accordingly. SSRF in the browser is a check, not a pin.
 8. **Classification evidence** is limited to the `urls.discovered` contract (URL, relation, anchor text, `nofollow`,
    scope); JS-generated links and countdown pages are not interpreted; a missed candidate is simply not followed.
 9. **Control Center** has no strict-mode fields; Selenium is not implemented; Tor browser is not covered.
-10. **Unverified**: any two-machine operation (shared Redis, Scylla over the network), Scylla/MinIO-dependent integration,
-    the full test suite, and a full FilmHub qualification (only a targeted smoke test exists).
+10. **Unverified**: any two-machine operation (shared Redis, Scylla over the network) and a full FilmHub qualification
+    (see [Phase 4 qualification](#phase-4-qualification-dhanush-ubuntu-crawler-side)).
+11. **`rel="nofollow"` rule vs FilmHub**: external `nofollow` links never qualify as candidates (rule 3 above). FilmHub marks
+    its `⬇ Download Mirror N` links `rel="nofollow"`, so on 5 of 5 sampled movie pages the classifier produced **0
+    candidates** (7 mirror links = `external_navigation`; ground truth says candidates). This is documented design, not
+    changed in Phase 4; it needs an owner decision (e.g. nofollow no longer disqualifying when text *and* path both signal
+    download).
+12. **Pre-existing timing-sensitive test**: `tests/integration/crawlers/test_e2e.py::test_b51_…` asserts that the killed
+    worker held a lease (`recovered ≥ 1`); it fails identically on the pre-Phase-4 code (verified by stashing), so it is
+    not caused by this change.
+
+## Phase 4 qualification (Dhanush-Ubuntu, Crawler-side)
+
+Environment: Dhanush-Ubuntu (Ryzen 7 7435HS, 15 GiB), Playwright 1.62.0, Chromium for Testing 159.0.8154.6 (revision 1255
+installed; Playwright 1.62.0 expects revision 1234 — a throw-away `PLAYWRIGHT_BROWSERS_PATH` directory of symlinks under the
+session scratch dir mapped 1234→1255; nothing in the repository or the system install was changed). Local Docker stack
+(Redis 7.4, Scylla 6.2.3, MinIO) on the same host; **no cross-machine test**.
+
+| Command (summary) | Result |
+|---|---|
+| `RUN_BROWSER_TESTS=1 pytest tests/contract/crawlers` | 106 passed, 22 skipped (skips: fetcher-contract cases not applicable to the browser/tor/http variant) |
+| `… tests/contract/crawlers/test_browser_redirect_ssrf.py` | 12 passed (new) |
+| `… tests/integration/crawlers/test_navigation_persistence.py` (RUN_INTEGRATION_TESTS=1, real Scylla test keyspace) | 12 passed (11 new: every field, sparse record, all 7 statuses, outage/invalid semantics, attempt ids) |
+| `tests/unit/{discovery,frontier,crawlers,extraction}` | 415 passed |
+| `tests/integration/{frontier,crawlers}` (Redis db 9, per-test namespace) | 84 passed, 1 failed (pre-existing timing test, item 12) |
+| `pytest -q` (standard, no integration/browser) | 1261 passed, 236 skipped |
+
+FilmHub (synthetic, LAN `filmhub.test` = 192.168.29.136, exemption `192.168.29.136/32`; request ledger ≤ 50, conservatively counting blocked requests as sent):
+catalogue + 5 movie pages (`movie-002…006`); 221 links: 185 internal, 28 advertisement, 7 external (all mirror links,
+`nofollow`), 1 shortener (`shortlink-two.test`, anchor "⬇ Download Mirror 3"). **0 ads/trackers/shorteners misclassified
+as candidates; 0 candidates found (7 false negatives, item 11).** Policy probes (mirror link given explicit candidate
+provenance): `internal_strict` → mirror/ad/shortener all `policy_blocked` (`external_not_permitted`, not requested);
+`external_strict` → mirror admitted (`allow_external_download`, 1 hop), ad and shortener `external_not_candidate_download`;
+`movie-100` mirror → 302 → `ads-three.test` (200), 2 hops, `success`. Browser (external_strict vs unpoliced) on the
+mirror page: strict sent 4 requests and blocked 3 external sub-requests (ads-three creative, two trackers) with
+`stop_reason=external_subrequest_not_permitted`; non-strict sent 6. The ground-truth API was not queried (no credential in
+configuration) — **no ground-truth comparison**, errors/timeouts: 0. This is a bounded synthetic qualification, not
+production evidence.
+
+Bounded local benchmark (same input, same host; 25 fetches of redirect→page with css/js/png, first 3 discarded):
+non-strict before/after change: median 247.5/247.9 ms → 251.4/251.7 ms (+≈1.5 %, +4 ms; dominated by the 0.2 s settle),
+Chromium RSS ≈ 475 → ≈ 482 MB, requests per fetch 4 → 5 (the redirect is now a visible re-issued navigation); strict
+255.7 ms, 485 MB. Navigation write (200 rows, real Scylla, Docker network): median 0.5 ms, p95 0.6 ms; `latest()` read
+median 0.8 ms, p95 1.2 ms. Redis frontier (300 tasks): admit/claim/complete median 0.2 ms each. Single run on one machine;
+indicative only.

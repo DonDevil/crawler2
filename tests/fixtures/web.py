@@ -37,6 +37,8 @@ class Dynamic:
 class SeenRequest:
     path: str
     headers: Mapping[str, str]
+    method: str = "GET"
+    body: bytes = b""
 
 
 class FixtureState:
@@ -54,10 +56,20 @@ class FixtureHandler(BaseHTTPRequestHandler):
     routes: Mapping[str, Route | Dynamic]
     state: FixtureState
 
+    def do_POST(self) -> None:
+        self._serve("POST")
+
     def do_GET(self) -> None:
+        self._serve("GET")
+
+    def _serve(self, method: str) -> None:
+        length = int(self.headers.get("Content-Length") or 0)
+        body = self.rfile.read(length) if length else b""
         with self.state.lock:
             self.state.requests.append(
-                SeenRequest(self.path, {k.lower(): v for k, v in self.headers.items()})
+                SeenRequest(
+                    self.path, {k.lower(): v for k, v in self.headers.items()}, method, body
+                )
             )
         route = self.routes.get(self.path) or self.routes.get(self.path.split("?", 1)[0])
         if isinstance(route, Dynamic):
@@ -108,9 +120,9 @@ class _Server(ThreadingHTTPServer):
 
 
 @contextmanager
-def serve(routes: Mapping[str, Route | Dynamic]) -> Iterator[FixtureSite]:
+def serve(routes: Mapping[str, Route | Dynamic], host: str = "127.0.0.1") -> Iterator[FixtureSite]:
     state = FixtureState()
-    server = _Server(("127.0.0.1", 0), _handler_for(routes, state))
+    server = _Server((host, 0), _handler_for(routes, state))
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:

@@ -18,6 +18,7 @@ import time
 from collections import Counter
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from dataclasses import dataclass, field, replace
+from typing import Any
 from urllib.parse import urljoin, urlsplit
 
 import psutil
@@ -142,6 +143,7 @@ class BrowserPool:
         self._dead = False
         self._recycle_due = False
         self._unavailable: str | None = None
+        self.context_guard: Callable[[Route], Awaitable[None]] | None = None
         self.stats = PoolStats()
 
     @property
@@ -181,7 +183,11 @@ class BrowserPool:
                     headless=self._s.headless,
                     timeout=self._s.launch_timeout_s * 1000,
                     proxy={"server": self._s.proxy} if self._s.proxy else None,
-                    args=["--disable-dev-shm-usage", "--disable-gpu", "--mute-audio"],
+                    args=[
+                        "--disable-dev-shm-usage",
+                        "--disable-gpu",
+                        "--mute-audio",
+                    ],
                 )
             except PlaywrightError as exc:
                 last = exc
@@ -247,9 +253,15 @@ class BrowserPool:
         if len(live) >= self._s.contexts:  # all busy (cannot happen with the slot semaphore)
             return min(live, key=lambda c: c.in_flight)
         context = await asyncio.wait_for(
-            self._browser.new_context(java_script_enabled=True, accept_downloads=False),
+            self._browser.new_context(
+                java_script_enabled=True, accept_downloads=False, service_workers="block"
+            ),
             self._s.operation_timeout_s,
         )
+        if self.context_guard is not None:
+            # page.route() handlers take precedence, so this only sees pages without one
+            # (popups / new tabs): their requests get the SSRF screen and redirect handling
+            await context.route("**/*", self.context_guard)
         ctx = _Context(context=context, generation=self._generation)
         self._contexts.append(ctx)
         self.stats.contexts_created += 1
@@ -385,6 +397,8 @@ class _PageObserver:
         self._proxied = bool(settings.proxy)  # the proxy resolves names: literals only
         self.unsafe = 0
         self.unsafe_navigation = False
+        self.redirect_error = False  # main-frame redirect loop / hop budget exhausted
+        self.timed_out = False  # a main-frame fetch inside the route hit the deadline
         self._blocked_types = frozenset(settings.blocked_resource_types)
         self._interceptor = interceptor
         self.page_url = page_url
@@ -498,18 +512,28 @@ class _PageObserver:
         if self._is_main_frame_nav(request) and not self._is_popup(request):
             self.main_blocked = True
 
-    async def _forward_strict(self, route: Route, request: Request) -> None:
+    @staticmethod
+    def _next_hop(status: int, method: str) -> dict[str, Any]:
+        """``route.fetch`` overrides for the next hop (RFC 9110 15.4): 303, and 301/302 after a
+        POST, become a body-less GET; 307/308 keep the method and body."""
+        if status == 303 and method not in ("GET", "HEAD"):
+            return {"method": "GET", "post_data": b""}
+        if status in (301, 302) and method == "POST":
+            return {"method": "GET", "post_data": b""}
+        return {}
+
+    async def _forward(self, route: Route, request: Request) -> None:
         """Send an approved request WITHOUT letting Chromium follow redirects on its own.
 
-        Chromium follows redirects after ``route.continue_()`` without consulting the route
-        again, which would let a browser redirect reach any host. So the redirect response is
-        fetched with ``max_redirects=0`` and handled here: a sub-resource's chain is followed
-        hop by hop with every hop screened; a main-frame navigation is aborted and re-issued
-        as a fresh, policy-checked ``goto`` of the target (``_follow``).
+        Chromium follows redirects after ``route.continue_()`` (and after a fulfilled 3xx)
+        without consulting the route again, which would let a browser redirect reach any
+        host. So the redirect response is fetched with ``max_redirects=0`` and handled here
+        (strict and non-strict alike): a sub-resource's chain is followed hop by hop with
+        every hop screened; a main-frame navigation is aborted and re-issued as a fresh,
+        policy-checked ``goto`` of the target (``_follow``). A rejected hop is never requested.
         """
-        tracker = self.tracker
-        assert tracker is not None  # noqa: S101
         url = request.url
+        method = request.method
         main = self._is_main_frame_nav(request)
         try:
             response = await route.fetch(max_redirects=0, timeout=self._fetch_timeout_ms())
@@ -518,43 +542,65 @@ class _PageObserver:
                 if response.status not in _REDIRECT_STATUSES or not location:
                     break
                 target = urljoin(url, location.strip())
-                if main:
+                # a main-frame navigation is re-issued as a GET; a 307/308 of a non-GET one
+                # must keep its method and body, so it is followed in place instead
+                if main and not (response.status in (307, 308) and method not in ("GET", "HEAD")):
                     await self._redirect_main(route, request, response.status, target)
                     return
-                if (
-                    not (await self.destination_ok(target))
-                    or not tracker.screen(target, url).allowed
-                ):
-                    self.aborted += 1
-                    self.policy_blocked += 1
+                if not await self._hop_allowed(target, url, main, request):
                     await route.abort("blockedbyclient")
                     return
-                response = await route.fetch(url=target, max_redirects=0)
+                overrides = self._next_hop(response.status, method)
+                method = overrides.get("method", method)
+                response = await route.fetch(url=target, max_redirects=0, **overrides)
                 url = target
             else:
+                self.redirect_error = self.redirect_error or main
                 await route.abort("failed")  # redirect loop / too many hops
                 return
             if main and not self._is_popup(request):
                 self.main_ok = True
             await route.fulfill(response=response)
-        except PlaywrightError:
+        except PlaywrightError as exc:
+            if main and isinstance(exc, PlaywrightTimeoutError):
+                self.timed_out = True
             with contextlib.suppress(PlaywrightError):
                 await route.abort("failed")
+
+    async def _hop_allowed(self, target: str, source: str, main: bool, request: Request) -> bool:
+        """Screen one in-place redirect hop; records why a rejected one was refused."""
+        if not await self.destination_ok(target):
+            self.unsafe_navigation = self.unsafe_navigation or main
+            ok = False
+        else:
+            ok = self.tracker is None or self.tracker.screen(target, source).allowed
+        if not ok:
+            self.aborted += 1
+            if self.tracker is not None:
+                self.policy_blocked += 1
+            if main:
+                self._note_main_block(request)
+        return ok
 
     async def _redirect_main(
         self, route: Route, request: Request, status: int, target: str
     ) -> None:
         tracker = self.tracker
-        assert tracker is not None  # noqa: S101
         self.hops.append(Hop(status, target))
-        tracker.fetched(request.url, status)
+        if tracker is not None:
+            tracker.fetched(request.url, status)
         loop = any(h.location == target for h in self.hops[:-1])
+        too_long = len(self.hops) > _MAX_SUBRESOURCE_HOPS
         popup = self._is_popup(request)
-        safe = not loop and await self.destination_ok(target)
-        if not loop and not safe and not popup:
+        safe = not loop and not too_long and await self.destination_ok(target)
+        if not loop and not too_long and not safe and not popup:
             self.unsafe_navigation = True
+        if (loop or too_long) and not popup:
+            self.redirect_error = True
         allowed = safe
-        if allowed and popup and _ad_like(target, request.url, tracker.policy):
+        if tracker is None:
+            pass
+        elif allowed and popup and _ad_like(target, request.url, tracker.policy):
             tracker.block_popup(target, request.url)
             allowed = False
         elif allowed:
@@ -563,7 +609,8 @@ class _PageObserver:
             tracker.stop = tracker.stop or "redirect_loop"
         if not allowed:
             self.aborted += 1
-            self.policy_blocked += 1
+            if tracker is not None:
+                self.policy_blocked += 1
             self._note_main_block(request)
             await route.abort("blockedbyclient")
             return
@@ -616,6 +663,7 @@ class _PageObserver:
             self.aborted += 1
             if request.is_navigation_request():
                 self.unsafe_navigation = True
+                self._note_main_block(request)
             await route.abort("blockedbyclient")
             return
         if self.tracker is not None and not self._policy_allows(request):
@@ -656,10 +704,7 @@ class _PageObserver:
             self.aborted += 1
             await route.abort()
             return
-        if self.tracker is not None:
-            await self._forward_strict(route, request)
-            return
-        await route.continue_()
+        await self._forward(route, request)
 
     def _count(self, url: str, decision: InterceptDecision) -> None:
         if decision.classification is None:
@@ -722,6 +767,7 @@ class BrowserFetcher:
         self._http_settings = http_settings
         self._interceptor = interceptor or AllowAll()
         self.pool = BrowserPool(settings)
+        self.pool.context_guard = self._guard_route
         self._prober = HttpFetcher(http_settings, max_connections=4, resolver=resolver)
 
     @property
@@ -733,6 +779,18 @@ class BrowserFetcher:
         return (
             self._s.acquire_timeout_s + self._s.navigation_timeout_s + self._s.operation_timeout_s
         )
+
+    async def _guard_route(self, route: Route) -> None:
+        """SSRF screen for requests no page-level route covers (popups, new tabs)."""
+        observer = _PageObserver(
+            self._s,
+            self._interceptor,
+            route.request.url,
+            ssrf_allowed=self._ssrf_allowed,
+            resolver=self._resolver,
+            tracker=None,
+        )
+        await observer.route(route)
 
     async def start(self) -> None:
         await self.pool.start()
@@ -822,8 +880,10 @@ class BrowserFetcher:
             if "browser has been closed" in text:
                 self.pool.mark_dead()
             outcome = Outcome.FETCHER_CRASH
-        elif isinstance(exc, PlaywrightTimeoutError | TimeoutError):
+        elif isinstance(exc, PlaywrightTimeoutError | TimeoutError) or observer.timed_out:
             outcome = Outcome.TIMEOUT
+        elif observer.redirect_error:
+            outcome = Outcome.REDIRECT_ERROR
         else:
             outcome = classify_exception(exc)
         return FetchResult(
@@ -852,14 +912,13 @@ class BrowserFetcher:
                 timeout=self._s.navigation_timeout_s * 1000,
             )
         except PlaywrightError:
-            if observer.tracker is None or not (observer.followups or observer.main_ok):
+            if not (observer.followups or observer.main_ok):
                 raise
-            response = None  # strict mode: the redirect was aborted and re-issued by us
-        if observer.tracker is not None:
-            await observer.drain_followups()
-            response = observer.last_response or response
-            if observer.main_blocked and not observer.main_ok:
-                raise PlaywrightError("net::ERR_BLOCKED_BY_CLIENT (strict navigation policy)")
+            response = None  # the redirect was aborted and re-issued by us
+        await observer.drain_followups()
+        response = observer.last_response or response
+        if observer.main_blocked and not observer.main_ok:
+            raise PlaywrightError("net::ERR_BLOCKED_BY_CLIENT (navigation policy)")
         dom_ready = time.monotonic() - nav_started
         settle = min(self._s.settle_s, max(0.0, deadline - time.monotonic()))
         if settle > 0:
@@ -875,7 +934,7 @@ class BrowserFetcher:
         if response is not None:
             raw = await asyncio.wait_for(response.all_headers(), self._s.operation_timeout_s)
             headers = {k: v[:500] for k, v in raw.items() if k not in ("set-cookie",)}
-            redirects = tuple(observer.hops) if observer.tracker else await _redirects(response)
+            redirects = tuple(observer.hops) or await _redirects(response)
         timings = Timings(navigation_s=round(navigation, 4), dom_ready_s=round(dom_ready, 4))
         if len(body) > self._s.max_body_bytes:
             return FetchResult(
