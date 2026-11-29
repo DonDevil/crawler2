@@ -68,3 +68,14 @@ Every call is one Lua script on Redis `TIME`; every Redis failure raises
 - `stats().depth` per queue is the backpressure signal; `rejected` in
   `stats().counters` shows refused admissions.
 - `audit()` scans the whole namespace; use it offline or in tests.
+
+## Per-task context (strict navigation)
+
+`Admission.context = TaskContext(key, payload)` attaches an opaque payload (≤ 8 KiB) to a task and
+makes the task identity `(url_id, key)`: the Redis task id is `url_id` for a plain task and
+`url_id~<sha256(key)[:16]>` for a contextual one, so two links to one URL are two tasks while the
+same link is still deduplicated (`duplicate`/`merged`). The payload is stored in the task hash
+(`ctx`), returned by `claim` (`Claim.context`, `Claim.task_id`; `Claim.url_id` is always the real
+URL id), survives lease expiry/recovery and retries, and is replaced only by the lease owner via
+`fail(..., context=)` / `defer(..., context=)` (a stale token changes nothing). The frontier never
+interprets it. Plain tasks are byte-for-byte unchanged. Details: [strict-navigation.md](strict-navigation.md).

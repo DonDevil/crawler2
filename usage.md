@@ -391,7 +391,7 @@ process at the loopback-published Redis port. In the app container use
 | `events.stream_prefix/stream_maxlen/stream_max_bytes/relay_batch_size/relay_settle_s/relay_poll_interval_s/relay_retry_max_s` | `events:`/100000/64 MiB/500/600/1/30 | event stream names, bounded retention/backpressure, outbox relay. |
 | `frontier.default_interval_s/lease_ttl_s/max_attempts/base_backoff_s/max_backoff_s/defer_delay_s/max_inflight_per_domain/promote_batch/recover_batch/recovery_interval_s/dead_ttl_s/dead_max/max_depth` | 1/90/3/5/300/10/2/256/200/30/7 days/100000; queue caps HTTP 200000, browser/Tor 50000, Selenium 10000 | Redis scheduling, lease/retry and per-domain rate/concurrency. `0` for max inflight means unlimited. |
 | `workers.http`, `workers.browser`, `workers.tor` pool settings | fields `processes`, `concurrency`, `idle_poll_min_s`, `idle_poll_max_s`, `attempt_grace_s`, `shutdown_grace_s`, `report_retry_s`; processes default 1, concurrency 32/2/8 by pool, other defaults 0.2/2/5/20/0.5 | local pool capacity; does not replace shared domain politeness. |
-| `workers.fetch.*` | user-agent `crawler2/0.1`; connect/read/total timeouts 10/15/30 s; redirects 10; page 5 MiB; manifest 1 MiB; media probe 64 KiB; sniff 256 KiB; proxy unset; SSRF CIDRs empty | HTTP limits. `workers.fetch.strict.*` (mode, allowed_domains, max_external_redirect_hops; off by default): see docs/architecture/fetch-workers.md. Timeouts positive; redirect limit 0..30; SSRF exceptions are not for production. |
+| `workers.fetch.*` | user-agent `crawler2/0.1`; connect/read/total timeouts 10/15/30 s; redirects 10; page 5 MiB; manifest 1 MiB; media probe 64 KiB; sniff 256 KiB; proxy unset; SSRF CIDRs empty | HTTP limits. `workers.fetch.strict.*` (mode, allowed_domains, max_external_redirect_hops; off by default): see docs/architecture/strict-navigation.md (examples, restart rules, limits). Timeouts positive; redirect limit 0..30; SSRF exceptions are not for production. |
 | `workers.browser_engine.*` | contexts 2; pages/context 1; recycle 50; browser recycle 500; RSS 1200 MiB; navigation 30 s; settle 3 s; operation/acquire 10/30 s; launch 30 s; retries 3; body 5 MiB; blocked types image,font,media; headless true; proxy unset | Playwright lifecycle/network settings. Browser interception also consults filter settings. |
 | `workers.tor_network.socks_proxy/probe_ports/health_interval_s` | unset / `[9050,9150]` / 30 | SOCKS endpoint; Tor pool does not start a Tor daemon. |
 | `workers.network_health.*`, `workers.rate_limit_backoff.*`, `workers.recover_every_s` | enabled; trigger 10; timeout 5; built-in external probe endpoints; 5 s confirm, 15 s recovery, 2 rounds; 429 backoff enabled 5..600 s/min window 60; recover 30 s | outage pause and rate-limit recovery. Probe endpoints require outbound access. |
@@ -704,3 +704,25 @@ make down
 For initial setup, see [installation.md](installation.md). Historical phase
 status and deployment limitations remain in [the project README](README.md)
 and [phase plan](docs/v2-phase-plan.md).
+
+## Strict navigation (optional)
+
+Restricts what a crawl may touch. Off unless `…FETCH__STRICT__MODE` is set; static, read at process start
+(**restart `crawler2-worker` and `crawler2-discover admit` after changing it; give both the same values**).
+Architecture, rules and limits: [docs/architecture/strict-navigation.md](docs/architecture/strict-navigation.md).
+
+```bash
+# Internal Strict: only isaidub.com (and subdomains); every external redirect/link is refused
+export CRAWLER2_WORKERS__FETCH__STRICT__MODE=internal_strict
+export CRAWLER2_WORKERS__FETCH__STRICT__ALLOWED_DOMAINS=isaidub.com
+
+# External Strict: also follow candidate download links through up to 3 external redirect hops each
+export CRAWLER2_WORKERS__FETCH__STRICT__MODE=external_strict
+export CRAWLER2_WORKERS__FETCH__STRICT__ALLOWED_DOMAINS=isaidub.com,isaidub.net
+export CRAWLER2_WORKERS__FETCH__STRICT__MAX_EXTERNAL_REDIRECT_HOPS=3
+
+# Local FilmHub testing only (never in prod): exempt just the FilmHub host from the SSRF guard
+export CRAWLER2_WORKERS__FETCH__SSRF_ALLOWED_NETWORKS=192.168.29.136/32
+```
+Browser pool workers (`--pool browser`) apply the same policy to every navigation, popup, new tab and
+sub-resource; Chromium must be installed on the worker host as before.

@@ -6,6 +6,7 @@ the ``Frontier`` protocol only, never on Redis structures (ADR-001 rule 4).
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
@@ -36,6 +37,32 @@ def queue_for_capability(capability: FetchCapability | None) -> ExecutionQueue:
     return _QUEUE_FOR_CAPABILITY[capability]
 
 
+TASK_ID_SEP = "~"
+
+
+@dataclass(frozen=True, slots=True)
+class TaskContext:
+    """Opaque per-task context that survives retries, requeues and worker recovery.
+
+    ``key`` distinguishes traversal contexts of one URL (e.g. two links to the same host
+    each keep their own task); ``payload`` is stored verbatim and never interpreted by the
+    frontier. A task without context is the plain per-URL task, unchanged.
+    """
+
+    key: str
+    payload: str
+
+    def __post_init__(self) -> None:
+        if not self.key or len(self.key) > 200:
+            raise ValueError("context key must be 1..200 characters")
+        if len(self.payload) > 8192:
+            raise ValueError("context payload is limited to 8 KiB")
+
+    def task_id(self, url_id: str) -> str:
+        digest = hashlib.sha256(self.key.encode()).hexdigest()[:16]
+        return f"{url_id}{TASK_ID_SEP}{digest}"
+
+
 @dataclass(frozen=True, slots=True)
 class Admission:
     """A request to make one URL executable, now or at ``not_before``."""
@@ -46,6 +73,8 @@ class Admission:
     """P1 priority: 0 (lowest) .. 100 (highest)."""
     not_before: datetime | None = None
     reason: str = ""
+    context: TaskContext | None = None
+    """Per-task context; makes the task identity (url, context.key) instead of url."""
 
     def __post_init__(self) -> None:
         if not MIN_PRIORITY <= self.priority <= MAX_PRIORITY:
@@ -105,6 +134,14 @@ class Claim:
     claimed_at: float
     """Redis ``TIME`` of the claim (epoch seconds)."""
     reason: str = ""
+    task_id: str = ""
+    """Frontier key of the task (``url_id`` or ``url_id~<hash of context key>``)."""
+    context: str | None = None
+    """The task's stored context payload, as last written (admit / fail / defer)."""
+
+    @property
+    def key(self) -> str:
+        return self.task_id or str(self.url_id)
 
 
 class CompleteOutcome(StrEnum):
@@ -176,10 +213,17 @@ class Frontier(Protocol):
     def complete(self, claim: Claim) -> CompleteOutcome: ...
 
     def fail(
-        self, claim: Claim, reason: str, *, next_queue: ExecutionQueue | None = None
+        self,
+        claim: Claim,
+        reason: str,
+        *,
+        next_queue: ExecutionQueue | None = None,
+        context: str | None = None,
     ) -> FailResult: ...
 
-    def defer(self, claim: Claim, *, delay_s: float | None = None) -> DeferResult: ...
+    def defer(
+        self, claim: Claim, *, delay_s: float | None = None, context: str | None = None
+    ) -> DeferResult: ...
 
     def recover(self) -> RecoveryResult: ...
 

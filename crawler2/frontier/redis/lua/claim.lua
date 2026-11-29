@@ -1,7 +1,7 @@
 -- claim: ARGV[4] queue, [5] token, [6] lease_ttl, [7] default interval,
 -- [8] promote batch, [9] default per-domain in-flight limit (0 = unlimited).
 -- Returns {url_id, url, domain_id, priority, attempt, lease_expiry,
--- claimed_at, reason} or nil when the queue has no eligible work now.
+-- claimed_at, reason, context} or nil when the queue has no eligible work now.
 local q, token = ARGV[4], ARGV[5]
 local ttl, default_interval, batch = tonumber(ARGV[6]), tonumber(ARGV[7]), tonumber(ARGV[8])
 local default_limit = tonumber(ARGV[9])
@@ -42,8 +42,8 @@ for _ = 1, 16 do
     redis.call('HSET', tk, 'st', 'leased', 'tok', token, 'lex', fmt(lex), 'cat', fmt(now))
     redis.call('ZADD', P .. 'leases', lex, id)
     count('claimed')
-    local t = redis.call('HMGET', tk, 'url', 'pri', 'rsn')
-    return {id, t[1], dom, t[2], att, fmt(lex), fmt(now), t[3] or ''}
+    local t = redis.call('HMGET', tk, 'url', 'pri', 'rsn', 'ctx')
+    return {id, t[1], dom, t[2], att, fmt(lex), fmt(now), t[3] or '', t[4] or ''}
   end
 end
 return false

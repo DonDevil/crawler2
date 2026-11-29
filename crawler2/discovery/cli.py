@@ -28,6 +28,7 @@ from pydantic import ValidationError
 from crawler2.core.configuration import Settings, WorkerRole
 from crawler2.core.identity import WorkerIdentity
 from crawler2.core.observability import Metrics, configure_logging, get_logger
+from crawler2.crawlers.policy import NavigationPolicy
 from crawler2.discovery.admission import Admitter, LinkAdmissionService, Scope
 from crawler2.discovery.search.runner import SearchRunner, http_fetch, read_queries
 from crawler2.discovery.seeds import load_seeds
@@ -188,6 +189,7 @@ def build_admission_loop(ctx: Context) -> AdmissionLoop:
         ctx.storage.discovery,
         ctx.holder,
         metrics=ctx.metrics,
+        policy=NavigationPolicy.from_settings(s.workers.fetch.strict),
     )
     reader = RedisStreamReader(
         connect_stream_client(s.redis),

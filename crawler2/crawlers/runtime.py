@@ -36,6 +36,7 @@ from crawler2.crawlers.model import (
     FetchResult,
     Outcome,
 )
+from crawler2.crawlers.policy import Provenance
 from crawler2.crawlers.recorder import Recorder
 from crawler2.frontier import (
     Claim,
@@ -319,7 +320,7 @@ class WorkerRuntime:
         if decision.consumes_attempt:
             decision = await self._record(claim, result, decision, started_wall, finished_wall)
         self._observe(claim, result, decision, time.monotonic() - started)
-        await self._report(claim, decision)
+        await self._report(claim, decision, _next_context(claim, result))
         self._done += 1
         if self._done % _RSS_CHECK_EVERY == 0:
             rss_mb = psutil.Process().memory_info().rss / 2**20
@@ -331,8 +332,20 @@ class WorkerRuntime:
         validators = None
         if self._fetcher.capability is not FetchCapability.BROWSER:
             validators = await asyncio.to_thread(self._recorder.latest_validators, claim.url_id)
+        prov: Provenance | None = None
+        if claim.context:
+            try:
+                prov = Provenance.from_json(claim.context)
+            except (ValueError, KeyError, TypeError) as exc:
+                # never run a task whose policy context is unreadable as if it had none
+                _log.error("task_context_invalid", url_id=str(claim.url_id), error=str(exc)[:120])
+                return self._synthetic(claim, Outcome.POLICY_BLOCKED, exc), claim
         request = FetchRequest(
-            url=claim.url, url_id=claim.url_id, attempt=claim.attempt, validators=validators
+            url=(prov.resume_url if prov and prov.resume_url else claim.url),
+            url_id=claim.url_id,
+            attempt=claim.attempt,
+            validators=validators,
+            provenance=prov,
         )
         hard_cap = self._fetcher.total_timeout_s + self._s.attempt_grace_s
 
@@ -407,7 +420,7 @@ class WorkerRuntime:
             seconds=round(elapsed, 3),
         )
 
-    async def _report(self, claim: Claim, decision: Decision) -> None:
+    async def _report(self, claim: Claim, decision: Decision, context: str | None = None) -> None:
         deadline = time.monotonic() + self._frontier.lease_ttl_s
         while True:
             try:
@@ -419,9 +432,10 @@ class WorkerRuntime:
                         claim,
                         decision.reason,
                         next_queue=decision.next_queue,
+                        context=context,
                     )
                 else:
-                    outcome = await asyncio.to_thread(self._frontier.defer, claim)
+                    outcome = await asyncio.to_thread(self._frontier.defer, claim, context=context)
             except FrontierUnavailableError as exc:
                 if time.monotonic() >= deadline:
                     # The lease lapses; recovery reschedules the task (P3 §19).
@@ -435,3 +449,14 @@ class WorkerRuntime:
             self.stats.reports[key] = self.stats.reports.get(key, 0) + 1
             self._metrics.operations.labels(self._pool, decision.operation.value).inc()
             return
+
+
+def _next_context(claim: Claim, result: FetchResult) -> str | None:
+    """Updated task context for fail/defer: the traversal's consumed hops and resume point.
+
+    Written only when the task has a context and the fetch produced a navigation record, so
+    a retry continues the same per-link budget instead of resetting it.
+    """
+    if not claim.context or result.navigation is None:
+        return None
+    return result.navigation.resume_provenance().to_json()

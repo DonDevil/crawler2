@@ -87,51 +87,8 @@ Local capacity never bypasses P3 domain politeness.
   the app container image carries no browser.
 
 
-## Strict navigation policy (HTTP/Tor path; Phase 2)
+## Strict navigation policy
 
-Off by default. Enabled per worker process (static; restart to change):
-
-```
-CRAWLER2_WORKERS__FETCH__STRICT__MODE=internal_strict|external_strict
-CRAWLER2_WORKERS__FETCH__STRICT__ALLOWED_DOMAINS=isaidub.com,isaidub.net
-CRAWLER2_WORKERS__FETCH__STRICT__MAX_EXTERNAL_REDIRECT_HOPS=3      # external_strict only
-```
-
-Code: `crawler2/crawlers/policy.py` (`NavigationPolicy`, `Provenance`, `NavigationRecord`);
-enforced in `HttpFetcher._run` **before every request** (initial URL and each redirect
-target), in addition to — never instead of — the SSRF guard. A blocked destination is never
-sent. `TorFetcher` inherits `fetch`/`_run` unchanged and `build_fetcher` passes it the same
-policy, so the Tor path is policed by the same code (hostname checks are local; DNS stays at
-the proxy).
-
-- **Domain matching**: lower-cased, IDNA/punycode hostname, trailing dot removed, port and
-  userinfo ignored. An allowed domain covers itself and its subdomains on a label boundary;
-  `isaidub.com.evil.example`, `evilisaidub.com`, `isaidub.com@evil.example` are external.
-  IP-literal entries match exactly. Non-http(s) schemes and unparsable hosts are blocked.
-- **internal_strict**: only allowed domains; any external destination → `policy_blocked`.
-  No hop ceiling on internal redirects (the global `max_redirects` is not applied under a
-  policy); redirect loops (`redirect_error`, `stop_reason=redirect_loop`) and the total
-  timeout still apply.
-- **external_strict**: internal navigation is free. Only a request whose provenance is
-  `LinkClass.CANDIDATE_DOWNLOAD` may leave the allowed domains; every redirect hop (or a
-  direct link) whose destination is external consumes 1 of that link's
-  `max_external_redirect_hops` (default 3). Internal hops, also inside an external chain, are
-  free. Ordinary links never go external. When the budget is spent the next external hop is
-  not sent: outcome `redirect_budget_exhausted`.
-- **Provenance** (`FetchRequest.provenance`, `None` = seed/ordinary): `link_id` owns the
-  budget (not the URL, worker or job); `origin_page_url`, `link_url`, `origin_domain`,
-  `chain_id`, `link_class`, `external_hops_consumed`, `charged_url`. Immutable; the fetcher
-  evolves a copy and returns it in `FetchResult.navigation.provenance`.
-- **Audit** (`FetchResult.navigation`): per-step disposition (`fetched`/`blocked`/`failed`),
-  status, hops consumed, `last_fetched_url`, blocked source/destination/domains/verdict,
-  `stop_reason`, `pending_url`. `final_url` is the last *fetched* URL, never the blocked one.
-- **Retries**: re-submit with `url=navigation.pending_url` (or the origin link) and
-  `provenance=navigation.provenance`; the consumed hops carry over and a resumed `charged_url`
-  is not charged twice.
-- **Local testing (FilmHub)**: unchanged mechanism — `WORKERS__FETCH__SSRF_ALLOWED_NETWORKS`
-  (CIDR, dev/test only, refused in prod). Policy and SSRF must both approve.
-
-Not enforced yet: browser/Playwright (navigation, JS redirects, popups), Selenium (no
-fetcher exists), frontier tasks (provenance is not serialised into Redis, so a retry through
-the frontier cannot yet carry it), candidate-download classification at link extraction, and
-persistence of `NavigationRecord` (Scylla). Control Center has no strict-mode fields.
+Optional policy that restricts every network navigation (HTTP, Tor, browser) to the configured
+piracy-site domains, plus bounded external redirect chains for candidate download links. Off by
+default. Full description, configuration and limitations: [strict-navigation.md](strict-navigation.md).

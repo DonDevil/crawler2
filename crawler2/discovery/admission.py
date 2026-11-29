@@ -24,11 +24,12 @@ from __future__ import annotations
 
 import json
 import time
+from collections import deque
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
-from typing import Final, Protocol
+from typing import Any, Final, Protocol
 
 from antipiracy_contracts.events import EventEnvelope
 from antipiracy_contracts.events.web import UrlsDiscovered
@@ -37,10 +38,19 @@ from antipiracy_contracts.models.web import LinkRelation, UrlRef
 
 from crawler2.core.configuration import DiscoverySettings, ExecutionQueue
 from crawler2.core.observability import Metrics, get_logger
+from crawler2.crawlers.policy import (
+    LinkClass,
+    NavigationPolicy,
+    Provenance,
+    StrictMode,
+    link_id_for,
+    normalize_host,
+)
+from crawler2.extraction.linkclass import LinkKind, classify_link
 from crawler2.filtering.inputs import host_of, link_input, redirect_inputs, registrable_domain
 from crawler2.filtering.model import Action, Decision
 from crawler2.filtering.store import RulesetHolder
-from crawler2.frontier.model import Admission, AdmitOutcome, AdmitResult
+from crawler2.frontier.model import Admission, AdmitOutcome, AdmitResult, TaskContext
 from crawler2.intelligence.advice import SourceAdvice, SourceAdvisor, fallback
 from crawler2.intelligence.feedback import PriorityDecision
 from crawler2.storage.repositories import (
@@ -102,6 +112,8 @@ class Candidate:
     relation: LinkRelation = LinkRelation.ANCHOR
     source_url: str | None = None
     """The linking page (first party); None for seeds and search results."""
+    context: TaskContext | None = None
+    """Strict-navigation provenance: a candidate download keeps its own task per link."""
 
 
 class Scope:
@@ -189,12 +201,16 @@ class Admitter:
         revisit = self._s.revisit_after_s if revisit_after_s is None else revisit_after_s
         self._holder.maybe_refresh()
         engine = self._holder.engine
-        unique = {c.url.url_id: c for c in sorted(candidates, key=lambda c: str(c.url.url_id))}
-        states = self._repo.admission_states(list(unique))
+        # One entry per (url, traversal context): two links to one URL stay two tasks.
+        unique = {
+            (c.url.url_id, _ctx_key(c)): c
+            for c in sorted(candidates, key=lambda c: (str(c.url.url_id), _ctx_key(c)))
+        }
+        states = self._repo.admission_states(sorted({k[0] for k in unique}))
         outcomes: dict[UrlId, Outcome] = {}
         rows: list[FilterDecisionRow] = []
         admissions: list[tuple[Candidate, Decision, Admission]] = []
-        for url_id, cand in unique.items():
+        for (url_id, _), cand in unique.items():
             if cand.origin is Origin.LEAF and cand.source_url is None:
                 raise ValueError("a leaf candidate needs its source page")
             inp = link_input(cand.url.url, source_url=cand.source_url, relation=cand.relation)
@@ -210,7 +226,7 @@ class Admitter:
                     rows.append(self._row(cand, decision, Outcome.BLOCKED, now, observation_id))
                 continue
             last = state.last_admitted_at if state else None
-            if last is not None and (now - last).total_seconds() < revisit:
+            if cand.context is None and last is not None and (now - last).total_seconds() < revisit:
                 self._set(outcomes, cand, Outcome.RECENT)
                 continue
             queue = ExecutionQueue.TOR if inp.host.endswith(".onion") else ExecutionQueue.HTTP
@@ -248,6 +264,7 @@ class Admitter:
                         queue=queue,
                         priority=priority,
                         reason=REASON[cand.origin.value],
+                        context=cand.context,
                     ),
                 )
             )
@@ -259,11 +276,12 @@ class Admitter:
                 continue
             outcome = Outcome.ADMITTED if result.outcome in _NEW else Outcome.MERGED
             self._set(outcomes, cand, outcome)
-            admitted.append(
-                AdmittedUrl(
-                    cand.url, now, cand.origin.value, admission.priority, admission.queue.value
+            if cand.context is None:  # per-URL revisit state is for ordinary tasks only
+                admitted.append(
+                    AdmittedUrl(
+                        cand.url, now, cand.origin.value, admission.priority, admission.queue.value
+                    )
                 )
-            )
             rows.append(self._row(cand, decision, outcome, now, observation_id))
         if rows:
             self._repo.record_decisions(rows, ttl_s=self._ttl)
@@ -325,6 +343,10 @@ class Admitter:
             self._decisions.labels(context, d.classification.value, d.action.value, source).inc()
 
 
+def _ctx_key(c: Candidate) -> str:
+    return c.context.key if c.context else ""
+
+
 def _changed(state: UrlAdmissionState | None, decision: Decision) -> bool:
     return state is None or (state.last_action, state.last_rule_id, state.last_ruleset) != (
         decision.action.value,
@@ -346,7 +368,11 @@ class LinkAdmissionService:
         *,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
         metrics: Metrics | None = None,
+        policy: NavigationPolicy | None = None,
     ) -> None:
+        self._policy = policy
+        self.blocked_log: deque[dict[str, Any]] = deque(maxlen=1000)
+        """Recent strict-mode link blocks (also logged); durable persistence is deferred."""
         self._admitter = admitter
         self._scope = scope
         self._pages = pages
@@ -365,6 +391,9 @@ class LinkAdmissionService:
             self._event("redirect_blocked")
             return
         source = payload.page
+        if self._policy is not None:
+            self._handle_strict(payload)
+            return
         if not self._scope.rooted(host_of(source.url) or ""):
             # A leaf page: its links stay facts (P5) but are not expanded (§22 Q2).
             self._event("leaf_page")
@@ -378,6 +407,94 @@ class LinkAdmissionService:
             )
         self._admitter.admit(candidates, observation_id=payload.page_observation_id)
         self._event("admitted")
+
+    def _handle_strict(self, payload: UrlsDiscovered) -> None:
+        """Strict navigation: only in-scope links and genuine candidate downloads are admitted.
+
+        Links on a page outside the allowed domains (an external download page) never expand
+        the frontier; external ads/trackers/shorteners/ordinary links are blocked, not queued.
+        """
+        policy = self._policy
+        assert policy is not None  # noqa: S101
+        source = payload.page
+        src_host = normalize_host(source.url)
+        if src_host is None or not policy.is_internal(src_host):
+            self._event("strict_external_source")
+            return
+        candidates: list[Candidate] = []
+        for link in payload.links:
+            target = link.target.url
+            host = normalize_host(target)
+            cls = classify_link(
+                target,
+                source_url=source.url,
+                relation=link.relation,
+                anchor_text=link.anchor_text,
+                nofollow=link.nofollow,
+                internal=policy.allowed_domains,
+            )
+            if host is not None and policy.is_internal(host):
+                # in scope: ordinary task (a candidate-looking internal link in internal_strict
+                # is simply followed; its external redirect is blocked at fetch time)
+                if cls.is_candidate and policy.mode is StrictMode.EXTERNAL_STRICT:
+                    candidates.append(self._candidate(policy, source.url, link, cls, src_host))
+                else:
+                    candidates.append(
+                        Candidate(link.target, Origin.LINK, link.relation, source.url)
+                    )
+            elif cls.is_candidate and policy.mode is StrictMode.EXTERNAL_STRICT:
+                candidates.append(self._candidate(policy, source.url, link, cls, src_host))
+            else:
+                self._block_link(policy, source.url, target, host, cls.kind, src_host)
+        if candidates:
+            self._admitter.admit(candidates, observation_id=payload.page_observation_id)
+        self._event("admitted" if candidates else "strict_nothing_admitted")
+
+    @staticmethod
+    def _candidate(
+        policy: NavigationPolicy, page: str, link: Any, cls: Any, src_host: str
+    ) -> Candidate:
+        link_id = link_id_for(page, link.target.url)
+        prov = Provenance(
+            link_id=link_id,
+            origin_page_url=page,
+            link_url=link.target.url,
+            link_class=LinkClass.CANDIDATE_DOWNLOAD,
+            origin_domain=policy.domain_of(src_host) or src_host,
+            chain_id=link_id,
+            link_kind=cls.kind.value,
+            classification_confidence=round(cls.confidence, 3),
+            strict_mode=policy.mode.value,
+            max_external_hops=policy.max_external_hops,
+        )
+        return Candidate(
+            link.target,
+            Origin.LINK,
+            link.relation,
+            page,
+            context=TaskContext(link_id, prov.to_json()),
+        )
+
+    def _block_link(
+        self,
+        policy: NavigationPolicy,
+        page: str,
+        target: str,
+        host: str | None,
+        kind: LinkKind,
+        src_host: str,
+    ) -> None:
+        entry = {
+            "source_url": page,
+            "destination_url": target,
+            "source_domain": src_host,
+            "destination_domain": host,
+            "reason": f"not_candidate_download:{kind.value}",
+            "mode": policy.mode.value,
+        }
+        self.blocked_log.append(entry)
+        _log.info("strict_link_blocked", **entry)
+        self._event(f"strict_blocked_{kind.value}")
 
     def _redirect_blocked(self, payload: UrlsDiscovered) -> bool:
         observation = self._pages.get(payload.page_observation_id)

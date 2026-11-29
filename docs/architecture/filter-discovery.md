@@ -62,3 +62,14 @@ crawler2-filter status | explain URL | publish … | activate ID | rollback
 ```
 
 Configuration: `filter.*`, `discovery.*`, `search.*` (implementation §2–§4).
+
+## Admission under a strict navigation policy
+
+When `workers.fetch.strict.mode` is set, `LinkAdmissionService` (constructed by
+`crawler2-discover admit`) classifies every link of an in-scope page (`extraction/linkclass.py`)
+instead of the rooted/leaf rule: in-scope links are admitted as ordinary tasks, a genuine candidate
+download (external-strict only) is admitted with a `TaskContext` carrying its `Provenance`, and
+everything else (external ordinary links, ads, trackers, shorteners) is **not admitted** and is
+logged/counted (`strict_link_blocked`, `discovery_link_events_total{result=strict_blocked_*}`,
+`LinkAdmissionService.blocked_log`). Links on a page outside the allowed domains are never expanded.
+Per-URL revisit state is not written for contextual tasks. See [strict-navigation.md](strict-navigation.md).

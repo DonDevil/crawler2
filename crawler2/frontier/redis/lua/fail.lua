@@ -1,5 +1,6 @@
 -- fail: ARGV[4] url_id, [5] token, [6] reason, [7] next queue ('' = same),
--- [8] max_attempts, [9] base backoff, [10] max backoff, [11] default in-flight limit.
+-- [8] max_attempts, [9] base backoff, [10] max backoff, [11] default in-flight limit,
+-- [12] new context payload ('' = unchanged).
 -- The frontier alone decides retry vs exhausted (D4).
 -- Returns {outcome, retry_at}.
 local id, token, reason, next_q = ARGV[4], ARGV[5], ARGV[6], ARGV[7]
@@ -12,6 +13,7 @@ if t[1] ~= token or t[2] ~= 'leased' then
 end
 redis.call('ZREM', P .. 'leases', id)
 redis.call('HDEL', tk, 'tok', 'lex', 'cat')
+if ARGV[12] ~= '' then redis.call('HSET', tk, 'ctx', ARGV[12]) end
 release(t[5], tonumber(ARGV[11]))
 local q = t[3]
 if next_q ~= '' and next_q ~= q then

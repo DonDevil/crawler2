@@ -33,6 +33,7 @@ Rule of thumb: *durable knowledge → Scylla, executable state → Redis.*
 | Storage: repositories, object store, outbox/relay | `crawler2/storage` | [P2](../phases/p02-storage/what-was-built.md) |
 | Frontier & scheduling | `crawler2/frontier` | [frontier.md](frontier.md), [P3](../phases/p03-frontier-scheduling/p3-frontier-scheduling.md) |
 | Fetch layer & worker pools | `crawler2/crawlers` | [fetch-workers.md](fetch-workers.md), [P4](../phases/p04-fetch-workers/p4-fetch-layer-worker-pools.md) |
+| **Strict navigation** (link classification → provenance → Redis task context → policed HTTP/browser fetch → `NavigationRecord`; off by default) | `crawler2/crawlers/policy.py`, `crawler2/extraction/linkclass.py` | [strict-navigation.md](strict-navigation.md) |
 | Extraction & page intelligence | `crawler2/extraction` | [extraction.md](extraction.md), [P5](../phases/p05-extraction-page-intelligence/) |
 | Filter engine & discovery | `crawler2/filtering`, `crawler2/discovery` | [filter-discovery.md](filter-discovery.md), [P6](../phases/p06-filter-discovery/) |
 | **Crawl intelligence** (source health: outbox projection + optional admission advice, off by default) | `crawler2/intelligence` | [intelligence.md](intelligence.md), [P7](../phases/p07-crawl-intelligence/) |

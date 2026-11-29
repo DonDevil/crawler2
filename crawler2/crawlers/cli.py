@@ -67,7 +67,12 @@ def build_fetcher(
             policy=NavigationPolicy.from_settings(w.fetch.strict),
         )
     if pool == "browser":
-        return BrowserFetcher(w.browser_engine, w.fetch, interceptor=interceptor)
+        return BrowserFetcher(
+            w.browser_engine,
+            w.fetch,
+            interceptor=interceptor,
+            policy=NavigationPolicy.from_settings(w.fetch.strict),
+        )
     return TorFetcher(
         w.fetch,
         w.tor_network,

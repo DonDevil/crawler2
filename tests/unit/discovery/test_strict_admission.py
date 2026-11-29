@@ -1,0 +1,182 @@
+"""Strict-navigation admission (Phase 3A/3B): what may enter the frontier, and with what context."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+
+from antipiracy_contracts.digests import ContentDigest
+from antipiracy_contracts.events import EventEnvelope, new_event
+from antipiracy_contracts.events.web import UrlsDiscovered
+from antipiracy_contracts.ids import ObservationId, PageVersionId
+from antipiracy_contracts.models.web import DiscoveredLink, LinkRelation, UrlRef
+
+from crawler2.core.configuration.settings import StrictMode
+from crawler2.crawlers.policy import LinkClass, NavigationPolicy, Provenance, link_id_for
+from crawler2.discovery.admission import LinkAdmissionService
+from crawler2.frontier.model import Admission, AdmitOutcome, AdmitResult
+from tests.unit.discovery.test_admission import PRODUCER, T0, Pages, World
+
+PAGE = "https://isaidub.com/movie/abc"
+EXT_URL = "https://download-random.example/file"
+
+
+class ContextFrontier:
+    """Dedups on (url, context key) like the real frontier."""
+
+    def __init__(self) -> None:
+        self.admitted: list[Admission] = []
+        self._keys: set[tuple[str, str]] = set()
+
+    def admit_many(self, admissions: Iterable[Admission]) -> list[AdmitResult]:
+        out = []
+        for a in admissions:
+            key = (str(a.url.url_id), a.context.key if a.context else "")
+            if key in self._keys:
+                out.append(AdmitResult(AdmitOutcome.DUPLICATE, "ready"))
+                continue
+            self._keys.add(key)
+            self.admitted.append(a)
+            out.append(AdmitResult(AdmitOutcome.READY))
+        return out
+
+
+def event(page: str, links: list[tuple[str, str | None]]) -> EventEnvelope[UrlsDiscovered]:
+    p = UrlRef.of(page)
+    payload = UrlsDiscovered(
+        page_observation_id=ObservationId.new(),
+        page=p,
+        page_version_id=PageVersionId.of(p.url_id, ContentDigest.of_bytes(b"x")),
+        links=tuple(
+            DiscoveredLink(target=UrlRef.of(u), relation=LinkRelation.ANCHOR, anchor_text=t)
+            for u, t in links
+        ),
+    )
+    return new_event(payload, producer=PRODUCER, occurred_at=T0)
+
+
+def service(mode: StrictMode, hops: int = 3) -> tuple[LinkAdmissionService, ContextFrontier]:
+    w = World(rules=[])
+    fr = ContextFrontier()
+    w.admitter._frontier = fr
+    pol = NavigationPolicy.build(mode, ["isaidub.com"], hops)
+    return LinkAdmissionService(
+        w.admitter,
+        w.scope,
+        Pages(),
+        w.repo,
+        w.holder,
+        clock=lambda: w.now,
+        policy=pol,  # type: ignore[arg-type]
+    ), fr
+
+
+LINKS = [
+    ("https://isaidub.com/category/tamil", "Tamil"),
+    ("https://isaidub.com/dl/abc", "Download"),
+    (EXT_URL, "Download"),
+    ("https://ads-one.example/r/1", "Download now"),
+    ("https://tracker-one.example/p", None),
+    ("https://shortlink-one.example/s", "Download"),
+    ("https://other.example/page", "Interesting"),
+]
+
+
+def urls(fr: ContextFrontier) -> set[str]:
+    return {a.url.url for a in fr.admitted}
+
+
+def test_internal_strict_admits_only_in_scope_links_and_logs_the_rest() -> None:  # Scenario A
+    svc, fr = service(StrictMode.INTERNAL_STRICT)
+    svc.handle(event(PAGE, LINKS))
+    assert urls(fr) == {"https://isaidub.com/category/tamil", "https://isaidub.com/dl/abc"}
+    assert all(a.context is None for a in fr.admitted)  # ordinary tasks; external redirect is
+    # blocked at fetch time
+    blocked = {b["destination_url"]: b for b in svc.blocked_log}
+    assert EXT_URL in blocked
+    assert blocked[EXT_URL]["source_domain"] == "isaidub.com"
+    assert blocked[EXT_URL]["mode"] == "internal_strict"
+    assert blocked[EXT_URL]["reason"].startswith("not_candidate_download:")
+
+
+def test_external_strict_admits_candidates_with_stable_provenance() -> None:  # Scenario B
+    svc, fr = service(StrictMode.EXTERNAL_STRICT, hops=2)
+    svc.handle(event(PAGE, LINKS))
+    by_url = {a.url.url: a for a in fr.admitted}
+    assert set(by_url) == {
+        "https://isaidub.com/category/tamil",
+        "https://isaidub.com/dl/abc",
+        EXT_URL,
+    }
+    assert by_url["https://isaidub.com/category/tamil"].context is None
+    for u in ("https://isaidub.com/dl/abc", EXT_URL):
+        ctx = by_url[u].context
+        assert ctx is not None
+        prov = Provenance.from_json(ctx.payload)
+        assert ctx.key == prov.link_id == link_id_for(PAGE, u)
+        assert (prov.origin_page_url, prov.link_url, prov.origin_domain) == (PAGE, u, "isaidub.com")
+        assert prov.link_class is LinkClass.CANDIDATE_DOWNLOAD
+        assert (prov.link_kind, prov.strict_mode, prov.max_external_hops) == (
+            "candidate_download",
+            "external_strict",
+            2,
+        )
+        assert prov.external_hops_consumed == 0
+        assert (prov.classification_confidence or 0) >= 0.5
+
+
+def test_advertisements_trackers_shorteners_never_enter_the_frontier() -> None:  # Scenario C
+    for mode in StrictMode:
+        svc, fr = service(mode)
+        svc.handle(event(PAGE, LINKS))
+        admitted = urls(fr)
+        for bad in (
+            "ads-one.example",
+            "tracker-one.example",
+            "shortlink-one.example",
+            "other.example",
+        ):
+            assert not any(bad in u for u in admitted)
+
+
+def test_link_id_is_stable_across_re_extraction() -> None:
+    svc, fr = service(StrictMode.EXTERNAL_STRICT)
+    svc.handle(event(PAGE, [(EXT_URL, "Download")]))
+    first = fr.admitted[0].context
+    svc2, fr2 = service(StrictMode.EXTERNAL_STRICT)
+    svc2.handle(event(PAGE, [(EXT_URL, "Download")]))
+    assert first is not None
+    assert fr2.admitted[0].context is not None
+    assert first.key == fr2.admitted[0].context.key  # type: ignore[union-attr]
+    svc.handle(event(PAGE, [(EXT_URL, "Download")]))  # same link again: deduplicated
+    assert len(fr.admitted) == 1
+
+
+def test_two_links_to_one_destination_stay_two_tasks() -> None:  # Scenario D
+    svc, fr = service(StrictMode.EXTERNAL_STRICT)
+    svc.handle(event(PAGE, [(EXT_URL, "Download")]))
+    svc.handle(event("https://isaidub.com/movie/xyz", [(EXT_URL, "Download")]))
+    assert len(fr.admitted) == 2
+    keys = {a.context.key for a in fr.admitted if a.context}
+    assert len(keys) == 2
+    assert {str(a.url.url_id) for a in fr.admitted} == {str(UrlRef.of(EXT_URL).url_id)}
+
+
+def test_links_on_an_external_destination_page_never_expand_the_frontier() -> None:
+    for mode in StrictMode:
+        svc, fr = service(mode)
+        svc.handle(event("https://download-random.example/page", LINKS))
+        assert fr.admitted == []
+
+
+def test_without_a_policy_admission_is_unchanged() -> None:
+    w = World(rules=[])
+    svc = LinkAdmissionService(
+        w.admitter,
+        w.scope,
+        Pages(),
+        w.repo,
+        w.holder,
+        clock=lambda: w.now,  # type: ignore[arg-type]
+    )
+    svc.handle(event("https://site.test/list", [("https://other.test/c", "Download")]))
+    assert {a.url.url for a in w.frontier.admitted} == {"https://other.test/c"}

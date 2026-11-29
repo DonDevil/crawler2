@@ -20,6 +20,7 @@ from crawler2.frontier.model import (
     Frontier,
     FrontierStats,
     RecoveryResult,
+    TaskContext,
     admission_from_request,
     queue_for_capability,
 )
@@ -41,6 +42,7 @@ __all__ = [
     "FrontierStats",
     "FrontierUnavailableError",
     "RecoveryResult",
+    "TaskContext",
     "admission_from_request",
     "queue_for_capability",
     "run_with_heartbeat",

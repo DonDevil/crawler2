@@ -17,6 +17,7 @@ from antipiracy_contracts.ids import DomainId, UrlId
 from crawler2.core.configuration import ExecutionQueue, FrontierSettings, RedisSettings
 from crawler2.frontier.errors import FrontierError, FrontierUnavailableError
 from crawler2.frontier.model import (
+    TASK_ID_SEP,
     Admission,
     AdmitOutcome,
     AdmitResult,
@@ -110,8 +111,9 @@ class RedisFrontier:
 
     def _admit_args(self, a: Admission) -> list[object]:
         due = "" if a.not_before is None else f"{a.not_before.timestamp():.6f}"
+        ctx = a.context
         return [
-            a.url.url_id,
+            ctx.task_id(a.url.url_id) if ctx else a.url.url_id,
             a.url.url,
             a.url.domain_id,
             a.queue.value,
@@ -119,6 +121,7 @@ class RedisFrontier:
             due,
             a.reason,
             self._cfg.max_depth[a.queue],
+            ctx.payload if ctx else "",
         ]
 
     @staticmethod
@@ -190,9 +193,12 @@ class RedisFrontier:
         )
         if not reply:
             return None
-        url_id, url, domain_id, priority, attempt, lex, claimed_at, reason = reply
+        task_id, url, domain_id, priority, attempt, lex, claimed_at, reason, ctx = reply
+        url_id = task_id.partition(TASK_ID_SEP)[0]
         return Claim(
             url_id=UrlId(url_id),
+            task_id=task_id,
+            context=ctx or None,
             url=url,
             domain_id=DomainId(domain_id),
             queue=queue,
@@ -207,7 +213,7 @@ class RedisFrontier:
     def heartbeat(self, claim: Claim, *, lease_ttl_s: float | None = None) -> Claim | None:
         """Extend the lease; ``None`` = the claim is no longer this worker's."""
         ttl = lease_ttl_s if lease_ttl_s is not None else self._cfg.lease_ttl_s
-        reply = self._run("heartbeat", claim.url_id, claim.token, ttl)
+        reply = self._run("heartbeat", claim.key, claim.token, ttl)
         if reply is None:
             return None
         return Claim(
@@ -221,20 +227,27 @@ class RedisFrontier:
             lease_expires_at=float(reply),
             claimed_at=claim.claimed_at,
             reason=claim.reason,
+            task_id=claim.task_id,
+            context=claim.context,
         )
 
     def complete(self, claim: Claim) -> CompleteOutcome:
         return CompleteOutcome(
-            self._run("complete", claim.url_id, claim.token, self._cfg.max_inflight_per_domain)
+            self._run("complete", claim.key, claim.token, self._cfg.max_inflight_per_domain)
         )
 
     def fail(
-        self, claim: Claim, reason: str, *, next_queue: ExecutionQueue | None = None
+        self,
+        claim: Claim,
+        reason: str,
+        *,
+        next_queue: ExecutionQueue | None = None,
+        context: str | None = None,
     ) -> FailResult:
         cfg = self._cfg
         outcome, retry_at = self._run(
             "fail",
-            claim.url_id,
+            claim.key,
             claim.token,
             reason[:200],
             next_queue.value if next_queue is not None else "",
@@ -242,13 +255,21 @@ class RedisFrontier:
             cfg.base_backoff_s,
             cfg.max_backoff_s,
             cfg.max_inflight_per_domain,
+            context if context is not None else "",
         )
         return FailResult(FailOutcome(outcome), float(retry_at) if retry_at else None)
 
-    def defer(self, claim: Claim, *, delay_s: float | None = None) -> DeferResult:
+    def defer(
+        self, claim: Claim, *, delay_s: float | None = None, context: str | None = None
+    ) -> DeferResult:
         delay = delay_s if delay_s is not None else self._cfg.defer_delay_s
         outcome, retry_at = self._run(
-            "defer", claim.url_id, claim.token, delay, self._cfg.max_inflight_per_domain
+            "defer",
+            claim.key,
+            claim.token,
+            delay,
+            self._cfg.max_inflight_per_domain,
+            context if context is not None else "",
         )
         return DeferResult(DeferOutcome(outcome), float(retry_at) if retry_at else None)
 
