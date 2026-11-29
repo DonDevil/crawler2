@@ -143,4 +143,33 @@ Stopping the live node to make room is not acceptable for this test.
 7. Stop/remove only the test node: `deploy/tls/run-isolated-tls-node.sh down` (removes `scylla-tls-xhost` and its volume; the live node and volume are not named by the script).
 8. Revert: `sudo rm /etc/sysctl.d/99-scylla-aio.conf && sudo sysctl -w fs.aio-max-nr=65536` (only if no Scylla process is using more than that). No reboot is required in either direction.
 
-**Status: Blocked** (administrator action required). Cross-machine write/readback: **Not tested**.
+## Direct-IP qualification run (NitKit, 2026-11-30) — Phase 4 completion
+
+Execution host **NitKit** (ASUS TUF F15 FX506HF), `wlp45s0` = `192.168.2.3/24`. No DNS/mDNS/`/etc/hosts` is used or assumed: clients connect to the IP.
+
+| Level | Result | Evidence |
+|---|---|---|
+| AIO budget | **Verified** | `aio-max-nr` = 1048576, persisted in `/etc/sysctl.conf` (`fs.aio-max-nr = 1048576`; reboot survival not tested); `aio-nr` 65536 with only the live node, 167588 with the isolated node also running |
+| Isolated TLS node (`scylla-tls-xhost`, Scylla 6.2.3) | **Started** (first attempt; `init - serving`) | listener `192.168.2.3:29042` only (`ss -ltn`); the live `crawler2-scylla-1` was not touched |
+| Certificate | **Valid** | CN=NitKit, issuer `crawler2-scylla-ca`, 2026-11-29 → 2027-11-29, IP SAN `127.0.0.1`, **`192.168.2.3`** (plus DNS names that are not relied on); `openssl verify` against `ca.pem` OK; `scylla.key` is 0640, `ca.key` 0600 and both stay on NitKit |
+| TLS + auth, local, via the LAN IP, verified CA + hostname/IP check | **Verified** | app role connects; wrong password → `AuthenticationFailed`; no credentials → refused; plaintext client → refused |
+| Least privilege | **Verified (local)** | `crawler2_app` has SELECT+MODIFY on the test keyspace only; `CREATE TABLE`/`CREATE KEYSPACE` → `Unauthorized`. The default `cassandra` password on the isolated node was rotated; credentials are in git-ignored `secrets/xhost/creds.env` (0600), never in Git or logs |
+| Schema on the isolated node | V001–V010 applied (`status`: up to date) | `crawler2-storage migrate` applies the schema then fails at the MinIO bucket step (no MinIO credentials in that shell, not guessed) |
+| Scylla/navigation integration over TLS+auth, inside the compose network (`crawler2_backend`) | **46 passed, 1 skipped** | `RUN_INTEGRATION_TESTS=1 pytest tests/integration/storage/test_navigation.py tests/integration/storage/test_schema.py tests/integration/crawlers/test_navigation_persistence.py` run from `crawler2-app:dev` with `/src` mounted. The same selection from the host shell gives 34 passed + 12 errors: the crawler fixtures need MinIO, which only the compose environment configures |
+| `test_tablet_keyspaces_are_flagged` | **Explained; now skips** | a node started with `--options-file` does not inherit `enable_tablets` from `scylla.yaml`, so a bare `CREATE KEYSPACE` has no tablets and the test's premise is absent. The test skips in that case; it still asserts on the live node. The migrator always creates keyspaces with tablets disabled, so this does not affect the schema |
+| Cross-machine write/readback from Dhanush-Ubuntu | **Pending — not performed in this session** | needs the client to run on `192.168.2.192`; see the handoff below |
+| Firewall | **Not inspected** | reading it needs sudo; no rule was changed. If Dhanush's TCP connect times out the cause is a host firewall (ufw/iptables) on NitKit: allow tcp/29042 from `192.168.2.192` only |
+
+**Handoff to the client host.** Copy **only** `secrets/tls/ca.pem` (public). Credentials for `crawler2_app` (file `secrets/xhost/creds.env` on NitKit) must be moved by the operator over a private channel, not Git.
+Client environment: `CRAWLER2_SCYLLA__CONTACT_POINTS=192.168.2.3 CRAWLER2_SCYLLA__PORT=29042 CRAWLER2_SCYLLA__TLS_ENABLED=true CRAWLER2_SCYLLA__TLS_CA_FILE=<ca.pem> CRAWLER2_SCYLLA__KEYSPACE=c2_xhost CRAWLER2_SCYLLA__USERNAME=crawler2_app CRAWLER2_SCYLLA__PASSWORD=<secret>`.
+Verify the layers separately: TCP (`nc -vz 192.168.2.3 29042`), then TLS with CA and IP verification, then authentication, then write/readback — the Python driver with `ssl_context.check_hostname=True` covers the last three and reports each failure kind distinctly (the app role can write rows; the keyspace and tables already exist).
+
+### Backup/recovery with TLS + auth (Scylla part)
+
+`crawler2.ops.backup.ScyllaHost` gained an optional `cqlshrc` (CLI `--scylla-cqlshrc`): every cqlsh call then uses `--ssl --cqlshrc <path>`. The cqlshrc lives
+inside the container (`[ssl] certfile=…ca.pem validate=true`, `[authentication]`), so no secret is in argv, logs or the backup set; default behaviour is unchanged. cqlsh
+reports that credentials in cqlshrc are deprecated; a credentials file is the successor.
+Rehearsal on the isolated TLS node (keyspace `crawler2_p4_it`, 14 navigation rows in each of `navigation_by_domain_v2` and `navigation_by_link_v2`):
+`crawler2-backup create` → 305 files, `verify_ok: true`; `crawler2-backup restore --keyspace-map crawler2_p4_it=c2_drill_restored` → restored counts 14/14 and an identical
+md5 of the full `select *` output (keyspace name stripped). The restore keyspace was dropped afterwards. **Not verified:** the MinIO/object-store half (no credentials), restore
+of the live node, and restore of referenced objects. Backup/recovery is therefore verified for Scylla data on an isolated node only.

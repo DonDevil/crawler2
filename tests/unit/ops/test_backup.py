@@ -258,3 +258,18 @@ def test_minio_credentials_are_required() -> None:
 
     with pytest.raises(b.BackupError, match="credentials"):
         b.ObjectClient(MinioSettings(access_key=None, secret_key=None))
+
+
+def test_cqlshrc_makes_every_cqlsh_call_tls_and_authenticated(tmp_path: Path) -> None:
+    d = _set(tmp_path)
+    run = FakeRunner(existing_keyspaces="system")
+    host = b.ScyllaHost(container="scylla1", cqlshrc="/etc/scylla/tls/cqlshrc")
+    with pytest.raises(Exception):  # noqa: B017, PT011 -- only the issued commands matter here
+        b.restore_scylla(host, "ks1", "ks2", d, run)
+    cqlsh_calls = [c for c in run.calls if "cqlsh" in c]
+    assert cqlsh_calls
+    for call in cqlsh_calls:
+        assert "--ssl" in call
+        assert call[call.index("--cqlshrc") + 1] == "/etc/scylla/tls/cqlshrc"
+    # Secrets never travel in argv; and the default (dev) host is unchanged.
+    assert b.ScyllaHost().cql == ("cqlsh",)

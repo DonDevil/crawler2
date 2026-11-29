@@ -35,7 +35,11 @@ def _git(repo: str) -> dict[str, str | None]:
 def cmd_create(args: argparse.Namespace) -> int:
     settings = Settings()
     targets = b.Targets(
-        scylla=b.ScyllaHost(container=args.scylla_container, data_dir=args.scylla_data_dir)
+        scylla=b.ScyllaHost(
+            container=args.scylla_container,
+            data_dir=args.scylla_data_dir,
+            cqlshrc=args.scylla_cqlshrc,
+        )
         if args.keyspace
         else None,
         keyspaces=args.keyspace,
@@ -85,7 +89,11 @@ def cmd_restore(args: argparse.Namespace) -> int:
     settings = Settings()
     result: dict[str, object] = {}
     for src, dst in _pairs(args.keyspace_map).items():
-        host = b.ScyllaHost(container=args.scylla_container, data_dir=args.scylla_data_dir)
+        host = b.ScyllaHost(
+            container=args.scylla_container,
+            data_dir=args.scylla_data_dir,
+            cqlshrc=args.scylla_cqlshrc,
+        )
         result[f"scylla:{src}->{dst}"] = b.restore_scylla(host, src, dst, dest, b.run_command)
     scratch = Path(args.scratch)
     scratch.mkdir(parents=True, exist_ok=True)
@@ -122,6 +130,11 @@ def main(argv: list[str] | None = None) -> int:
         "--scylla-container", default=None, help="docker container (omit on the Scylla host)"
     )
     p.add_argument("--scylla-data-dir", default="/var/lib/scylla/data")
+    p.add_argument(
+        "--scylla-cqlshrc",
+        default=None,
+        help="cqlshrc (credentials + TLS CA) for a TLS/authenticated node; enables cqlsh --ssl",
+    )
     p.add_argument("--redis-container", default=None)
     p.add_argument("--repo", action="append", default=[], help="git repos whose HEAD to record")
     p.add_argument("--tag", default=None)
@@ -137,6 +150,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--bucket-map", action="append", default=[], metavar="SRC=DST")
     p.add_argument("--scylla-container", default=None)
     p.add_argument("--scylla-data-dir", default="/var/lib/scylla/data")
+    p.add_argument(
+        "--scylla-cqlshrc",
+        default=None,
+        help="cqlshrc (credentials + TLS CA) for a TLS/authenticated node; enables cqlsh --ssl",
+    )
     p.add_argument("--scratch", default="var/backup-scratch")
     p.set_defaults(func=cmd_restore)
 

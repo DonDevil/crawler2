@@ -94,6 +94,16 @@ class ScyllaHost:
     container: str | None = None
     data_dir: str = "/var/lib/scylla/data"
     cqlsh: str = "cqlsh"
+    cqlshrc: str | None = None
+    """Path (inside the container / on the host) of a cqlshrc holding the credentials and the TLS
+    CA. When set, every cqlsh call uses ``--ssl`` (certificate verification is cqlshrc's
+    ``[ssl] validate``) and the secrets stay in that file, never in argv, logs or the backup."""
+
+    @property
+    def cql(self) -> tuple[str, ...]:
+        if self.cqlshrc is None:
+            return (self.cqlsh,)
+        return (self.cqlsh, "--ssl", "--cqlshrc", self.cqlshrc)
 
     def exec(self, run: Runner, *argv: str, timeout: float = 600) -> str:
         prefix = ["docker", "exec", self.container] if self.container else []
@@ -109,10 +119,10 @@ class ScyllaHost:
             if self.container:
                 remote = f"/tmp/{name}"  # noqa: S108 -- inside the Scylla container
                 run(["docker", "cp", str(local), f"{self.container}:{remote}"])
-                self.exec(run, self.cqlsh, "-f", remote, timeout=300)
+                self.exec(run, *self.cql, "-f", remote, timeout=300)
                 self.exec(run, "rm", "-f", remote)
             else:
-                run([self.cqlsh, "-f", str(local)])
+                run([*self.cql, "-f", str(local)])
 
     def rest(self, run: Runner, method: str, path: str) -> str:
         """Scylla REST API (port 10000, loopback). Used instead of ``nodetool``: Scylla's native
@@ -159,7 +169,7 @@ def _live_table_dir(host: ScyllaHost, run: Runner, keyspace: str, table: str) ->
     own listing."""
     out = host.exec(
         run,
-        host.cqlsh,
+        *host.cql,
         "-e",
         f"SELECT id FROM system_schema.tables WHERE keyspace_name='{keyspace}' "  # noqa: S608
         f"AND table_name='{table}'",
@@ -176,7 +186,7 @@ def backup_scylla(
     result: dict[str, Any] = {}
     for ks in keyspaces:
         check_name(ks, "keyspace")
-        schema = host.exec(run, host.cqlsh, "-e", f"DESCRIBE KEYSPACE {ks}")
+        schema = host.exec(run, *host.cql, "-e", f"DESCRIBE KEYSPACE {ks}")
         if not schema.strip():
             raise BackupError(f"keyspace {ks!r} has no schema (does it exist?)")
         host.rest(run, "POST", f"/storage_service/keyspace_flush/{ks}")
@@ -199,7 +209,7 @@ def restore_scylla(
     check_name(dst, "target keyspace")
     if src == dst:
         raise BackupError("restore into the same keyspace name is refused (restore to a new name)")
-    existing = host.exec(run, host.cqlsh, "-e", "DESCRIBE KEYSPACES")
+    existing = host.exec(run, *host.cql, "-e", "DESCRIBE KEYSPACES")
     if dst in existing.split():
         raise BackupError(f"target keyspace {dst!r} already exists; refusing to restore into it")
     schema = (backup / "scylla" / src / "schema.cql").read_text()

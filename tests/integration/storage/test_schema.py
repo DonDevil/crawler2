@@ -106,6 +106,14 @@ def test_tablet_keyspaces_are_flagged(settings: Settings) -> None:
             f"{{'class': 'NetworkTopologyStrategy', '{settings.scylla.local_dc}': 1}}"
         )
         try:
+            has_tablets = session.execute_raw(
+                "SELECT initial_tablets FROM system_schema.scylla_keyspaces "
+                f"WHERE keyspace_name = '{keyspace}'"
+            )
+            if not list(has_tablets or []):
+                # A node started with --options-file (the isolated TLS node) does not
+                # inherit enable_tablets from scylla.yaml, so a bare CREATE KEYSPACE has none.
+                pytest.skip("server default does not create tablet keyspaces")
             status = Migrator(session, settings.scylla, applied_by="it").status()
             assert any("tablets" in p for p in status.problems)
         finally:
