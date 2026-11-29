@@ -12,6 +12,7 @@ from crawler2.storage.scylla.filtering import (
 )
 from crawler2.storage.scylla.media import ScyllaMediaRepository
 from crawler2.storage.scylla.migrations import Migrator
+from crawler2.storage.scylla.navigation import ScyllaNavigationRepository
 from crawler2.storage.scylla.outbox import ScyllaOutbox, ScyllaProcessedEventStore
 from crawler2.storage.scylla.pages import ScyllaPageIntelligenceRepository
 from crawler2.storage.scylla.projections import ScyllaProjectionRepository
@@ -41,6 +42,7 @@ class ScyllaStorage:
     page_intel: ScyllaPageIntelligenceRepository
     filter_rules: ScyllaFilterRuleRepository
     discovery: ScyllaDiscoveryRepository
+    navigation: ScyllaNavigationRepository
 
     @classmethod
     def open(
@@ -72,6 +74,7 @@ class ScyllaStorage:
             page_intel=ScyllaPageIntelligenceRepository(session, outbox),
             filter_rules=ScyllaFilterRuleRepository(session),
             discovery=ScyllaDiscoveryRepository(session),
+            navigation=ScyllaNavigationRepository(session),
         )
 
     def close(self) -> None:

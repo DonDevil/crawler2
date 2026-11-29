@@ -92,6 +92,32 @@ class ScyllaSettings(BaseModel):
     request_timeout_s: float = Field(default=10.0, gt=0)
     username: str | None = None
     password: SecretStr | None = None
+    tls_enabled: bool = False
+    """Encrypt client connections. Certificates are always verified (no opt-out)."""
+    tls_ca_file: Path | None = None
+    """PEM CA bundle that signed the Scylla server certificate (None = system trust store)."""
+    tls_server_name: str | None = None
+    """Name checked against the server certificate (default: the contact point as typed)."""
+    tls_client_cert_file: Path | None = None
+    tls_client_key_file: Path | None = None
+    """Optional client certificate (mutual TLS); both or neither."""
+    plaintext_acknowledged: bool = False
+    """``environment=prod`` refuses plaintext unless this is set explicitly (loopback-only
+    single-machine overlay); it never silently downgrades a ``tls_enabled`` connection."""
+    reconnect_base_delay_s: float = Field(default=1.0, gt=0)
+    reconnect_max_delay_s: float = Field(default=30.0, gt=0)
+    """Driver reconnection to a down node: exponential backoff between these bounds."""
+
+    @model_validator(mode="after")
+    def _check_tls(self) -> Self:
+        if (self.tls_client_cert_file is None) != (self.tls_client_key_file is None):
+            raise ValueError("scylla.tls_client_cert_file and tls_client_key_file go together")
+        tls_fields = (self.tls_ca_file, self.tls_server_name, self.tls_client_cert_file)
+        if not self.tls_enabled and any(f is not None for f in tls_fields):
+            raise ValueError("scylla.tls_* is configured but scylla.tls_enabled is false")
+        if self.reconnect_max_delay_s < self.reconnect_base_delay_s:
+            raise ValueError("scylla.reconnect_max_delay_s must be >= reconnect_base_delay_s")
+        return self
 
 
 class MinioSettings(BaseModel):
@@ -597,6 +623,11 @@ class Settings(BaseSettings):
             problems.append("redis.password is not set (Redis must require authentication)")
         if self.scylla.username is None or self.scylla.password is None:
             problems.append("scylla.username/password are not set (PasswordAuthenticator)")
+        if not self.scylla.tls_enabled and not self.scylla.plaintext_acknowledged:
+            problems.append(
+                "scylla.tls_enabled is false (set tls_enabled, or plaintext_acknowledged "
+                "for a loopback-only single-machine stack)"
+            )
         key, secret = self.minio.access_key, self.minio.secret_key
         if key is None or secret is None:
             problems.append("minio.access_key/secret_key are not set")

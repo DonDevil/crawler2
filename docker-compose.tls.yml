@@ -1,0 +1,54 @@
+# Two-machine overlay for the database host (A15): TLS-only CQL reachable from the LAN.
+# Use together with the base and secure files (the full `command` is repeated because Compose
+# replaces lists rather than merging them):
+#
+#   deploy/secure/provision-secrets.sh
+#   SCYLLA_TLS_NAMES="scylla,localhost,<A15-hostname>" SCYLLA_TLS_IPS="127.0.0.1,<A15-LAN-IP>" \
+#     deploy/tls/provision-scylla-tls.sh
+#   export SCYLLA_ADVERTISE_ADDR=<A15-LAN-IP> SCYLLA_BIND_ADDR=<A15-LAN-IP>
+#   docker compose -f docker-compose.yml -f docker-compose.secure.yml -f docker-compose.tls.yml \
+#     up -d redis minio scylla
+#
+# Kernel: Scylla needs fs.aio-max-nr headroom (>= 1048576 recommended); see docs/phases/p02-storage/scylla-security.md.
+# Firewall: allow tcp/9042 from the crawler host(s) only; nothing else is published.
+# Client hosts set: CRAWLER2_SCYLLA__CONTACT_POINTS=<A15-LAN-IP> CRAWLER2_SCYLLA__TLS_ENABLED=true
+#   CRAWLER2_SCYLLA__TLS_CA_FILE=<path to ca.pem> (CA only; never the CA key or the server key).
+services:
+  scylla:
+    command:
+      - --smp
+      - "2"
+      - --memory
+      - 1400M
+      - --reserve-memory
+      - 512M
+      - --overprovisioned
+      - "1"
+      - --developer-mode
+      - "1"
+      - --authenticator
+      - PasswordAuthenticator
+      - --authorizer
+      - CassandraAuthorizer
+      - --options-file
+      - /etc/scylla/tls.yaml
+      # Bind CQL on all container interfaces but ADVERTISE only the LAN address: the driver
+      # connects to every node address it discovers, so this must be reachable from the clients.
+      - --rpc-address
+      - 0.0.0.0
+      - --broadcast-rpc-address
+      - ${SCYLLA_ADVERTISE_ADDR:?set to the LAN address clients use (must be in the certificate SAN)}
+    volumes:
+      - scylla-data:/var/lib/scylla
+      - ./secrets/tls:/etc/scylla/tls:ro
+      - ./deploy/tls/scylla-tls.yaml:/etc/scylla/tls.yaml:ro
+    healthcheck:
+      # Application-independent readiness: the node's own REST API reports whether CQL is serving
+      # (cqlsh would need TLS options and credentials). Credential/TLS checks: `crawler2-storage status`.
+      test: ["CMD-SHELL", "python3 -c \"import urllib.request,sys;sys.exit(0 if urllib.request.urlopen('http://localhost:10000/storage_service/native_transport',timeout=3).read().strip()==b'true' else 1)\""]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 60s
+    ports: !override
+      - "${SCYLLA_BIND_ADDR:?set to the LAN address to publish on, never 0.0.0.0}:${SCYLLA_HOST_PORT:-9042}:9042"

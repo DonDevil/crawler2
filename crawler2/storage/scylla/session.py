@@ -8,6 +8,7 @@ Driver errors that mean "backend unavailable" become
 
 from __future__ import annotations
 
+import ssl
 import threading
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from datetime import UTC, datetime
@@ -30,7 +31,11 @@ from cassandra.cluster import (
     Session,
 )
 from cassandra.concurrent import execute_concurrent
-from cassandra.policies import DCAwareRoundRobinPolicy, TokenAwarePolicy
+from cassandra.policies import (
+    DCAwareRoundRobinPolicy,
+    ExponentialReconnectionPolicy,
+    TokenAwarePolicy,
+)
 from cassandra.query import BatchStatement, BatchType, BoundStatement, PreparedStatement
 
 from crawler2.core.configuration import ScyllaSettings
@@ -72,6 +77,30 @@ def utc(value: datetime) -> datetime:
     return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
 
 
+def build_ssl_context(settings: ScyllaSettings) -> ssl.SSLContext | None:
+    """Verifying client context (CERT_REQUIRED + hostname check), or None for plaintext.
+
+    There is deliberately no switch to turn verification off: a mis-issued certificate is
+    fixed by reissuing it, not by weakening the client.
+    """
+    if not settings.tls_enabled:
+        return None
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    context.verify_mode = ssl.CERT_REQUIRED
+    context.check_hostname = True
+    if settings.tls_ca_file is not None:
+        context.load_verify_locations(cafile=str(settings.tls_ca_file))
+    else:
+        context.load_default_certs()
+    if settings.tls_client_cert_file is not None and settings.tls_client_key_file is not None:
+        context.load_cert_chain(
+            certfile=str(settings.tls_client_cert_file),
+            keyfile=str(settings.tls_client_key_file),
+        )
+    return context
+
+
 class ScyllaSession:
     def __init__(self, cluster: Cluster, session: Session, keyspace: str) -> None:
         self._cluster = cluster
@@ -86,6 +115,7 @@ class ScyllaSession:
         if settings.username is not None:
             password = settings.password.get_secret_value() if settings.password else ""
             auth = PlainTextAuthProvider(username=settings.username, password=password)
+        ssl_context = build_ssl_context(settings)
         profile = ExecutionProfile(
             load_balancing_policy=TokenAwarePolicy(
                 DCAwareRoundRobinPolicy(local_dc=settings.local_dc)
@@ -99,6 +129,15 @@ class ScyllaSession:
             connect_timeout=settings.connect_timeout_s,
             protocol_version=4,
             auth_provider=auth,
+            ssl_context=ssl_context,
+            ssl_options=(
+                {"server_hostname": settings.tls_server_name}
+                if ssl_context is not None and settings.tls_server_name
+                else None
+            ),
+            reconnection_policy=ExponentialReconnectionPolicy(
+                settings.reconnect_base_delay_s, settings.reconnect_max_delay_s
+            ),
         )
         try:
             session = cluster.connect()

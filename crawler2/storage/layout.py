@@ -8,6 +8,7 @@ where existing rows live and therefore requires a migration, not an edit.
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta
 from typing import Final
@@ -32,6 +33,9 @@ OUTBOX_SHARDS: Final = 32
 keeps every partition under 100 MB; see p02-storage/benchmarks.md)."""
 OUTBOX_BUCKET_SECONDS: Final = 60
 
+NAVIGATION_SHARDS: Final = 16
+"""navigation_by_domain (N3), navigation_blocked_by_domain (N4): shard = hash(link_id)."""
+
 TARGETS_BUCKET: Final = 0
 """targets (P2): 10^2-10^4 rows in total fit one listing partition."""
 
@@ -46,6 +50,11 @@ before ``2*anchor`` = 2069-12-31T00:00:00Z (the last valid one is ``2*anchor`` m
 def shard_of(identifier: TypedId, shards: int) -> int:
     """Stable shard of an ID. Every ID's low 62 bits are hash or random output (ADR-008)."""
     return identifier.uuid.int % shards
+
+
+def shard_of_text(text: str, shards: int) -> int:
+    """Stable shard of an arbitrary string key (sha256; never Python's salted ``hash``)."""
+    return int.from_bytes(hashlib.sha256(text.encode("utf-8")).digest()[:8], "big") % shards
 
 
 def day_bucket(at: datetime) -> int:

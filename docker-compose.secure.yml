@@ -13,6 +13,9 @@
 # NOT covered: TLS, inter-service auth, container-level egress control).
 x-secure-app-env: &secure-app-env
   CRAWLER2_ENVIRONMENT: prod
+  # Single-machine, loopback-only overlay: the Scylla link never leaves the Docker bridge.
+  # The multi-host topology uses docker-compose.tls.yml instead (no plaintext).
+  CRAWLER2_SCYLLA__PLAINTEXT_ACKNOWLEDGED: "true"
   CRAWLER2_MINIO__ACCESS_KEY: !reset null
   CRAWLER2_MINIO__SECRET_KEY: !reset null
 

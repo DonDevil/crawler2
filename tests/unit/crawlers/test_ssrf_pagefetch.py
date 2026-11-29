@@ -336,7 +336,11 @@ def test_browser_proxy_mode_checks_literals_without_local_dns() -> None:
 
 PROD_SECRETS: dict[str, object] = {
     "redis": {"password": "r-secret-not-a-placeholder"},
-    "scylla": {"username": "crawler2_app", "password": "s-secret-not-a-placeholder"},
+    "scylla": {
+        "username": "crawler2_app",
+        "password": "s-secret-not-a-placeholder",
+        "tls_enabled": True,
+    },
 }
 
 

@@ -1,0 +1,9 @@
+# Passed to Scylla with --options-file (docker-compose.tls.yml). Same keys as scylla.yaml.
+# TLS-only CQL: enabling client encryption without native_transport_port_ssl encrypts the
+# native_transport_port itself (9042); there is no plaintext listener.
+client_encryption_options:
+  enabled: true
+  certificate: /etc/scylla/tls/scylla.pem
+  keyfile: /etc/scylla/tls/scylla.key
+  require_client_auth: false
+  priority_string: "SECURE128:-VERS-SSL3.0:-VERS-TLS1.0:-VERS-TLS1.1"
