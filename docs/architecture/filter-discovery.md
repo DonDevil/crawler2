@@ -77,6 +77,9 @@ contextual tasks; the filter engine (ad lists) still runs on every candidate.
 
 `tests/unit/discovery`, `tests/unit/extraction` (link classification, admission, stable `link_id`, provenance) and
 `tests/unit/crawlers`: 415 passed. Against FilmHub (5 movie pages, 221 links) no ad, tracker or shortener became a
-candidate and shortener traversal policy is unchanged (deferred). **Finding:** external `rel="nofollow"` links never
-qualify, and FilmHub marks its download mirrors `nofollow`, so none of its 7 mirror links was a candidate — an owner
-decision is needed ([strict-navigation.md](strict-navigation.md#known-limitations-and-open-dependencies) item 11).
+candidate and shortener traversal policy is unchanged (deferred). **Finding (now addressed):** external
+`rel="nofollow"` links never qualify, and FilmHub marks its download mirrors `nofollow`, so none of its mirror links was a
+candidate. They are now classified as lower-confidence `review_candidate` investigation leads — recorded, never queued or
+followed ([strict-navigation.md](strict-navigation.md#known-limitations-and-open-dependencies) item 11). On the 5-page
+re-run (262 links) exactly 6 `external_navigation` links became `review_candidate`; nothing else changed; precision/recall
+is unevaluated (no ground truth).

@@ -5,7 +5,12 @@ from __future__ import annotations
 import pytest
 from antipiracy_contracts.models.web import LinkRelation
 
-from crawler2.extraction.linkclass import LinkKind, classify_link
+from crawler2.extraction.linkclass import (
+    MIN_CANDIDATE_CONFIDENCE,
+    LinkClassification,
+    LinkKind,
+    classify_link,
+)
 
 PAGE = "https://isaidub.com/movie/abc"
 DOMAINS = frozenset({"isaidub.com"})
@@ -78,7 +83,7 @@ def test_only_real_anchors_can_be_candidates() -> None:
 
 
 def test_external_nofollow_is_not_a_candidate_but_internal_is() -> None:
-    assert kind("https://host.example/f", "Download", nofollow=True) is K.EXTERNAL_NAVIGATION
+    assert kind("https://host.example/f", "Download", nofollow=True) is K.REVIEW_CANDIDATE
     assert kind("https://isaidub.com/dl/x", "Download", nofollow=True) is K.CANDIDATE_DOWNLOAD
 
 
@@ -97,3 +102,66 @@ def test_classification_is_deterministic_and_confidence_gated() -> None:
     assert a.confidence >= 0.5
     weak = classify_link("https://isaidub.com/download/a", source_url=PAGE, internal=DOMAINS)
     assert not weak.is_candidate
+
+
+def classified(url: str, text: str | None, *, nofollow: bool) -> LinkClassification:
+    return classify_link(
+        url, source_url=PAGE, anchor_text=text, nofollow=nofollow, internal=DOMAINS
+    )
+
+
+def test_external_nofollow_mirror_with_download_intent_is_a_low_confidence_review_lead() -> None:
+    c = classified("https://mirror-one.test/get/1", "Download Mirror 1", nofollow=True)
+    assert c.kind is K.REVIEW_CANDIDATE
+    assert c.is_review_candidate
+    assert not c.is_candidate  # never a confirmed candidate
+    assert c.confidence < MIN_CANDIDATE_CONFIDENCE
+    assert c.reasons[0] == "external_nofollow"
+    assert "anchor_download_intent" in c.reasons
+    assert "mirror_host_label" in c.reasons
+
+
+def test_external_nofollow_without_download_intent_stays_external_navigation() -> None:
+    assert kind("https://mirror-one.test/page", "Related movies", nofollow=True) is (
+        K.EXTERNAL_NAVIGATION
+    )
+    assert kind("https://other.example/x", None, nofollow=True) is K.EXTERNAL_NAVIGATION
+    # a non-mirror host with only a path segment (0.4) is not evidence enough
+    assert kind("https://other.example/download/x", None, nofollow=True) is K.EXTERNAL_NAVIGATION
+
+
+def test_external_nofollow_mirror_host_with_path_evidence_is_a_review_lead() -> None:
+    assert kind("https://mirror-two.test/download/x", None, nofollow=True) is K.REVIEW_CANDIDATE
+
+
+def test_internal_nofollow_is_unaffected() -> None:
+    c = classified("https://isaidub.com/dl/x", "Download", nofollow=True)
+    assert c.kind is K.CANDIDATE_DOWNLOAD
+    assert c.is_candidate
+    assert kind("https://isaidub.com/page/2", "Next", nofollow=True) is K.INTERNAL_NAVIGATION
+
+
+def test_external_ordinary_mirror_link_remains_a_confirmed_candidate() -> None:
+    c = classified("https://mirror-one.test/get/1", "Download Mirror 1", nofollow=False)
+    assert c.kind is K.CANDIDATE_DOWNLOAD
+    assert c.is_candidate
+
+
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        ("https://ads-one.test/r/1", K.ADVERTISEMENT),
+        ("https://tracker-one.test/p", K.TRACKER),
+        ("https://shortlink-one.test/s", K.SHORTENER),
+        ("https://bit.ly/abc", K.SHORTENER),
+    ],
+)
+def test_nofollow_cannot_bypass_ad_tracker_shortener(url: str, expected: LinkKind) -> None:
+    assert kind(url, "Download Mirror 1", nofollow=True) is expected
+    assert kind(url, "Download Mirror 1", nofollow=False) is expected
+
+
+def test_review_classification_is_deterministic() -> None:
+    a = classified("https://mirror-one.test/get/1", "Download Mirror 1", nofollow=True)
+    b = classified("https://mirror-one.test/get/1", "Download Mirror 1", nofollow=True)
+    assert a == b

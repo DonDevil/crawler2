@@ -37,6 +37,8 @@ def _record(
     page: str | None = None,
     status: TraversalStatus | None = None,
     chain_id: str = "c1",
+    link_kind: str = "download_button",
+    confidence: float = 0.875,
 ) -> NavigationRecord:
     prov = Provenance(
         link_id=link,
@@ -46,8 +48,8 @@ def _record(
         chain_id=chain_id,
         external_hops_consumed=1,
         link_class=LinkClass.CANDIDATE_DOWNLOAD,
-        link_kind="download_button",
-        classification_confidence=0.875,
+        link_kind=link_kind,
+        classification_confidence=confidence,
         strict_mode="external_strict",
         resume_url=f"https://{domain}/resume",
         charged_url="https://cdn.example/f",
@@ -368,3 +370,20 @@ def test_same_millisecond_ordering_is_deterministic(storage: ScyllaStorage, host
     assert [r.attempt_id for r in storage.navigation.by_link(link)] == first
     page = [r.attempt_id for r in storage.navigation.by_link(link, limit=2)]
     assert page == first[:2]
+
+
+def test_review_candidate_kind_is_distinct_and_keeps_low_confidence(
+    storage: ScyllaStorage, host: str
+) -> None:
+    """The additive ``review_candidate`` link_kind needs no schema change (link_kind is text)."""
+    rev = _record(host, f"{host}#rev", link_kind="review_candidate", confidence=0.4)
+    cand = _record(host, f"{host}#cand")
+    for rec in (rev, cand, rev):  # replay must not duplicate
+        storage.navigation.record(rec, recorded_at=NOW)
+    got = storage.navigation.by_link(f"{host}#rev")
+    assert [(r.link_kind, r.classification_confidence) for r in got] == [("review_candidate", 0.4)]
+    assert got[0].origin_page_url == f"https://{host}/watch/1"
+    assert got[0].link_url == f"https://{host}/go/1"
+    other = storage.navigation.latest(f"{host}#cand")
+    assert other is not None
+    assert other.link_kind == "download_button"

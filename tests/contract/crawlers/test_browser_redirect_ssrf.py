@@ -89,6 +89,12 @@ def good(evil: FixtureSite) -> Iterator[FixtureSite]:
         "/post-303": redirect("/echo", 303),
         "/post-307": redirect("/echo", 307),
         "/echo": Route(headers=HTML, body=b"<html>ECHO</html>"),
+        "/ref-page": Route(
+            headers=HTML,
+            body=b"<html><script>fetch('/ref-hop1')</script>r</html>",
+        ),
+        "/ref-hop1": redirect("/ref-hop2"),
+        "/ref-hop2": Route(headers=HTML, body=b"<html>REF</html>"),
         "/post-page": Route(
             headers=HTML,
             body=b"<html><script>fetch('/post-303',{method:'POST',body:'payload'});"
@@ -174,3 +180,23 @@ def test_post_redirect_semantics_are_preserved(good: FixtureSite) -> None:
     assert ("/post-307", "POST", b"payload") in seen
     echoes = sorted((r.method, r.body) for r in good.state.requests_to("/echo"))
     assert echoes == [("GET", b""), ("POST", b"payload")]  # 303 -> GET, 307 keeps POST + body
+
+
+def test_referer_is_kept_through_an_allowed_redirect_chain(good: FixtureSite) -> None:
+    with good.state.lock:
+        good.state.requests.clear()
+    _fetch(good.url("/ref-page"))
+    hop1 = good.state.requests_to("/ref-hop1")
+    hop2 = good.state.requests_to("/ref-hop2")
+    assert hop1
+    assert hop2
+    assert str(hop1[0].headers.get("referer")).endswith("/ref-page")
+    assert str(hop2[0].headers.get("referer")).endswith("/ref-page")  # re-issued hop keeps it
+
+
+def test_rejected_redirect_leaves_session_cookie_state_unharmed(
+    good: FixtureSite, evil: FixtureSite
+) -> None:
+    """A refused hop sends nothing to the evil host (no cookies/headers leak to it)."""
+    _fetch(good.url("/to-evil"))
+    assert _evil_hits(evil) == []

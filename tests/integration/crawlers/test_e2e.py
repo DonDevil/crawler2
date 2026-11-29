@@ -150,7 +150,16 @@ def test_b51_workers_crawl_the_fixture_web_without_intelligence(
     browser = _spawn("browser", env, log)
     workers = [http_a, browser]
     try:
-        time.sleep(1.5)
+        time.sleep(0.5)
+        # Kill the worker only while it provably holds a lease (a fixed sleep is a race: this
+        # fixture drains in ~1s on a fast host, leaving nothing in flight to recover).
+        leased_at_kill = 0
+        kill_by = time.monotonic() + 10
+        while time.monotonic() < kill_by:
+            leased_at_kill = frontier.stats().leased
+            if leased_at_kill:
+                break
+            time.sleep(0.02)
         http_a.send_signal(signal.SIGKILL)  # a worker dies mid-run
         http_a.wait(10)
         workers.append(_spawn("http", env, log))
@@ -174,6 +183,7 @@ def test_b51_workers_crawl_the_fixture_web_without_intelligence(
     assert stats.active_tasks == 0, log.read_text()[-3000:]
     assert problems == []
     assert stats.counters.get("dead", 0) == 0
+    assert leased_at_kill >= 1, "no lease was held when the worker was killed"
     assert stats.counters.get("recovered", 0) >= 1  # the killed worker's lease
 
     def attempts(path: str) -> list[Any]:

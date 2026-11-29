@@ -94,6 +94,12 @@ bounded external redirect chains for candidate download links. Off by default. S
 limitations: [strict-navigation.md](strict-navigation.md). HTTP/Tor: enforced in `HttpFetcher._run` before every request
 (`TorFetcher` inherits it).
 
+Navigation persistence (attempt row, then navigation row) is **not atomic** and has no outbox: a storage failure between
+them propagates (the task is deferred and re-fetched as a new attempt), leaving an attempt without its navigation row.
+Accepted for Phase 4; see [strict-navigation.md](strict-navigation.md). Browser SSRF is a URL/DNS-time check, not a network
+pin — DNS rebinding is not prevented. External `nofollow` mirror links become non-followed `review_candidate` leads (they
+never reach a fetch worker). Cross-machine TLS persistence has **not** been tested by the Crawler-side session.
+
 ### Browser strict navigation enforcement
 
 (`crawlers/browser.py`; only when the pool is built with a policy — otherwise the pooled, unchanged path is used.)

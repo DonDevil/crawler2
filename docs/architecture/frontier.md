@@ -94,6 +94,8 @@ Redis integration (`tests/integration/frontier`, db 9, random namespace per test
 database is never flushed): URL + `link_id` task identity (same URL with different `link_id` is two tasks, the same task is
 deduplicated), context survives claim/fail/defer, only the current lease owner can replace it, a retry resumes at
 `resume_url`, lease recovery keeps the last written payload. Result with the Phase 4 tree: frontier and crawler
-integration 84 passed, 1 pre-existing timing failure (`test_e2e.py::test_b51…`, see
-[strict-navigation.md](strict-navigation.md#known-limitations-and-open-dependencies) item 12). Bounded latency (300 tasks,
+integration 84 passed, 1 failure (`test_e2e.py::test_b51…`) that was a test race, not a frontier defect — fixed;
+see [strict-navigation.md](strict-navigation.md#known-limitations-and-open-dependencies) item 12. Phase 4 completion rerun:
+full crawler contract + integration suite 133 passed, 22 skipped, 0 failed; `tests/integration/frontier` + navigation
+persistence 107 passed. Bounded latency (300 tasks,
 one host, Docker Redis): admit/claim/complete median 0.2 ms.

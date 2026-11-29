@@ -731,6 +731,10 @@ Browser redirects (Phase 4): in **both** strict and non-strict browser pools eve
 is requested (a rejected hop is never sent; a refused main-frame hop ends the fetch as `unsafe_destination`, or the
 policy outcome in strict mode). Cost versus the old pass-through path on the local bench: about +4 ms and +8 MB per
 fetch; responses are buffered through Playwright. This is a URL check, not a network pin (DNS rebinding is not
-prevented). Running the browser tests needs Chromium matching Playwright 1.62.0 (revision 1234); if only another
-revision is installed, point `PLAYWRIGHT_BROWSERS_PATH` at a scratch directory of symlinks instead of changing the
-system install. Details: [docs/architecture/strict-navigation.md](docs/architecture/strict-navigation.md).
+prevented). Running the browser tests needs the Chromium build matching Playwright 1.62.0 (revision 1234):
+`env/bin/playwright install chromium` (user-level, `~/.cache/ms-playwright`, no privileges). Browser tests are skipped
+unless `RUN_BROWSER_TESTS=1`; `scripts/test-crawlers.sh` sets it.
+
+External `rel="nofollow"` links with download evidence are classified `review_candidate` (lower confidence, < 0.5): they
+are logged (`strict_review_lead`) and kept in `LinkAdmissionService.review_log`, never queued or followed; ads, trackers
+and shorteners still win. Their precision/recall is unevaluated (no FilmHub ground truth). Details: [docs/architecture/strict-navigation.md](docs/architecture/strict-navigation.md).

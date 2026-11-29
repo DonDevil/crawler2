@@ -31,6 +31,7 @@ from crawler2.extraction.urls import media_kind, path_extension
 class LinkKind(StrEnum):
     INTERNAL_NAVIGATION = "internal_navigation"
     CANDIDATE_DOWNLOAD = "candidate_download"
+    REVIEW_CANDIDATE = "review_candidate"
     MEDIA = "media"
     ADVERTISEMENT = "advertisement"
     TRACKER = "tracker"
@@ -41,6 +42,12 @@ class LinkKind(StrEnum):
 
 MIN_CANDIDATE_CONFIDENCE = 0.5
 """Below this a download-looking link stays ordinary navigation."""
+
+REVIEW_CONFIDENCE_CAP = 0.4
+"""Review candidates are leads, never confirmed candidates: their confidence stays strictly
+below ``MIN_CANDIDATE_CONFIDENCE`` whatever the evidence score."""
+
+_MIRROR_LABEL = re.compile(r"^(mirror\w*|dl\d*|download\w*)(\d*|-.*)$")
 
 _AD_LABEL = re.compile(
     r"^(ads?|adserv\w*|adsrv\w*|adtech\w*|banner\w*|popads?|popunder\w*|sponsor\w*)(\d*|-.*)$"
@@ -86,6 +93,11 @@ class LinkClassification:
     kind: LinkKind
     confidence: float
     reasons: tuple[str, ...]
+
+    @property
+    def is_review_candidate(self) -> bool:
+        """A lower-confidence investigation lead (external ``nofollow`` mirror); never followed."""
+        return self.kind is LinkKind.REVIEW_CANDIDATE
 
     @property
     def is_candidate(self) -> bool:
@@ -166,8 +178,21 @@ def classify_link(
         if score and any(k.lower() in _DOWNLOAD_PARAMS for k, _ in parse_qsl(parts.query)):
             score += 0.1
             reasons.append("download_query_param")
-    if score >= MIN_CANDIDATE_CONFIDENCE and not nofollow_blocks(nofollow, target_internal):
+    blocked_by_nofollow = nofollow_blocks(nofollow, target_internal)
+    if score >= MIN_CANDIDATE_CONFIDENCE and not blocked_by_nofollow:
         return LinkClassification(LinkKind.CANDIDATE_DOWNLOAD, min(score, 1.0), tuple(reasons))
+    if blocked_by_nofollow and score > 0:
+        # External rel=nofollow with download evidence: an investigation lead, not a candidate.
+        # (Ads/trackers/shorteners and media were already returned above.)
+        mirror_host = any(_MIRROR_LABEL.match(x) for x in _labels(host)[:-1])
+        if score >= MIN_CANDIDATE_CONFIDENCE or mirror_host:
+            if mirror_host:
+                reasons.append("mirror_host_label")
+            return LinkClassification(
+                LinkKind.REVIEW_CANDIDATE,
+                min(score, REVIEW_CONFIDENCE_CAP),
+                ("external_nofollow", *reasons),
+            )
 
     # 4. Everything else is ordinary navigation by scope; odd relations stay unknown.
     if relation not in (LinkRelation.ANCHOR, LinkRelation.IFRAME, LinkRelation.META_REFRESH):

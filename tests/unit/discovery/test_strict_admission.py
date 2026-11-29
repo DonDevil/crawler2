@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 
 from antipiracy_contracts.digests import ContentDigest
 from antipiracy_contracts.events import EventEnvelope, new_event
@@ -180,3 +180,71 @@ def test_without_a_policy_admission_is_unchanged() -> None:
     )
     svc.handle(event("https://site.test/list", [("https://other.test/c", "Download")]))
     assert {a.url.url for a in w.frontier.admitted} == {"https://other.test/c"}
+
+
+def nofollow_event(
+    page: str, links: Sequence[tuple[str, str | None]]
+) -> EventEnvelope[UrlsDiscovered]:
+    p = UrlRef.of(page)
+    payload = UrlsDiscovered(
+        page_observation_id=ObservationId.new(),
+        page=p,
+        page_version_id=PageVersionId.of(p.url_id, ContentDigest.of_bytes(b"x")),
+        links=tuple(
+            DiscoveredLink(
+                target=UrlRef.of(u), relation=LinkRelation.ANCHOR, anchor_text=t, nofollow=True
+            )
+            for u, t in links
+        ),
+    )
+    return new_event(payload, producer=PRODUCER, occurred_at=T0)
+
+
+NOFOLLOW_LINKS = [
+    ("https://mirror-one.test/get/1", "Download Mirror 1"),
+    ("https://mirror-two.test/page", "Related"),
+    ("https://ads-one.test/r/1", "Download now"),
+    ("https://tracker-one.test/p", "Download"),
+    ("https://shortlink-one.test/s", "Download"),
+]
+
+
+def test_review_leads_are_recorded_but_never_enter_the_frontier() -> None:
+    for mode in (StrictMode.INTERNAL_STRICT, StrictMode.EXTERNAL_STRICT):
+        svc, fr = service(mode)
+        svc.handle(nofollow_event(PAGE, NOFOLLOW_LINKS))
+        assert fr.admitted == []  # nothing is followed
+        assert [e["destination_url"] for e in svc.review_log] == [NOFOLLOW_LINKS[0][0]]
+        lead = svc.review_log[0]
+        assert lead["link_id"] == link_id_for(PAGE, NOFOLLOW_LINKS[0][0])
+        assert lead["source_url"] == PAGE
+        assert lead["link_kind"] == "review_candidate"
+        assert lead["classification_confidence"] < 0.5
+        assert lead["reasons"][0] == "external_nofollow"
+        blocked = {b["destination_url"]: b["reason"] for b in svc.blocked_log}
+        assert blocked["https://ads-one.test/r/1"] == "not_candidate_download:advertisement"
+        assert blocked["https://tracker-one.test/p"] == "not_candidate_download:tracker"
+        assert blocked["https://shortlink-one.test/s"] == "not_candidate_download:shortener"
+        assert "https://mirror-one.test/get/1" not in blocked
+
+
+def test_review_lead_identity_is_stable_across_retries() -> None:
+    svc, _ = service(StrictMode.EXTERNAL_STRICT)
+    svc.handle(nofollow_event(PAGE, NOFOLLOW_LINKS[:1]))
+    svc.handle(nofollow_event(PAGE, NOFOLLOW_LINKS[:1]))
+    ids = {e["link_id"] for e in svc.review_log}
+    assert len(svc.review_log) == 2
+    assert len(ids) == 1
+
+
+def test_provenance_round_trips_review_kind_without_becoming_a_candidate_class() -> None:
+    prov = Provenance(
+        link_id=link_id_for(PAGE, "https://mirror-one.test/get/1"),
+        origin_page_url=PAGE,
+        link_url="https://mirror-one.test/get/1",
+        link_kind="review_candidate",
+        classification_confidence=0.4,
+    )
+    back = Provenance.from_json(prov.to_json())
+    assert back == prov
+    assert back.link_class is LinkClass.ORDINARY  # policy never treats a lead as a candidate

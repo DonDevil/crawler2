@@ -372,6 +372,8 @@ class LinkAdmissionService:
     ) -> None:
         self._policy = policy
         self.blocked_log: deque[dict[str, Any]] = deque(maxlen=1000)
+        self.review_log: deque[dict[str, Any]] = deque(maxlen=1000)
+        """Review leads (external nofollow mirror links): recorded, never queued or followed."""
         """Recent strict-mode link blocks (also logged); durable persistence is deferred."""
         self._admitter = admitter
         self._scope = scope
@@ -444,6 +446,8 @@ class LinkAdmissionService:
                     )
             elif cls.is_candidate and policy.mode is StrictMode.EXTERNAL_STRICT:
                 candidates.append(self._candidate(policy, source.url, link, cls, src_host))
+            elif cls.is_review_candidate:
+                self._record_review_lead(policy, source.url, link, cls, src_host)
             else:
                 self._block_link(policy, source.url, target, host, cls.kind, src_host)
         if candidates:
@@ -474,6 +478,25 @@ class LinkAdmissionService:
             page,
             context=TaskContext(link_id, prov.to_json()),
         )
+
+    def _record_review_lead(
+        self, policy: NavigationPolicy, page: str, link: Any, cls: Any, src_host: str
+    ) -> None:
+        """Keep an external-nofollow lead as evidence only: no task, no frontier entry."""
+        entry = {
+            "link_id": link_id_for(page, link.target.url),
+            "source_url": page,
+            "destination_url": link.target.url,
+            "source_domain": src_host,
+            "link_kind": cls.kind.value,
+            "classification_confidence": round(cls.confidence, 3),
+            "reasons": list(cls.reasons),
+            "anchor_text": link.anchor_text,
+            "mode": policy.mode.value,
+        }
+        self.review_log.append(entry)
+        _log.info("strict_review_lead", **entry)
+        self._event("strict_review_candidate")
 
     def _block_link(
         self,

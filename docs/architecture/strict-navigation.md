@@ -64,7 +64,8 @@ text, `nofollow`, whether source/target are in the allowed domains. Rules, in or
 shortener host-label or path patterns and a short list of public shorteners always win; (2) media by
 extension/manifest; (3) a **candidate download** needs a real anchor on an *allowed-domain* page and
 score ≥ 0.5: download-intent anchor text (+0.5), a `download|dl|mirror|getfile` path segment (+0.4),
-download query parameter (+0.1); external `nofollow` links never qualify; (4) otherwise
+download query parameter (+0.1); an external `nofollow` link never becomes a candidate — with download evidence it
+becomes a **`review_candidate`** instead (see below); (4) otherwise
 `internal_navigation` / `external_navigation`; non-anchor external relations are `unknown`. An external
 URL is never a download for being external or containing "download"/"file"/"stream". No site-specific
 host lists. Richer evidence (element attributes, surrounding text, existing domain intelligence) would
@@ -181,7 +182,10 @@ identity such as `origin_domain`; can never succeed) is logged as `navigation_re
 not re-fetched forever; the attempt stays recorded. The crawler always supplies `fetch_attempt_id`, so identity is the
 attempt id, never a regenerated value. Link-admission blocks (links never queued) are only logged and counted. Guarantee, precisely: *a navigation record is
 written at least once per attempt that completed and was recorded, unless the process dies or the store is down between
-the attempt row and the navigation row* — that window is the failure window; there is no outbox. Within one
+the attempt row and the navigation row* — that window is the failure window; there is **no outbox and writes are not atomic**
+(accepted for Phase 4; a transactional outbox is future work before the system is used for critical evidence or audit
+guarantees). Recovery path: the deferred task re-fetches as a new attempt with a new id and writes its own navigation row;
+the orphaned attempt row is never rewritten or reused, so attempt identity is not corrupted, but nothing reconciles it Within one
 `record()` call the attempt id and the original `finished_at` are fixed; a deferred task's re-fetch is a **new**
 attempt (new id). Known read gap (Scylla-side): `NavigationRow` does not expose `blocked_source_url`/`blocked_source_domain`
 although the record carries them.
@@ -212,14 +216,25 @@ Phase 3 is **not** production-ready. Nothing below is hidden elsewhere.
 9. **Control Center** has no strict-mode fields; Selenium is not implemented; Tor browser is not covered.
 10. **Unverified**: any two-machine operation (shared Redis, Scylla over the network) and a full FilmHub qualification
     (see [Phase 4 qualification](#phase-4-qualification-dhanush-ubuntu-crawler-side)).
-11. **`rel="nofollow"` rule vs FilmHub**: external `nofollow` links never qualify as candidates (rule 3 above). FilmHub marks
-    its `⬇ Download Mirror N` links `rel="nofollow"`, so on 5 of 5 sampled movie pages the classifier produced **0
-    candidates** (7 mirror links = `external_navigation`; ground truth says candidates). This is documented design, not
-    changed in Phase 4; it needs an owner decision (e.g. nofollow no longer disqualifying when text *and* path both signal
-    download).
-12. **Pre-existing timing-sensitive test**: `tests/integration/crawlers/test_e2e.py::test_b51_…` asserts that the killed
-    worker held a lease (`recovered ≥ 1`); it fails identically on the pre-Phase-4 code (verified by stashing), so it is
-    not caused by this change.
+11. **External `nofollow` mirrors → review candidates (Phase 4 completion; supersedes the earlier "0 candidates" finding)**:
+    FilmHub marks its `⬇ Download Mirror N` links `rel="nofollow"`. They are still never *confirmed* candidates, but an
+    external `nofollow` anchor on an allowed-domain page with download evidence (anchor download-intent text scoring ≥ 0.5,
+    or any download evidence plus a `mirror*`/`dl*`/`download*` host label) is now `LinkKind.REVIEW_CANDIDATE`
+    (`review_candidate`), with confidence capped at 0.4 (< 0.5, so `is_candidate` stays false) and reasons beginning
+    `external_nofollow`. Ads, trackers, shorteners and media are decided first and still win; internal `nofollow` and
+    ordinary (non-nofollow) mirrors are unchanged; an external `nofollow` link with no download evidence stays
+    `external_navigation`. A review lead is **never queued, never followed and never charged**: admission records it in
+    `LinkAdmissionService.review_log` (link id, source page, URL, anchor, kind, confidence, reasons, mode), the structured
+    log `strict_review_lead` and the `strict_review_candidate` metric label. It is *not* in `blocked_log`. Persistence: no
+    schema change — `link_kind` is free text, so a navigation record whose provenance carries `link_kind=review_candidate`
+    reads back unchanged (integration test); a durable lead table (leads are currently log/memory only and lost on restart)
+    would be an additive Scylla migration to be coordinated with the Scylla side. **Precision/recall of this category is
+    unmeasured: FilmHub ground-truth credentials are unavailable, so only the old-vs-new classification diff was run.**
+12. **Former timing-sensitive test fixed**: `test_e2e.py::test_b51_…` killed the first worker after a fixed 1.5 s, but on
+    a fast host the fixture drains in ≈1 s, so no lease was held and `recovered` was 0 (4/4 failures, counters showed
+    claimed = completed + retried + exhausted, i.e. nothing abandoned). It was a test race, not a frontier defect; the test
+    now kills the worker only once `stats().leased ≥ 1` and passes (2/2 repeated runs, plus the full suite). Lease recovery
+    itself is also covered by `tests/integration/frontier`.
 
 ## Phase 4 qualification (Dhanush-Ubuntu, Crawler-side)
 
