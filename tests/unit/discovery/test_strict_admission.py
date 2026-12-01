@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
+from typing import Any
 
 from antipiracy_contracts.digests import ContentDigest
 from antipiracy_contracts.events import EventEnvelope, new_event
@@ -62,11 +63,11 @@ def service(mode: StrictMode, hops: int = 3) -> tuple[LinkAdmissionService, Cont
     return LinkAdmissionService(
         w.admitter,
         w.scope,
-        Pages(),
+        Pages(),  # type: ignore[arg-type]
         w.repo,
         w.holder,
         clock=lambda: w.now,
-        policy=pol,  # type: ignore[arg-type]
+        policy=pol,
     ), fr
 
 
@@ -101,7 +102,7 @@ def test_internal_strict_admits_only_in_scope_links_and_logs_the_rest() -> None:
 def test_external_strict_admits_candidates_with_stable_provenance() -> None:  # Scenario B
     svc, fr = service(StrictMode.EXTERNAL_STRICT, hops=2)
     svc.handle(event(PAGE, LINKS))
-    by_url = {a.url.url: a for a in fr.admitted}
+    by_url: dict[Any, Any] = {a.url.url: a for a in fr.admitted}
     assert set(by_url) == {
         "https://isaidub.com/category/tamil",
         "https://isaidub.com/dl/abc",
@@ -146,7 +147,7 @@ def test_link_id_is_stable_across_re_extraction() -> None:
     svc2.handle(event(PAGE, [(EXT_URL, "Download")]))
     assert first is not None
     assert fr2.admitted[0].context is not None
-    assert first.key == fr2.admitted[0].context.key  # type: ignore[union-attr]
+    assert first.key == fr2.admitted[0].context.key
     svc.handle(event(PAGE, [(EXT_URL, "Download")]))  # same link again: deduplicated
     assert len(fr.admitted) == 1
 
@@ -173,10 +174,10 @@ def test_without_a_policy_admission_is_unchanged() -> None:
     svc = LinkAdmissionService(
         w.admitter,
         w.scope,
-        Pages(),
+        Pages(),  # type: ignore[arg-type]
         w.repo,
         w.holder,
-        clock=lambda: w.now,  # type: ignore[arg-type]
+        clock=lambda: w.now,
     )
     svc.handle(event("https://site.test/list", [("https://other.test/c", "Download")]))
     assert {a.url.url for a in w.frontier.admitted} == {"https://other.test/c"}

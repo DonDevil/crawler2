@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from datetime import UTC, datetime
+from typing import Any
 
 from antipiracy_contracts.ids import FetchAttemptId
 
@@ -22,7 +23,7 @@ from crawler2.storage.scylla.navigation import attempt_identity
 T = datetime(2026, 11, 20, 12, 0, tzinfo=UTC)
 
 
-def _rec(**kw: object) -> NavigationRecord:
+def _rec(**kw: Any) -> NavigationRecord:
     prov = Provenance(
         link_id="l", origin_page_url="https://a.example/p", link_url="https://a.example/g",
         origin_domain="a.example", chain_id="c", external_hops_consumed=0,

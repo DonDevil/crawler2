@@ -161,6 +161,7 @@ def test_allowed_multi_hop_chain_is_followed(good: FixtureSite) -> None:
     result = _fetch(good.url("/chain-ok"))
     assert result.body is not None
     assert b"GOOD-OK" in result.body
+    assert result.final_url is not None
     assert result.final_url.endswith("/ok")
     assert [h.location.rsplit("/", 1)[-1] for h in result.redirects] == ["chain-ok2", "ok"]
 

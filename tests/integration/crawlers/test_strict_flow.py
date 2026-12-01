@@ -44,13 +44,18 @@ HTTP = ExecutionQueue.HTTP
 SITE = "site.localhost"
 
 
+def _port(h: FixtureHandler) -> int:
+    addr: Any = h.server.server_address
+    return int(addr[1])
+
+
 def _loopback(host: str, port: int) -> list[tuple[Any, ...]]:
     return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", port))]
 
 
 def _redirect(to: str):  # type: ignore[no-untyped-def]
     def handle(h: FixtureHandler) -> None:
-        target = to.replace("{P}", str(h.server.server_address[1]))
+        target = to.replace("{P}", str(_port(h)))
         h.send_response(302)
         h.send_header("Location", target)
         h.send_header("Content-Length", "0")
@@ -137,8 +142,13 @@ def admit_page(
     )
     policy = NavigationPolicy.build(mode, [SITE], 3)
     svc = LinkAdmissionService(
-        admitter, Scope(repo, refresh_s=0.0), Pages(), repo, holder, policy=policy
-    )  # type: ignore[arg-type]
+        admitter,
+        Scope(repo, refresh_s=0.0),
+        Pages(),  # type: ignore[arg-type]
+        repo,
+        holder,
+        policy=policy,
+    )
     svc.handle(page_event(port, links))
     return svc
 
@@ -171,7 +181,7 @@ def test_internal_strict_blocks_external_redirect_and_never_queues_externals(
     site: FixtureSite, make_frontier: FrontierFactory
 ) -> None:  # Scenario A
     frontier = make_frontier()
-    port = site.state and int(site.base_url.rsplit(":", 1)[1])
+    port = int(site.base_url.rsplit(":", 1)[1])
     svc = admit_page(frontier, StrictMode.INTERNAL_STRICT, port, links(port))
     assert frontier.stats().active_tasks == 2  # /go and /go2 only; ad + other never queued
     assert {b["destination_url"].split("/")[-1] for b in svc.blocked_log} == {"ad", "page"}

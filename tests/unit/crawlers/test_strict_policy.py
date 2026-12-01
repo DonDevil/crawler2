@@ -229,6 +229,7 @@ def test_internal_blocks_external_initial_request_and_candidate_class_does_not_h
 def test_redirect_loops_are_detected_internal_and_external() -> None:
     r, reqs = run(INT, f"{SITE}/a", None, redirects(f"{SITE}/a", f"{SITE}/b", f"{SITE}/a"))
     assert r.outcome is Outcome.REDIRECT_ERROR
+    assert r.navigation is not None
     assert r.navigation.stop_reason == "redirect_loop"
     assert reqs == [f"{SITE}/a", f"{SITE}/b"]
     ext = "https://x.example/1"
@@ -239,6 +240,7 @@ def test_redirect_loops_are_detected_internal_and_external() -> None:
         redirects(f"{SITE}/go", ext, "https://x.example/2", ext),
     )
     assert r.outcome is Outcome.REDIRECT_ERROR
+    assert r.navigation is not None
     assert r.navigation.stop_reason == "redirect_loop"
     assert reqs.count(ext) == 1
 
@@ -320,6 +322,7 @@ E1, E2, E3, E4 = (f"https://host{i}.example/d" for i in range(1, 5))
 def test_internal_navigation_is_free_and_ordinary_external_link_is_blocked() -> None:
     r, _ = run(EXT, f"{SITE}/a", ordinary(f"{SITE}/a"), redirects(f"{SITE}/a", f"{SITE}/b"))
     assert r.outcome is Outcome.OK
+    assert r.navigation is not None
     assert r.navigation.external_hops_consumed == 0
     r, reqs = run(EXT, E1, ordinary(E1))
     assert r.outcome is Outcome.POLICY_BLOCKED
@@ -412,8 +415,9 @@ def test_two_candidate_links_have_independent_budgets_even_for_the_same_external
         chain = [f"{SITE}/go/{link_id}", E1, E2, E3]
         r, _ = run(EXT, chain[0], candidate(chain[0], link_id), redirects(*chain))
         assert r.outcome is Outcome.OK
+        assert r.navigation is not None
         assert r.navigation.external_hops_consumed == 3
-        assert r.navigation.provenance.link_id == link_id  # type: ignore[union-attr]
+        assert r.navigation.provenance.link_id == link_id
 
 
 def test_retry_resumes_the_same_budget_instead_of_resetting_it() -> None:
@@ -430,8 +434,9 @@ def test_retry_resumes_the_same_budget_instead_of_resetting_it() -> None:
     assert nav.steps[-1].disposition is Disposition.FAILED
     # (a) resume at the failed hop: not charged twice, then 3rd hop ok, 4th exhausted
     routes[E2] = (302, E3)
-    second, reqs2 = run(EXT, nav.pending_url, nav.provenance, routes)  # type: ignore[arg-type]
+    second, reqs2 = run(EXT, nav.pending_url, nav.provenance, routes)
     assert second.outcome is Outcome.REDIRECT_BUDGET_EXHAUSTED
+    assert second.navigation is not None
     assert reqs2 == [E2, E3]
     assert second.navigation.external_hops_consumed == 3
     # (b) restarting from the origin link with the carried provenance still does not reset

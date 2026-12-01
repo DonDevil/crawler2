@@ -115,9 +115,9 @@ def test_record_is_idempotent_and_queryable_everywhere(storage: ScyllaStorage, h
     assert latest.steps[0]["disposition"] == "fetched"
     assert storage.navigation.latest(f"{host}#none") is None
 
-    span = {"newest": NOW + timedelta(days=1), "oldest": NOW - timedelta(days=40)}
+    span: dict[str, Any] = {"newest": NOW + timedelta(days=1), "oldest": NOW - timedelta(days=40)}
     domain_rows = storage.navigation.for_domain(host, **span)
-    assert sorted(r.final_status for r in domain_rows) == ["blocked", "completed"]
+    assert sorted(r.final_status or "" for r in domain_rows) == ["blocked", "completed"]
     blocked_rows = storage.navigation.for_domain(host, blocked_only=True, **span)
     assert [r.blocked_domain for r in blocked_rows] == ["ads.example"]
     by_page = storage.navigation.for_source_page(f"https://{host}/watch/1", **span)
@@ -142,7 +142,7 @@ def test_exact_status_survives_and_coarse_status_is_derived(
     assert row is not None
     assert row.status == status.value
     assert row.final_status == final_status(rec)
-    span = {"newest": NOW + timedelta(days=1), "oldest": NOW - timedelta(days=1)}
+    span: dict[str, Any] = {"newest": NOW + timedelta(days=1), "oldest": NOW - timedelta(days=1)}
     assert [r.status for r in storage.navigation.for_domain(host, **span)] == [status.value]
     assert [r.status for r in storage.navigation.for_domain(host, blocked_only=True, **span)] == [
         status.value
@@ -200,7 +200,8 @@ def test_missing_identity_is_rejected_before_any_write(
     storage: ScyllaStorage, host: str, field: str
 ) -> None:
     good = _record(host, f"{host}#bad")
-    bad = replace(good, provenance=replace(good.provenance, **{field: ""}))
+    overrides: dict[str, Any] = {field: ""}
+    bad = replace(good, provenance=replace(good.provenance, **overrides))
     with pytest.raises(InvalidRecordError, match=field):
         storage.navigation.record(bad, recorded_at=NOW)
     assert storage.navigation.by_link(f"{host}#bad") == []
@@ -266,7 +267,7 @@ def test_same_millisecond_distinct_attempts_both_survive(storage: ScyllaStorage,
         str(id_b.uuid): "policy_blocked",
     }
     assert len(rows) == 2
-    span = {"newest": NOW + timedelta(days=1), "oldest": NOW - timedelta(days=1)}
+    span: dict[str, Any] = {"newest": NOW + timedelta(days=1), "oldest": NOW - timedelta(days=1)}
     assert len(storage.navigation.for_domain(host, **span)) == 2
     assert len(storage.navigation.for_source_page(f"https://{host}/watch/1", **span)) == 2
     assert len(storage.navigation.for_domain(host, blocked_only=True, **span)) == 1
@@ -333,7 +334,7 @@ def test_all_seven_exact_statuses_roundtrip_through_every_access_path(
     link = f"{host}#{status.value}"
     rec = _record(host, link, blocked=True, status=status)
     storage.navigation.record(rec, recorded_at=NOW, fetch_attempt_id=FetchAttemptId.new())
-    span = {"newest": NOW + timedelta(days=1), "oldest": NOW - timedelta(days=1)}
+    span: dict[str, Any] = {"newest": NOW + timedelta(days=1), "oldest": NOW - timedelta(days=1)}
     paths = [
         storage.navigation.by_link(link),
         storage.navigation.for_domain(host, **span),
@@ -368,7 +369,9 @@ def test_same_millisecond_ordering_is_deterministic(storage: ScyllaStorage, host
         storage.navigation.record(_record(host, link), recorded_at=NOW, fetch_attempt_id=i)
     first = [r.attempt_id for r in storage.navigation.by_link(link)]
     assert len(first) == 4
-    assert first == sorted(first)  # ties follow the clustering order (attempt_id ASC)
+    assert first == sorted(
+        first, key=lambda a: a or ""
+    )  # ties follow the clustering order (attempt_id ASC)
     assert [r.attempt_id for r in storage.navigation.by_link(link)] == first
     page = [r.attempt_id for r in storage.navigation.by_link(link, limit=2)]
     assert page == first[:2]

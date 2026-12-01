@@ -40,11 +40,13 @@ def test_missing_ca_file_fails_loudly(tmp_path: Path) -> None:
 
 
 def _prod(**scylla: object) -> Settings:
-    return Settings(
-        environment="prod",
-        redis={"password": "r" * 24},
-        minio={"access_key": "svc-crawler2", "secret_key": "s" * 24},
-        scylla={"username": "crawler2_app", "password": "p" * 24, **scylla},
+    return Settings.model_validate(
+        {
+            "environment": "prod",
+            "redis": {"password": "r" * 24},
+            "minio": {"access_key": "svc-crawler2", "secret_key": "s" * 24},
+            "scylla": {"username": "crawler2_app", "password": "p" * 24, **scylla},
+        }
     )
 
 

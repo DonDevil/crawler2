@@ -37,9 +37,14 @@ HTTP = HttpFetchSettings(ssrf_allowed_networks=["127.0.0.0/8", "::1/128"])
 SITE = "site.localhost"
 
 
+def _port(h: FixtureHandler) -> int:
+    addr: Any = h.server.server_address
+    return int(addr[1])
+
+
 def html(body: str):  # type: ignore[no-untyped-def]
     def handle(h: FixtureHandler) -> None:
-        data = body.replace("{P}", str(h.server.server_address[1])).encode()
+        data = body.replace("{P}", str(_port(h))).encode()
         h.send_response(200)
         h.send_header("Content-Type", "text/html")
         h.send_header("Content-Length", str(len(data)))
@@ -51,7 +56,7 @@ def html(body: str):  # type: ignore[no-untyped-def]
 
 def redirect(to: str):  # type: ignore[no-untyped-def]
     def handle(h: FixtureHandler) -> None:
-        target = to.replace("{P}", str(h.server.server_address[1]))
+        target = to.replace("{P}", str(_port(h)))
         h.send_response(302)
         h.send_header("Location", target)
         h.send_header("Content-Length", "0")

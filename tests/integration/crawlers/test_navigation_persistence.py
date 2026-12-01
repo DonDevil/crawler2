@@ -14,11 +14,11 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
-from antipiracy_contracts.models.web import UrlRef
+from antipiracy_contracts.models.web import FetchCapability, UrlRef
 
 from crawler2.core.configuration.settings import StrictMode
 from crawler2.crawlers.http import HttpFetcher
-from crawler2.crawlers.model import FetchCapability, FetchRequest, FetchResult, Outcome
+from crawler2.crawlers.model import FetchRequest, FetchResult, Outcome
 from crawler2.crawlers.policy import (
     Disposition,
     LinkClass,
@@ -39,6 +39,11 @@ pytestmark = pytest.mark.integration
 SITE = "site.localhost"
 
 
+def _port(h: FixtureHandler) -> int:
+    addr: Any = h.server.server_address
+    return int(addr[1])
+
+
 def _loopback(host: str, port: int) -> list[tuple[Any, ...]]:
     return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", port))]
 
@@ -46,7 +51,7 @@ def _loopback(host: str, port: int) -> list[tuple[Any, ...]]:
 def _redirect(to: str):  # type: ignore[no-untyped-def]
     def handle(h: FixtureHandler) -> None:
         h.send_response(302)
-        h.send_header("Location", to.replace("{P}", str(h.server.server_address[1])))
+        h.send_header("Location", to.replace("{P}", str(_port(h))))
         h.send_header("Content-Length", "0")
         h.end_headers()
 
