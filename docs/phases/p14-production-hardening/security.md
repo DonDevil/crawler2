@@ -266,3 +266,28 @@ same single denial and created keys only under `crawler2:fr:*` and `events:*`. T
 enabling this ACL would break it. `EVAL` is deliberately not allowed (the client uses `EVALSHA`). **Limits:** ACLs do not filter `SCAN`
 for users that hold it; they do not replace network isolation (Redis stays on loopback or a private network); and `operator` remains an
 unrestricted break-glass user that no service may hold.
+
+### Egress proxy — independent verification and review (NitKit, 2026-12-01, on 6229a14)
+
+Re-run on NitKit (i5-11400H, real Chromium 151.0.7922.34 / revision 1234), not taken from the implementer's report: ruff, format, mypy (357 files) clean;
+`test_egress_proxy.py` 10 passed; `test_browser_egress_guard.py` 15 passed with real Chromium; full crawler tier 149 passed / 23 skipped; default
+suite 1317 passed / 277 skipped.
+
+**Negative control (run by NitKit).** The same 15 real-Chromium tests with `egress_guard=False` in a scratch copy: **13 failed, 2 passed**, including all
+nine "rejected destination receives zero connections" paths (redirect, redirect chain, sub-resource, JS fetch, popup, new tab, download, WebSocket,
+meta-refresh). So the zero-connection assertions can fail, and the guard is what closes the gap. (The implementer measured 9 failures; the extra four are the
+stats and fail-closed assertions that also need the guard.)
+
+**Adversarial probe of the proxy itself (NitKit).** A listener on loopback counted connections while `EgressProxy` (port policy widened to the listener's
+port so only the *address* check decides) received 30 crafted requests: `127.0.0.1`, `localhost` (+ trailing dot, upper case), `127.1`, decimal
+`2130706433`, hex `0x7f000001`, octal `0177.0.0.1`, zero-padded, `[::1]`, `[::ffff:127.0.0.1]`, `[::ffff:7f00:1]`, `0.0.0.0`, `[::]`, `169.254.169.254`, RFC 1918
+and 100.64/10, `[fe80::1]`, `[fd00::1]`, `127.0.0.1.nip.io` (a real public name that resolves to loopback), absolute-form URLs with userinfo / fragment /
+backslash tricks, plus protocol abuse (no credentials → 407, CONNECT without a port → 400, https/ftp/origin-form → 403, garbage → 400).
+**All refused; the listener received 0 connections.**
+
+**Review conclusion.** The guarantee holds as stated: one resolution per connection, every answer validated, connection to a validated IP literal only, no
+cache, per-instance credential passed through Playwright (not the command line), fail-closed when the proxy is gone. Residual points, none blocking:
+(1) there is no cap on concurrent proxy connections or total head bytes per connection beyond Chromium's own limits (low risk: loopback + credential);
+(2) `egress_guard=False`, and the automatic off-switch when an external proxy/Tor is configured, restore the unpinned behaviour by design (R-3 stays open);
+(3) the cost figures (+1.2 % median, p95 within 3 ms, RSS unchanged) are the implementer's single run and were **not** re-measured here;
+(4) a real flipping DNS server was not used by anyone; the injected alternating resolver is the evidence, plus `nip.io` as a real name that resolves to loopback.
