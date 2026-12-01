@@ -99,3 +99,25 @@ see [strict-navigation.md](strict-navigation.md#known-limitations-and-open-depen
 full crawler contract + integration suite 133 passed, 22 skipped, 0 failed; `tests/integration/frontier` + navigation
 persistence 107 passed. Bounded latency (300 tasks,
 one host, Docker Redis): admit/claim/complete median 0.2 ms.
+
+## Phase 5 reliability re-verification (2026-12-01, Dhanush-Ubuntu)
+
+Nothing in the frontier was changed. Existing suites (lease recovery, crash points, outage during heartbeat, browser kill,
+Scylla outage retried, stale-owner rejection) were re-run unchanged: `tests/integration/frontier` + `tests/unit/frontier`
+75 passed ×3, and the crawler tier `scripts/test-crawlers.sh` 134 passed (see strict-navigation.md).
+
+Process-level Redis outage (new, manual, throwaway Redis 7.4.2 with AOF `always`, real `crawler2-worker --pool http`,
+`crawler2-storage relay`, `crawler2-extract`, `crawler2-discover admit`, dev-stack Scylla keyspace `c2_p5_acl`, FilmHub):
+
+1. Redis was stopped for ~12 s with the loops running idle, then restarted. `extract` and `admit` logged `poll_failed`
+   (`StorageUnavailableError` / connection refused, with a full traceback each time) and kept running; no process exited.
+2. A second round (outage 10 s, then a new seed `movie-077` after restart): the frontier counters went admitted/claimed/
+   completed 2→3 each, `audit()` returned no problems, `fetch.completed` grew 2→3, both consumer groups
+   (`extraction`, `discovery-admission`) ended with pending 0 and lag 0, and the worker reported 1 claim, 0 lost,
+   0 report failures. So work seeded after an outage is processed end to end.
+
+Not covered by this run, and not claimed: an outage while a task is leased in a real worker process (covered only by the
+existing fixture tests above), a Scylla outage at process level, a long outage beyond the lease TTL with real processes,
+and shared two-machine Redis. Observation: each `poll_failed` logs a full stack trace, which is noisy during an outage;
+behaviour is correct, log volume is not tuned.
+
