@@ -1,0 +1,17 @@
+== TLS/auth negative controls, cross-host cluster 2026-12-02T03:07:37+05:30
+plaintext client refused: NoHostAvailable
+TLS wrong CA (xhost CA, not p5 CA) refused: NoHostAvailable
+TLS right CA, wrong password refused: NoHostAvailable
+TLS right CA, no credentials refused: NoHostAvailable
+internode encryption evidence (node log):
+ts=2026-12-01T20:41:32.108Z caller=tls_config.go:274 level=info msg="Listening on" address=[::]:9100
+ts=2026-12-01T20:41:32.108Z caller=tls_config.go:277 level=info msg="TLS is disabled." http2=false address=[::]:9100
+INFO  2026-12-01 20:41:32,729 [shard 0:strm] messaging_service - Starting Encrypted Messaging Service on SSL address 192.168.29.226 port 7101
+INFO  2026-12-01 20:41:32,949 [shard 0:stmt] cql_server_controller - Enabling encrypted CQL connections between client and server
+INFO  2026-12-01 20:41:32,959 [shard 0:stmt] cql_server_controller - Starting listening for CQL clients on 192.168.29.226:29142 (encrypted, non-shard-aware)
+listening: 
+LISTEN 0      100    192.168.29.226:7101       0.0.0.0:*          
+LISTEN 0      100    192.168.29.226:29142      0.0.0.0:*          
+UN 192.168.29.225 7.72 MB 1      ?    d6ce56c8-2b34-40cb-807f-c9301a21b7d8 r3  
+UN 192.168.29.226 4.26 MB 1      ?    eba6b95a-66ab-439d-b55c-8df77dbfb7b9 r2  
+p5-node mem=285.4MiB / 2GiB cpu=0.83%

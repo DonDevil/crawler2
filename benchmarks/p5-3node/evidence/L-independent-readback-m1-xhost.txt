@@ -1,0 +1,7 @@
+cor_01a2338bac127a23b0be5b52ec4865f0 attempts: [(2, 'response'), (1, 'response')] distinct attempt ids 2
+review_candidates cols: ['anchor_text', 'attempt_id', 'attempt_number', 'candidate_domain', 'candidate_id', 'candidate_url', 'causation_id', 'classification_confidence', 'classification_reasons', 'correlation_id', 'first_seen', 'last_seen', 'link_id', 'link_kind', 'origin_domain', 'origin_page_url', 'page_observation_id', 'page_version_id', 'review_status', 'shard', 'source_url_id', 'strict_mode']
+cor_01a23393bfe97c829beedd0360934615 sighting: {'attempt_id': '01a23393-d870-7876-b540-c45a39b506c3', 'attempt_number': '1', 'correlation_id': 'cor_01a23393bfe97c829beedd0360934615', 'link_id': 'lnk_95d22749899c0bd8bd49685d'}
+cor_01a23393bfe97c829beedd0360934615 sightings matching: 1
+cor_01a23393bfe97b01adf510d9274a9412 sighting: {'attempt_id': '01a23393-d7b0-7af4-b04a-57b04a69b5ef', 'attempt_number': '1', 'correlation_id': 'cor_01a23393bfe97b01adf510d9274a9412', 'link_id': 'lnk_3352dff330cfbcc70d51af81'}
+cor_01a23393bfe97b01adf510d9274a9412 sighting: {'attempt_id': '01a23393-d7b0-7af4-b04a-57b04a69b5ef', 'attempt_number': '1', 'correlation_id': 'cor_01a23393bfe97b01adf510d9274a9412', 'link_id': 'lnk_7b19b8591380b9a52a1ca8e5'}
+cor_01a23393bfe97b01adf510d9274a9412 sightings matching: 2
