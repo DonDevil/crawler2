@@ -10,12 +10,13 @@ from crawler2.core.configuration.settings import ScyllaSettings
 from crawler2.storage.scylla import ScyllaSession, ScyllaStorage
 
 ip, out = sys.argv[1], Path(sys.argv[2])
+DOM = sys.argv[4] if len(sys.argv) > 4 else "filmhub.test"
 since = datetime.fromisoformat(sys.argv[3]).replace(tzinfo=UTC) if len(sys.argv) > 3 else None
 kv = dict(l.split("=", 1) for l in (ROOT / "secrets/xhost/creds.env").read_text().splitlines() if "=" in l)
 s = ScyllaSession.connect(ScyllaSettings(contact_points=[ip], port=29042, keyspace="c2_xhost", username=kv["APP_USER"],
     password=kv["APP_PASSWORD"], tls_enabled=True, tls_ca_file=ROOT / "secrets/tls/ca.pem", tls_server_name=ip))
 st = ScyllaStorage.over(s)
-rcs = st.review_candidates.by_domain("filmhub.test", limit=2000)
+rcs = st.review_candidates.by_domain(DOM, limit=2000)
 res = {"nav_rows": [], "review_candidates": []}
 for r in rcs:
     if since and r.last_seen and r.last_seen < since:
@@ -31,7 +32,7 @@ for r in rcs:
 from datetime import timedelta
 now = datetime.now(UTC)
 res["nav_by_domain_filmhub"] = []
-for n in st.navigation.for_domain("filmhub.test", newest=now, oldest=since or now - timedelta(days=1), limit=500):
+for n in st.navigation.for_domain(DOM, newest=now, oldest=since or now - timedelta(days=1), limit=500):
     if since and n.recorded_at < since:
         continue
     res["nav_by_domain_filmhub"].append({"link_id": n.link_id, "recorded_at": n.recorded_at.isoformat(), "status": n.status,

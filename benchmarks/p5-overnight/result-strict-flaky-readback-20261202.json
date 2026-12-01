@@ -1,0 +1,122 @@
+{
+ "nav_rows": [],
+ "review_candidates": [
+  {
+   "candidate_id": "fa648b69-8992-5b66-9f48-a20383f4b9be",
+   "link_id": "lnk_d938e478384c602fe8fb46fb",
+   "correlation_id": "cor_01a233b4b70f7d35b3c552e830127d41",
+   "attempt_id": "01a233b4-db03-7dd4-a4c9-d79dac23ef53",
+   "attempt_number": 2,
+   "status": "new"
+  }
+ ],
+ "nav_by_domain_filmhub": [
+  {
+   "link_id": "lnk_356f7b8e26b0e65314e25468",
+   "recorded_at": "2026-12-01T22:23:46.222000+00:00",
+   "status": "success",
+   "stop_reason": null,
+   "hops": 1,
+   "correlation_id": null,
+   "attempt_id": "01a233b4-f22e-782f-ac4e-a57447a1af93",
+   "fetch_attempt_id": null,
+   "link_url": "http://127.0.0.2:18773/download/film",
+   "final_status": "completed",
+   "by_link": [
+    {
+     "recorded_at": "2026-12-01T22:23:46.222000+00:00",
+     "correlation_id": "01a233b4-e0c1-72af-86ac-c5245e07ee68",
+     "attempt_id": "01a233b4-f22e-782f-ac4e-a57447a1af93",
+     "status": "success"
+    },
+    {
+     "recorded_at": "2026-12-01T22:23:43.108000+00:00",
+     "correlation_id": "01a233b4-e0c1-72af-86ac-c5245e07ee68",
+     "attempt_id": "01a233b4-e604-7360-9d02-2864b3f6fd8c",
+     "status": "fetch_failed"
+    }
+   ]
+  },
+  {
+   "link_id": "lnk_356f7b8e26b0e65314e25468",
+   "recorded_at": "2026-12-01T22:23:43.108000+00:00",
+   "status": "fetch_failed",
+   "stop_reason": null,
+   "hops": 1,
+   "correlation_id": null,
+   "attempt_id": "01a233b4-e604-7360-9d02-2864b3f6fd8c",
+   "fetch_attempt_id": null,
+   "link_url": "http://127.0.0.2:18773/download/film",
+   "final_status": "failed",
+   "by_link": [
+    {
+     "recorded_at": "2026-12-01T22:23:46.222000+00:00",
+     "correlation_id": "01a233b4-e0c1-72af-86ac-c5245e07ee68",
+     "attempt_id": "01a233b4-f22e-782f-ac4e-a57447a1af93",
+     "status": "success"
+    },
+    {
+     "recorded_at": "2026-12-01T22:23:43.108000+00:00",
+     "correlation_id": "01a233b4-e0c1-72af-86ac-c5245e07ee68",
+     "attempt_id": "01a233b4-e604-7360-9d02-2864b3f6fd8c",
+     "status": "fetch_failed"
+    }
+   ]
+  },
+  {
+   "link_id": "seed:http://127.0.0.1:18773/seed",
+   "recorded_at": "2026-12-01T22:23:40.291000+00:00",
+   "status": "success",
+   "stop_reason": null,
+   "hops": 0,
+   "correlation_id": null,
+   "attempt_id": "01a233b4-db03-7dd4-a4c9-d79dac23ef53",
+   "fetch_attempt_id": null,
+   "link_url": "http://127.0.0.1:18773/seed",
+   "final_status": "completed",
+   "by_link": [
+    {
+     "recorded_at": "2026-12-01T22:23:40.291000+00:00",
+     "correlation_id": "01a233b4-b70f-7d35-b3c5-52e830127d41",
+     "attempt_id": "01a233b4-db03-7dd4-a4c9-d79dac23ef53",
+     "status": "success"
+    },
+    {
+     "recorded_at": "2026-12-01T22:23:37.111000+00:00",
+     "correlation_id": "01a233b4-b70f-7d35-b3c5-52e830127d41",
+     "attempt_id": "01a233b4-ce98-7330-86d2-7601e415f5b2",
+     "status": "fetch_failed"
+    }
+   ]
+  },
+  {
+   "link_id": "seed:http://127.0.0.1:18773/seed",
+   "recorded_at": "2026-12-01T22:23:37.111000+00:00",
+   "status": "fetch_failed",
+   "stop_reason": null,
+   "hops": 0,
+   "correlation_id": null,
+   "attempt_id": "01a233b4-ce98-7330-86d2-7601e415f5b2",
+   "fetch_attempt_id": null,
+   "link_url": "http://127.0.0.1:18773/seed",
+   "final_status": "failed",
+   "by_link": [
+    {
+     "recorded_at": "2026-12-01T22:23:40.291000+00:00",
+     "correlation_id": "01a233b4-b70f-7d35-b3c5-52e830127d41",
+     "attempt_id": "01a233b4-db03-7dd4-a4c9-d79dac23ef53",
+     "status": "success"
+    },
+    {
+     "recorded_at": "2026-12-01T22:23:37.111000+00:00",
+     "correlation_id": "01a233b4-b70f-7d35-b3c5-52e830127d41",
+     "attempt_id": "01a233b4-ce98-7330-86d2-7601e415f5b2",
+     "status": "fetch_failed"
+    }
+   ]
+  }
+ ],
+ "n_nav_domain": 4,
+ "n_nav": 0,
+ "n_rc": 1
+}
