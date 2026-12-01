@@ -97,3 +97,26 @@ Existing suites (frontier ×3, crawler tier, default suite, mypy, ruff) must sta
   and the process-level lease/outage runs repeated.
 * Owner decisions: approve the semantics (section 2), the V012 scope (section 4) and the phasing (section 5). **Order of work, as for
   V011:** NitKit pushes the V012 migration and repository support first; the crawler side is implemented only after that is agreed.
+
+## 8. Schema-owner review (NitKit, 2026-12-01) — contract acceptable with the changes below; V012 is **not written** until the owner approves
+
+Everything in sections 1–7 that concerns storage was checked against the code and schema; the claims hold. Requested changes, each from something verified:
+
+1. **text vs uuid is acceptable, with one helper.** `str(CorrelationId)` is `cor_<32 hex>` (the `.uuid` is the bare UUID) and `CorrelationId` has no `parse`; V011's text columns therefore hold the *prefixed* string.
+   Keep V011 unchanged (no backfill, no ALTER of types) and make the new correlation columns `uuid` (the outbox and the new partition key are uuid). Storage adds one tested helper
+   `correlation_uuid(value)` accepting the `cor_`-prefixed text or a UUID, so a review candidate's `correlation_id` can be looked up in `attempts_by_correlation`.
+2. **Fewer tables.** Skip `fetch_attempts_by_url` and `fetch_attempts_by_domain_day`: they are derived 30-day views and no read needs the correlation there (the access path is
+   `attempts_by_correlation`). Keep: `fetch_attempts` (+`correlation_id uuid`, `attempt_number int`; it is the authoritative row, no TTL), the new `attempts_by_correlation`, **only**
+   `navigation_by_link_v2` (+`correlation_id uuid`; the other three v2 tables are denormalised indexes), and `review_candidates` + `review_candidate_sightings` (+`attempt_id uuid`, `attempt_number int`).
+3. **Retention of `attempts_by_correlation` was not stated.** Proposed: `default_time_to_live` 30 days, time-window compaction (1-day windows), `gc_grace_seconds` 10800, matching the other
+   attempt views. Consequence for the owner: "everything about this task" by correlation works for 30 days; the authoritative `fetch_attempts` row stays but is no longer indexed by correlation afterwards.
+4. **Re-runnable migration (tested on Scylla 6.2.3).** `ALTER TABLE … ADD IF NOT EXISTS` is a **syntax error**, and a plain `ADD` of an existing column fails with *"conflicts with an existing column"*,
+   so a V012 that stops part-way cannot simply be re-run (V009 had the same weakness). Plan: `CREATE TABLE IF NOT EXISTS` first, then **one multi-column `ALTER … ADD (…)` per table** (each is atomic), and make the
+   migrator tolerate exactly that conflict for `ALTER … ADD` statements, with a unit test. Checksums and the version history stay as they are.
+5. **Storage signatures (NitKit-owned, keyword-only, default `None`, so existing callers are unaffected).** `FetchAttemptRepository.record(attempt, *, event=None, correlation_id=None, attempt_number=None)`
+   (the optional `event` cannot be the source: it may be absent); `ScyllaNavigationRepository.record(…, correlation_id=None)`; `ReviewCandidate` gains `attempt_id` and `attempt_number` (nullable). The
+   `attempts_by_correlation` row is a derived write in the same concurrent group as the existing derived tables; `record` is idempotent, so a retry after a partial failure converges. Cost: one extra derived row per attempt.
+6. **Accepted as proposed:** sighting identity unchanged (`attempt_id` is a plain column); `crawl_job_id` deferred with **no reserved columns**; additive-only, nullable, no key changes; order of work (V012 and storage support first, crawler second).
+
+**Tests NitKit will add with V012:** migration registry and the upgrade-path test; the migrator re-run tolerance (unit); two attempts of one task listed in order by `attempts_by_correlation`; legacy rows read back with null new columns; the
+`correlation_uuid` round trip; review-candidate sightings of two attempts of one task (same correlation, different `attempt_id`, both kept).
