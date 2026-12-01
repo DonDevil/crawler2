@@ -1,0 +1,20 @@
+{
+ "run": "p5-ctr-20261201T192642Z",
+ "window_utc": ["2026-12-01T19:26:42Z", "2026-12-01T19:29:18Z"],
+ "machine": "Dhanush-Ubuntu",
+ "image": "localhost/crawler2-browser:dev",
+ "image_revision": "7b12f0dd12fb",
+ "container": {"user": "crawler2 (uid 10001)", "read_only_root": true, "cap_drop": ["ALL"], "security_opt": ["no-new-privileges:true"], "tmpfs_tmp_mb": 512, "memory_limit_mb": 1536, "init": true, "exit_code": 0},
+ "pool": "browser (crawler2-worker --pool browser, inside the container; click_discovery on)",
+ "redis": "throwaway, ACL user crawler2 (deploy/secure/redis.acl.template: default user off), reached by name on the docker network",
+ "scylla": {"node": "192.168.29.226:29042", "keyspace": "c2_xhost", "role": "crawler2_app", "tls": "verified, CA mounted read-only, no plaintext"},
+ "seeds": 6,
+ "seed_urls": "http://filmhub.test/movie/movie-009, -018, -027, -036, -045, -054",
+ "worker_stats": {"claims": 6, "attempts": {"ok": 6}, "complete": 6, "lost": 0, "report_failures": 0},
+ "tracebacks": {"relay": 0, "extract": 0, "admit": 0, "worker": 0},
+ "tls_or_auth_errors_in_logs": 0,
+ "filmhub_request_budget": "stated up front: 6 pages x ~15 requests, ceiling 150; observed ~117 by FilmHub's ledger (rows with the browser's default user agent; the ledger and this host's clock differ, so the count is by position, not by timestamp)",
+ "c2_xhost_totals_after_run": {"fetch_attempts": 74, "page_observations": 73, "page_versions_by_url": 71, "page_revisions_by_url": 42, "links_by_page_version": 2590, "navigation_by_link_v2": 377, "review_candidates": 21, "review_candidate_sightings": 32, "outbox": 248, "review_candidates_filmhub": 16},
+ "expected_from_this_run": "6 fetch_attempts (attempt_number 1, outcome response, correlation_id set), 6 page_observations, links/navigation/candidates for the same 6 pages; review candidates for filmhub.test went from 9 to 16",
+ "not_known": "exact per-table deltas: no snapshot was taken before the run; NitKit's own earlier counts are the baseline"
+}
