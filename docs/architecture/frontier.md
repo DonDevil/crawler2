@@ -138,4 +138,3 @@ and none completes twice. When the outage outlasts a lease, the task can be recl
 reclaimed is a race between the worker's own late reports and the next recovery sweep (every 3 s here); the outcome is not
 deterministic. Not covered: a Scylla outage at process level, multiple worker processes, Tor/browser pools in this scenario,
 outages longer than several recovery sweeps, and heartbeat endurance over minutes or hours (the runs last about 40 s).
-
