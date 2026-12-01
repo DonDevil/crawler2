@@ -324,3 +324,37 @@ into a new volume with `restore --keyspace-map`. Re-point clients back to plaint
 the client changes, not the Scylla restarts. **Risks:** a client left on the old configuration fails to connect; the Control Center cannot
 authenticate until changed; the stock `scylla-tls.yaml` would stop the node from starting (use the existing-node variant); `TRUNCATE` stays
 possible for the app role (see above); a leaked admin credential is a full compromise, so keep `crawler2_admin` off every service host.
+
+## Certificate and address lifecycle — Current Phase 5 (NitKit, 2026-12-01)
+
+**Problem.** Clients connect by IP (no DNS/mDNS/hosts by design), so the server certificate's **IP SAN must contain the address clients use**, and a
+Wi-Fi network change or DHCP renewal silently breaks verification. This already happened once (192.168.2.3 → 192.168.29.226). Verification is
+never relaxed to work around it: no `verify=False`, no hostname-check bypass, no plaintext fallback, no trusting an unknown certificate.
+
+| Option | Verdict |
+|---|---|
+| **Stable address**: a DHCP reservation for the DB host on the router (or a static address) | **Recommended; removes the cause.** Needs a router change, which is yours to authorise |
+| **Reissue on change**: `deploy/tls/renew-scylla-server-cert.sh` | Implemented and tested; the fallback whenever the address does change |
+| **Detect before clients fail**: `deploy/tls/check-scylla-cert.sh` (expiry, chain, whether the *current* address is in the SAN; exit 0/1/2) | Implemented and tested; run it from cron/systemd |
+| Put many addresses/ranges in the SAN, or a wildcard | Rejected: widens what the certificate vouches for and still fails on a new network |
+| Replace the CA on every change | Rejected: forces redistribution to every client for no benefit |
+
+**Renewal procedure** (server certificate only; the CA key never leaves this host, the server key is never copied to a client):
+1. `deploy/tls/check-scylla-cert.sh --iface <if>` shows the problem (exit 2: "address is NOT in the IP SAN").
+2. `deploy/tls/renew-scylla-server-cert.sh --iface <if>` reissues under the **existing CA**, keeps the old pair in `secrets/tls-prev-<timestamp>/` (0700),
+   re-verifies chain and SAN, and refuses to proceed if the CA fingerprint would change or no CA exists (it never creates one).
+3. Recreate the node **keeping the data volume**: `docker rm -f scylla-tls-xhost && LAN_IP=<new ip> deploy/tls/run-isolated-tls-node.sh up`.
+   Never `run-isolated-tls-node.sh down`: it deletes the volume.
+4. Tell client hosts the new contact point. Their `ca.pem` stays valid; confirm its SHA-256 (`check-scylla-cert.sh` prints it).
+
+**Validity and rotation.** Server certificate 365 days (reissue earlier than the 30-day warning of the checker); CA 5 years — the current CA expires
+2031-11-28. A CA rotation is a coordinated change: generate the new CA, distribute the new `ca.pem` to every client **before** reissuing the server
+certificate, keep both CAs trusted during the overlap, then retire the old one. Not rehearsed.
+
+**Monitoring.** A daily timer running `check-scylla-cert.sh --iface <if>` and alerting on a non-zero exit is the minimum; no timer is installed.
+
+**Verified:** the check passes for the real certificate and current address (364 days left, chain OK, 192.168.29.226 in the SAN) and fails with
+exit 2 for the old 192.168.2.3; a renewal cycle in a scratch directory with a throwaway CA fixed a simulated address change, left the CA fingerprint identical,
+backed up the old pair with mode 0700, refused to create a CA, and rejected a malformed address. **Not verified:** the renewal end to end against the running
+isolated node (I did the equivalent steps by hand on 2026-12-01 and it worked), whether Scylla hot-reloads a replaced certificate file without a restart,
+and the CA rotation.
