@@ -736,5 +736,5 @@ prevented). Running the browser tests needs the Chromium build matching Playwrig
 unless `RUN_BROWSER_TESTS=1`; `scripts/test-crawlers.sh` sets it.
 
 External `rel="nofollow"` links with download evidence are classified `review_candidate` (lower confidence, < 0.5): they
-are logged (`strict_review_lead`) and kept in `LinkAdmissionService.review_log`, never queued or followed; ads, trackers
+are logged (`strict_review_lead`), kept in `LinkAdmissionService.review_log` and, when a Scylla store is wired (the discovery CLI does), persisted durably (V011 `review_candidates`), never queued or followed; ads, trackers
 and shorteners still win. Their precision/recall is unevaluated (no FilmHub ground truth). Details: [docs/architecture/strict-navigation.md](docs/architecture/strict-navigation.md).

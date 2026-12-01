@@ -248,3 +248,73 @@ def test_provenance_round_trips_review_kind_without_becoming_a_candidate_class()
     back = Provenance.from_json(prov.to_json())
     assert back == prov
     assert back.link_class is LinkClass.ORDINARY  # policy never treats a lead as a candidate
+
+
+class _Sink:
+    """Review store double: records calls; can fail permanently or as an outage."""
+
+    def __init__(self, fail: Exception | None = None) -> None:
+        self.calls: list[tuple[object, object]] = []
+        self.fail = fail
+
+    def record(self, candidate: object, *, observed_at: object) -> None:
+        if self.fail is not None:
+            raise self.fail
+        self.calls.append((candidate, observed_at))
+
+
+def _with_sink(
+    sink: _Sink, mode: StrictMode = StrictMode.EXTERNAL_STRICT
+) -> tuple[LinkAdmissionService, ContextFrontier]:
+    svc, fr = service(mode)
+    svc._review_store = sink
+    return svc, fr
+
+
+def test_review_lead_is_persisted_with_event_identity_and_time() -> None:
+    sink = _Sink()
+    svc, fr = _with_sink(sink)
+    env = nofollow_event(PAGE, NOFOLLOW_LINKS[:1])
+    svc.handle(env)
+    assert fr.admitted == []
+    ((cand, observed_at),) = sink.calls
+    lead = svc.review_log[0]
+    assert observed_at == env.occurred_at  # event time, never wall clock
+    assert cand.link_id == lead["link_id"]  # type: ignore[attr-defined]
+    assert cand.candidate_url == NOFOLLOW_LINKS[0][0]  # type: ignore[attr-defined]
+    assert cand.candidate_domain == "mirror-one.test"  # type: ignore[attr-defined]
+    assert cand.origin_domain == "isaidub.com"  # type: ignore[attr-defined]
+    assert cand.strict_mode == "external_strict"  # type: ignore[attr-defined]
+    assert cand.classification_confidence == lead["classification_confidence"]  # type: ignore[attr-defined]
+    assert cand.classification_reasons == tuple(lead["reasons"])  # type: ignore[attr-defined]
+    assert cand.causation_id == str(env.event_id)  # type: ignore[attr-defined]
+    assert cand.page_observation_id == env.payload.page_observation_id.uuid  # type: ignore[attr-defined]
+    assert cand.page_version_id == env.payload.page_version_id.uuid  # type: ignore[attr-defined]
+
+
+def test_invalid_review_lead_is_dropped_not_retried() -> None:
+    from crawler2.storage.errors import InvalidRecordError
+
+    sink = _Sink(fail=InvalidRecordError("bad"))
+    svc, fr = _with_sink(sink)
+    svc.handle(nofollow_event(PAGE, NOFOLLOW_LINKS[:1]))  # must not raise
+    assert fr.admitted == []
+    assert len(svc.review_log) == 1
+
+
+def test_storage_outage_propagates_after_admission_and_replay_is_safe() -> None:
+    import pytest
+
+    from crawler2.storage.errors import StorageUnavailableError
+
+    sink = _Sink(fail=StorageUnavailableError("down"))
+    svc, fr = _with_sink(sink)
+    env = nofollow_event(PAGE, [*NOFOLLOW_LINKS[:1], ("https://isaidub.com/dl/abc", "Download")])
+    with pytest.raises(StorageUnavailableError):
+        svc.handle(env)
+    admitted_once = len(fr.admitted)
+    assert admitted_once >= 1  # frontier work was not held back by the outage
+    sink.fail = None
+    svc.handle(env)  # redelivery after recovery
+    assert len(sink.calls) == 1  # the lead is stored, not discarded
+    assert len(fr.admitted) == admitted_once  # re-admission is deduplicated

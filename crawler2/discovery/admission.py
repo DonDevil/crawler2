@@ -53,6 +53,7 @@ from crawler2.filtering.store import RulesetHolder
 from crawler2.frontier.model import Admission, AdmitOutcome, AdmitResult, TaskContext
 from crawler2.intelligence.advice import SourceAdvice, SourceAdvisor, fallback
 from crawler2.intelligence.feedback import PriorityDecision
+from crawler2.storage.errors import InvalidRecordError
 from crawler2.storage.repositories import (
     AdmittedUrl,
     DiscoveryRepository,
@@ -62,6 +63,7 @@ from crawler2.storage.repositories import (
     ScopeSite,
     UrlAdmissionState,
 )
+from crawler2.storage.scylla.review_candidates import ReviewCandidate
 
 _log = get_logger("discovery.admission")
 
@@ -355,6 +357,12 @@ def _changed(state: UrlAdmissionState | None, decision: Decision) -> bool:
     )
 
 
+class ReviewCandidateSink(Protocol):
+    """Durable review-lead store (``ScyllaReviewCandidateRepository``)."""
+
+    def record(self, candidate: ReviewCandidate, *, observed_at: datetime) -> None: ...
+
+
 class LinkAdmissionService:
     """``urls.discovered`` handler: redirect check, scope, then ``Admitter`` (design §10)."""
 
@@ -369,8 +377,10 @@ class LinkAdmissionService:
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
         metrics: Metrics | None = None,
         policy: NavigationPolicy | None = None,
+        review_store: ReviewCandidateSink | None = None,
     ) -> None:
         self._policy = policy
+        self._review_store = review_store
         self.blocked_log: deque[dict[str, Any]] = deque(maxlen=1000)
         self.review_log: deque[dict[str, Any]] = deque(maxlen=1000)
         """Review leads (external nofollow mirror links): recorded, never queued or followed."""
@@ -394,7 +404,7 @@ class LinkAdmissionService:
             return
         source = payload.page
         if self._policy is not None:
-            self._handle_strict(payload)
+            self._handle_strict(envelope)
             return
         if not self._scope.rooted(host_of(source.url) or ""):
             # A leaf page: its links stay facts (P5) but are not expanded (§22 Q2).
@@ -410,7 +420,7 @@ class LinkAdmissionService:
         self._admitter.admit(candidates, observation_id=payload.page_observation_id)
         self._event("admitted")
 
-    def _handle_strict(self, payload: UrlsDiscovered) -> None:
+    def _handle_strict(self, envelope: EventEnvelope[UrlsDiscovered]) -> None:
         """Strict navigation: only in-scope links and genuine candidate downloads are admitted.
 
         Links on a page outside the allowed domains (an external download page) never expand
@@ -418,7 +428,9 @@ class LinkAdmissionService:
         """
         policy = self._policy
         assert policy is not None  # noqa: S101
+        payload = envelope.payload
         source = payload.page
+        leads: list[dict[str, Any]] = []
         src_host = normalize_host(source.url)
         if src_host is None or not policy.is_internal(src_host):
             self._event("strict_external_source")
@@ -447,12 +459,53 @@ class LinkAdmissionService:
             elif cls.is_candidate and policy.mode is StrictMode.EXTERNAL_STRICT:
                 candidates.append(self._candidate(policy, source.url, link, cls, src_host))
             elif cls.is_review_candidate:
-                self._record_review_lead(policy, source.url, link, cls, src_host)
+                leads.append(self._record_review_lead(policy, source.url, link, cls, src_host))
             else:
                 self._block_link(policy, source.url, target, host, cls.kind, src_host)
         if candidates:
             self._admitter.admit(candidates, observation_id=payload.page_observation_id)
+        # Persist leads after admission so a storage outage never delays frontier work; a
+        # StorageUnavailableError propagates, the event is redelivered and everything is idempotent.
+        self._persist_review_leads(envelope, leads)
         self._event("admitted" if candidates else "strict_nothing_admitted")
+
+    def _persist_review_leads(
+        self, envelope: EventEnvelope[UrlsDiscovered], leads: list[dict[str, Any]]
+    ) -> None:
+        if self._review_store is None:
+            return
+        payload = envelope.payload
+        for lead in leads:
+            destination = lead["destination_url"]
+            domain = normalize_host(destination)
+            try:
+                if domain is None:
+                    raise InvalidRecordError(f"review lead has no host: {destination!r}")
+                self._review_store.record(
+                    ReviewCandidate(
+                        link_id=lead["link_id"],
+                        origin_page_url=lead["source_url"],
+                        candidate_url=destination,
+                        origin_domain=lead["source_domain"],
+                        candidate_domain=domain,
+                        strict_mode=lead["mode"],
+                        classification_confidence=lead["classification_confidence"],
+                        classification_reasons=tuple(lead["reasons"]),
+                        anchor_text=lead["anchor_text"],
+                        page_observation_id=payload.page_observation_id.uuid,
+                        page_version_id=payload.page_version_id.uuid,
+                        correlation_id=(
+                            str(envelope.correlation_id) if envelope.correlation_id else None
+                        ),
+                        causation_id=str(envelope.event_id),
+                    ),
+                    observed_at=envelope.occurred_at,
+                )
+            except InvalidRecordError as exc:
+                # A permanent defect of this lead: it can never succeed on retry, so drop and log
+                # (like navigation). StorageUnavailableError is deliberately not caught here.
+                _log.warning("review_lead_invalid", link_id=lead["link_id"], error=str(exc))
+                self._event("strict_review_invalid")
 
     @staticmethod
     def _candidate(
@@ -481,7 +534,7 @@ class LinkAdmissionService:
 
     def _record_review_lead(
         self, policy: NavigationPolicy, page: str, link: Any, cls: Any, src_host: str
-    ) -> None:
+    ) -> dict[str, Any]:
         """Keep an external-nofollow lead as evidence only: no task, no frontier entry."""
         entry = {
             "link_id": link_id_for(page, link.target.url),
@@ -497,6 +550,7 @@ class LinkAdmissionService:
         self.review_log.append(entry)
         _log.info("strict_review_lead", **entry)
         self._event("strict_review_candidate")
+        return entry
 
     def _block_link(
         self,

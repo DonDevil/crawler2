@@ -229,8 +229,11 @@ Phase 3 is **not** production-ready. Nothing below is hidden elsewhere.
     `LinkAdmissionService.review_log` (link id, source page, URL, anchor, kind, confidence, reasons, mode), the structured
     log `strict_review_lead` and the `strict_review_candidate` metric label. It is *not* in `blocked_log`. Persistence: no
     schema change — `link_kind` is free text, so a navigation record whose provenance carries `link_kind=review_candidate`
-    reads back unchanged (integration test); a durable lead table (leads are currently log/memory only and lost on restart)
-    would be an additive Scylla migration to be coordinated with the Scylla side. **Precision/recall of this category is
+    reads back unchanged (integration test). *Update (Phase 5): leads are now durable. `LinkAdmissionService` maps each lead onto
+    `ReviewCandidate` and writes it with `storage.review_candidates.record` (V011, `docs/phases/p02-storage/review-candidates.md`),
+    using the event's `occurred_at` as `observed_at`, the event's `event_id` as `causation_id` and its `correlation_id` (nullable).
+    Persistence happens after frontier admission; `InvalidRecordError` drops and logs the lead, `StorageUnavailableError`
+    propagates so the event is redelivered (at-least-once, idempotent, no outbox). Only strict mode produces leads.* **Precision/recall of this category is
     unmeasured: FilmHub ground-truth credentials are unavailable, so only the old-vs-new classification diff was run.**
 12. **Former timing-sensitive test fixed**: `test_e2e.py::test_b51_…` killed the first worker after a fixed 1.5 s, but on
     a fast host the fixture drains in ≈1 s, so no lease was held and `recovered` was 0 (4/4 failures, counters showed

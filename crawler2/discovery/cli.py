@@ -190,6 +190,7 @@ def build_admission_loop(ctx: Context) -> AdmissionLoop:
         ctx.holder,
         metrics=ctx.metrics,
         policy=NavigationPolicy.from_settings(s.workers.fetch.strict),
+        review_store=ctx.storage.review_candidates,
     )
     reader = RedisStreamReader(
         connect_stream_client(s.redis),
