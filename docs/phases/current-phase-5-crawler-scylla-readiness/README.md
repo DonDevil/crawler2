@@ -15,7 +15,7 @@ without touching the live Scylla node (any live change needs the user's explicit
 | 5A | Operational security and deployment foundation | Scylla roles, Redis ACL, certificate lifecycle, migration rehearsal, firewall audit and Docker audit **done to the stated levels**; live migration **prepared, not executed**; host firewall **prepared, not applied**; fingerprinter Redis ACL **not done**; crawler-side Docker audit **done**, with the browser-in-container gap **open** |
 | 5B | Durable knowledge and Scylla persistence | Review candidates **implemented and physical multi-host validated**; page/domain/media persistence **not re-verified** this phase |
 | 5C | Crawler security and reliability | DNS-rebinding mitigation (egress proxy) **implemented and validated with real Chromium**; strict-mode re-audit **done** (real Chromium, 26 strict browser tests); mypy debt cleared; worker/Redis-outage re-verification **partly done** |
-| 5D | FilmHub qualification | Pre-campaign checks **done without ground truth**; the ground-truth API now works (reported by Dhanush-Ubuntu: HTTP 200, 100 movies), but the campaign and precision/recall are **not done yet** |
+| 5D | FilmHub qualification | Pre-campaign checks done; **campaign with ground truth done** (Dhanush-Ubuntu; 386 requests, bounded) and its **persisted rows independently verified by NitKit**; mirror-discovery recall is **60.7 % over the site** with a named missing extraction feature (§9); interrupted-stream and expired/rate-limited mirror behaviour still **not tested** |
 | 5E | Operational contracts and documentation | This report, the per-topic docs and the Control Center contract audit (**audit only; nothing implemented**) **done**; one finding needs an owner decision (§4) |
 
 ## 3. Work completed (traceable)
@@ -41,8 +41,7 @@ without touching the live Scylla node (any live change needs the user's explicit
 | Host firewall audit + prepared allowlist; Docker/storage audit | [deployment.md](../p14-production-hardening/deployment.md) | `ee6d198`, `a5b231a`, `76937ee` |
 
 ## 4. Not completed — so Phase 5 is **not closed**
-* **FilmHub campaign** (5D): interrupted streams, failed/expired/rate-limited mirrors, session dependence, shorteners/popups end to end, page-modification campaign,
-  media-discovery persistence. **No precision/recall exists yet.** Ground truth was blocked (the project's own credentials were rejected with HTTP 401) until the user supplied working admin credentials; Dhanush-Ubuntu reports the ground-truth API now returns HTTP 200 with 100 movies (not re-checked by NitKit, which neither runs FilmHub nor holds the credentials). They are stored only in the crawler host's git-ignored `secrets/` and are never sent through messages or Git.
+* **FilmHub, remaining after the campaign** (5D): interrupted streams, expired/rate-limited/`broken` mirror behaviours, the read-only media-mount inspection and a page-modification campaign are **not tested**; `media` is empty by design of this run (see `strict-navigation.md`). **Extraction gap found:** `onclick_window_open` and `form_post` mirror links are never discovered, even with JavaScript (56 of 300 mirror links, 18.7 %); nothing changed.
 * **Page/domain/media persistence** verification against the real schema (5B.1/5B.3 beyond review candidates) and the page-revision *real-world* precision (the old
   1/23 stands; the remeasure used synthetic edits only).
 * **Worker endurance**: heartbeat endurance over minutes, **multiple workers** under an outage, a process-level **Scylla** outage, shared two-machine Redis, Tor, stream trimming under
@@ -98,10 +97,21 @@ Applied to the **isolated** node's `c2_xhost` and to throwaway keyspaces only. *
 Counts of different tiers overlap and are **not** summed.
 
 ## 9. FilmHub results
-Pre-campaign (Dhanush-Ubuntu, no ground truth, ≈218 plain HTTP requests, outside any crawl): sitemap 200 with 100 distinct movie URLs; **all 100 movie pages 200**; Range 206 with
-`Content-Range` and 416 for an out-of-range start; mirror entries and a shortlink behave per host. Strict-mode probes and the earlier bounded run (10 pages, 96 requests: no ad, tracker or
-shortener became a candidate) are in `strict-navigation.md`. **Not done:** interrupted streams, expired/rate-limited mirrors, the campaign, the read-only media mount inspection, and any
-precision/recall (ground truth **was unavailable at the time of this run**; it has since been unblocked and the comparison is pending). False positives/negatives are therefore **not measured yet**.
+**Pre-campaign** (Dhanush-Ubuntu, no ground truth, ≈218 plain HTTP requests): sitemap 200 with 100 distinct movie URLs; **all 100 movie pages 200**; Range 206 with `Content-Range` and 416 for an out-of-range start.
+
+**Campaign with ground truth** (Dhanush-Ubuntu, strict `external_strict`, allowed domain `filmhub.test`, real worker + relay + extract + admit; ground truth from FilmHub's admin API). Metrics are **reported by Dhanush-Ubuntu and not re-measured by NitKit**:
+386 requests seen by FilmHub's own ledger (195 HTTP fetcher, 191 Chromium) in 111 s, cap 1500; all 100 movie pages status-match the truth; **mirror-link discovery 182/300 (60.7 %)** with the HTTP fetcher
+(`html_anchor` 138/138, `shortlink` 44/44, `js_generated` 0/62, `onclick_window_open` 0/26, `form_post` 0/30) and 48/60 (80 %) in a 20-page browser sample (`js_generated` 12/12; `onclick` 0/6; `form_post` 0/6);
+classification: ads → advertisement 509/509, mirrors → review_candidate 138/138, shortlinks → shortener 44/44, **0 false positives among 691 external links**; strict traversals (60): entry status 59/60, final 36/60, with all 24 final mismatches
+attributed to designed behaviour (3-hop external ceiling, Range-based media probe, a single attempt seeing 503/429, links not followed, a `too_large` refusal). Dhanush corrected its own earlier arithmetic (36/60, not 40/60) before pushing.
+Two runs, 50 claims, 0 lost, 0 report failures.
+
+**Persisted rows — verified by NitKit** (raw CQL as `crawler2_app` over verified TLS on the isolated node, at `52ae8d4`): all 12 table counts equal the expected values (e.g. `fetch_attempts` 50, `page_revisions_by_url` 37,
+`links_by_page_version` 1827, `navigation_by_link_v2` 357, `review_candidates` 14, sightings 15, `media` 0); the nine FilmHub candidates are present (mirror-one 5, mirror-two 3, mirror-three 1) and readable across all 16 shards; for every
+candidate `candidate_id = uuid5(link_id)` (recomputed), the shard is correct, confidence ∈ (0, 0.4], status `new`, `first_seen ≤ last_seen`; no orphaned sighting and no candidate without one. (One of the 14 rows is a NitKit test row.)
+
+**Not done:** interrupted-stream and expired/rate-limited/`broken` mirror behaviour, session/referer dependence beyond what the ledger shows, the media-mount inspection, and a page-modification campaign. The recall figure above is
+for mirror-link **discovery on this synthetic site**; it says nothing about real piracy sites.
 
 ## 10. Backup and restore
 Isolated TLS node + dev MinIO: scaled drill (3000 rows, 202 objects, 209.7 MB) backup 1.9 s / restore 3.7 s, identical, tamper caught, second restore refused; real `c2_xhost` (71 tables)
@@ -138,7 +148,7 @@ No unsupported production claim is made.
 
 ## 17. Recommended next steps (supported by the results above)
 1. **Owner decisions**: approve (or schedule) the live Scylla migration window; decide the firewall rollout. (FilmHub ground-truth credentials have been supplied.)
-2. Finish the remaining crawler-side items in §4 (FilmHub campaign + ground-truth comparison, worker endurance, a browser-worker image) and then close Phase 5 with a combined sign-off.
+2. Finish the remaining crawler-side items in §4 (worker endurance with several workers and a Scylla outage; the browser-worker image, which the user has approved; the `onclick_window_open`/`form_post` extraction gap, which needs a decision) and then close Phase 5 with a combined sign-off.
 3. Give the fingerprinter and Control Center their own Scylla roles / Redis ACL user (capture first, then restrict) before enabling either security overlay on a shared node.
 4. A longer worker endurance run under the restricted Redis user and the egress proxy, with **several workers** and a Scylla-side outage (Redis outage while leased is already covered at small scale).
 5. **Implement the chosen correlation design** (§4: task-level `correlation_id`, per-attempt `attempt_id`, `crawl_job_id`) before the Control Center relies on `crawler2-trace` to follow a task, with the V012 additive migration if those ids must be persisted.
