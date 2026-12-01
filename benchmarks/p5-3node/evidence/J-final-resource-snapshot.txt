@@ -1,0 +1,13 @@
+p5-node mem=146.3MiB / 2GiB cpu=0.66%
+p5br1 mem=284.1MiB / 1.66GiB cpu=0.67%
+p5br2 mem=314.1MiB / 1.66GiB cpu=0.66%
+p5br3 mem=282.6MiB / 1.66GiB cpu=0.87%
+UN 192.168.29.225 7.75 MB  1      ?    d6ce56c8-2b34-40cb-807f-c9301a21b7d8 r3  
+UN 192.168.29.226 11.12 MB 1      ?    eba6b95a-66ab-439d-b55c-8df77dbfb7b9 r2  
+4.0K	/home/darkdevil/anti_piracy/p5-3node-data/backup-v013-20261202T023450
+14M	/home/darkdevil/anti_piracy/p5-3node-data/backup-v013-20261202T023529
+777M	/home/darkdevil/anti_piracy/p5-3node-data/br1
+643M	/home/darkdevil/anti_piracy/p5-3node-data/br2
+643M	/home/darkdevil/anti_piracy/p5-3node-data/br3
+668M	/home/darkdevil/anti_piracy/p5-3node-data/node2
+/dev/nvme0n1p7  147G   91G   49G  65% /
