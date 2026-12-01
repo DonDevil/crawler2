@@ -1,7 +1,8 @@
 # Developer entry points. The virtualenv lives in ./env (uv-managed).
 export UV_PROJECT_ENVIRONMENT := env
 COMPOSE ?= docker compose
-export GIT_REVISION ?= $(shell git rev-parse --short=12 HEAD 2>/dev/null || echo unknown)
+# `-dirty` marks an image built from an uncommitted tree, so the label never claims a commit it does not match.
+export GIT_REVISION ?= $(shell git describe --always --dirty --abbrev=12 2>/dev/null || echo unknown)
 
 .PHONY: install requirements schemas lint format typecheck test check up up-two-host down validate-stack
 
