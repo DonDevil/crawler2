@@ -202,8 +202,18 @@ ZADD/HSET/SADD/XADD/INCR/UNLINK/TIME/SCAN work; `SCRIPT LOAD` + `EVALSHA` on an 
 undeclared out-of-namespace key or calling `FLUSHALL` fails with `ACL failure in script`; the `default` user and a wrong password are
 refused; `monitor` can read in-namespace keys but not write or read outside them; all of it survived a restart (ACL file loaded at start).
 
-**Not yet verified:** that the allowlist is *sufficient* for a real worker/admission pair (that is the zero-denial run, owned by
-Dhanush-Ubuntu: run the suites as the restricted user and read `ACL LOG`); `EVAL` is deliberately not allowed (the client uses `EVALSHA`);
-`SCAN` and `+memory|usage` are in the allowlist because the capture used them, and are candidates to remove if the run shows only tests need
-them. **Limits:** ACLs do not filter `SCAN`, so the app user can list key *names* outside its namespace; they are not a substitute for network
-isolation (Redis stays on loopback or a private network); and `operator` remains an unrestricted break-glass user that no service may hold.
+**Zero-denial run (Dhanush-Ubuntu, throwaway Redis, fa24ec8).** Command sufficiency: the frontier, crawler, feedback, m1 and stream-retention
+suites ran as the restricted user (key patterns widened to `~*` for that part only, because the suites use per-test namespaces): 92 passed,
+1 skipped, and the only ACL LOG entry was `client|setinfo` (redis-py sends it on every connect). Key sufficiency: the production
+`RedisFrontier`, `RedisStreamPublisher` and `RedisStreamReader` driven with the real default prefixes under the tight patterns produced the
+same single denial and created keys only under `crawler2:fr:*` and `events:*`. That script is a smoke test, not a long-running worker.
+**Resulting changes:** `+client|setinfo` added (app and monitor); `+scan` **removed** from the app user — its only callers are
+`Frontier.clear()` and `Frontier.audit()`, used by benchmarks and operators, never by a worker (operator user keeps it); `+memory|usage` **kept**
+— the stream publisher calls it before every batch to enforce the retention budget.
+
+**Not yet verified / open:** a real long-running worker/admission pair and heartbeat endurance under the restricted user; and the
+**fingerprinter**, which shares the `events:` prefix and issues its own stream commands (XADD, XINFO, XLEN, XPENDING, XTRIM, PUBLISH, and a
+`KEYS` call that the default ACL would deny). It needs its own ACL user derived from a capture like the crawler's, not a guess; until then,
+enabling this ACL would break it. `EVAL` is deliberately not allowed (the client uses `EVALSHA`). **Limits:** ACLs do not filter `SCAN`
+for users that hold it; they do not replace network isolation (Redis stays on loopback or a private network); and `operator` remains an
+unrestricted break-glass user that no service may hold.
