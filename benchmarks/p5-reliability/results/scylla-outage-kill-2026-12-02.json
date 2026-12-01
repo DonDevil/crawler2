@@ -1,0 +1,65 @@
+{
+  "mode": "kill",
+  "container": "scylla-tls-xhost",
+  "outage_s_configured": 25.0,
+  "writers": 4,
+  "wall_s": 56.8,
+  "items_started": 1768,
+  "items_accepted": 1768,
+  "accepted_before_outage": 702,
+  "docker_cmd_s": 0.2,
+  "accepted_during_shutdown_window": 0,
+  "accepted_while_container_down": 0,
+  "items_lost": [],
+  "missing_after_recovery": [
+    "699:navigation",
+    "699:candidate",
+    "700:candidate",
+    "701:navigation",
+    "701:candidate",
+    "702:candidate"
+  ],
+  "acknowledged_items_lost": [
+    699,
+    700,
+    701,
+    702
+  ],
+  "acknowledged_lost_age_before_stop_cmd_s": [
+    0.02,
+    0.02
+  ],
+  "first_accepted_write_after_start_s": 6.3,
+  "errors_by_class": {
+    "StorageUnavailableError": 252
+  },
+  "error_samples": {
+    "StorageUnavailableError": "NoHostAvailable: ('Unable to complete the operation against any hosts', {<Host: 192.168.29.226:29042 datacenter1>: ConnectionShutdown('Connection to 192.168.29."
+  },
+  "max_attempts_for_one_item": 64,
+  "row_counts": {
+    "fetch_attempts": 1768,
+    "attempts_by_correlation": 1768,
+    "navigation_by_link_v2": 1766,
+    "review_candidates": 1764,
+    "review_candidate_sightings": 1764
+  },
+  "replayed_items": 26,
+  "row_counts_after_replay": {
+    "fetch_attempts": 1768,
+    "attempts_by_correlation": 1768,
+    "navigation_by_link_v2": 1767,
+    "review_candidates": 1765,
+    "review_candidate_sightings": 1765
+  },
+  "replay_changed_counts": true,
+  "expected_rows_each_table": 1768,
+  "unexpected_extra_rows": {
+    "navigation_by_link_v2": -2,
+    "review_candidates": -4,
+    "review_candidate_sightings": -4
+  },
+  "manual_repair": false,
+  "replay_changed_counts_note": "replay re-wrote items whose acknowledged rows were lost; +rows = restoration, not duplication",
+  "pass": false
+}
