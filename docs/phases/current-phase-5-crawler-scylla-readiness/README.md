@@ -16,7 +16,7 @@ without touching the live Scylla node (any live change needs the user's explicit
 | 5B | Durable knowledge and Scylla persistence | Review candidates **implemented and physical multi-host validated**; page/domain/media persistence **not re-verified** this phase |
 | 5C | Crawler security and reliability | DNS-rebinding mitigation (egress proxy) **implemented and validated with real Chromium**; strict-mode re-audit **done** (real Chromium, 26 strict browser tests); mypy debt cleared; worker/Redis-outage re-verification **partly done** |
 | 5D | FilmHub qualification | Pre-campaign checks **done without ground truth**; campaign, ground truth, precision/recall **not done / blocked** |
-| 5E | Operational contracts and documentation | This report and the per-topic docs **done**; the Control Center API-contract audit **not done** |
+| 5E | Operational contracts and documentation | This report, the per-topic docs and the Control Center contract audit (**audit only; nothing implemented**) **done**; one finding needs an owner decision (§4) |
 
 ## 3. Work completed (traceable)
 
@@ -36,6 +36,8 @@ without touching the live Scylla node (any live change needs the user's explicit
 | FilmHub pre-campaign checks; revision-rule remeasure (synthetic edits); Redis-outage re-verification | [strict-navigation.md](../../architecture/strict-navigation.md), [extraction.md](../../architecture/extraction.md), [frontier.md](../../architecture/frontier.md) | `0e7ac53`, `6a66828`, `b32c37e` |
 | Strict-mode re-audit: every checklist item mapped to named tests; 10 new real-Chromium navigation forms (replace/assign/timer/form POST/`_blank` form/anchor/preload/`@import`/object+embed/`<base>`), 13 pages in all with the 3 older cases (`location.href`, meta refresh, iframe), reach the external host 0 times under strict, with the proxy on; implementer's no-policy control (the same pages with no strict policy): 13 of 13 reach it (**not re-run by NitKit**) | `6b87031`, `16b41db` |
 | Crawler-side Docker audit: image revision label, `cap_drop: ALL` + `no-new-privileges` on the app service; restart/persistence of Redis (6 s, marker key intact) and Scylla (17 s, same row count) on the dev stack (reported by Dhanush-Ubuntu) | [deployment.md](../p14-production-hardening/deployment.md) | `b0062d8`, `0474053` |
+| Redis outage **while tasks are leased**, real `crawler2-worker --pool http --no-record` on a throwaway Redis (AOF always), slow loopback server: A (outage 6.1 s < lease 30 s) and B (outage 20.1 s > lease 8 s) | reported run: A 3/3/0 duplicates; B claimed 4, completed 3, one URL fetched twice, late `complete` rejected as stale owner. **NitKit re-ran it 4×**: A identical each time; B had **no duplicate in 3 runs and one duplicate fetch in 1 run**; nothing lost, no double completion, nothing left leased, 0 dead letters in all 8 scenario runs. Outcome is **timing-dependent** (at-least-once), not deterministic | `0ef6369`, `a4a18b6` |
+| Control Center contract audit (crawler2 has **no HTTP service API**; capability map mostly *partial*; pause/resume missing; `review_status` has no writer) and the tracing check | [control-center-contracts.md](../../architecture/control-center-contracts.md); the code facts were re-checked by NitKit (`recorder.py:213` mints `CorrelationId.new()` per attempt; the frontier carries no correlation id) | `88001ba` |
 | Host firewall audit + prepared allowlist; Docker/storage audit | [deployment.md](../p14-production-hardening/deployment.md) | `ee6d198`, `a5b231a`, `76937ee` |
 
 ## 4. Not completed — so Phase 5 is **not closed**
@@ -43,10 +45,13 @@ without touching the live Scylla node (any live change needs the user's explicit
   media-discovery persistence. **Ground truth is blocked** (the project's own credentials are rejected with HTTP 401), so **no precision/recall exists**.
 * **Page/domain/media persistence** verification against the real schema (5B.1/5B.3 beyond review candidates) and the page-revision *real-world* precision (the old
   1/23 stands; the remeasure used synthetic edits only).
-* **Worker endurance**: heartbeat endurance, outage *while a task is leased*, outage longer than the lease TTL, process-level Scylla outage, shared two-machine Redis,
-  Tor, stream trimming under backpressure.
+* **Worker endurance**: heartbeat endurance over minutes, **multiple workers** under an outage, a process-level **Scylla** outage, shared two-machine Redis, Tor, stream trimming under
+  backpressure. (Redis outage while leased, shorter and longer than the lease TTL, is done at small scale: one worker, 3 tasks, ~40 s per scenario.)
 * **Fingerprinter Redis access**: needs its own ACL user from a capture; enabling the Redis ACL overlay would break it today.
-* **Control Center API-contract audit** (5E) and the correlation/causation tracing check across retries.
+* **Owner decision — correlation across task retries.** The brief says retries must retain the original correlation ID and that the approved design must not change. They conflict for one case:
+  a correlation id is minted **per recorded fetch attempt** (D-P14-5), so a *redelivered event* keeps its ids but a **frontier task retry gets a new correlation id**. Options: keep the
+  approved per-attempt design, or carry a task-level correlation in the frontier task context. Nothing was changed.
+* **Control Center**: no crawler2 service API exists; its `cc/scylla.py` has no auth/TLS, so it cannot use a secured node; `review_status` has no writer; pause/resume are missing.
 * **Browser pool in a container is impossible today**: the app image has the Playwright package but no Chromium or OS libraries, so a dedicated browser-worker image is needed; workers are not Compose services; a worker in a container against the remote TLS Scylla was not tested. Requirements are version-pinned but **not hash-pinned** (0 hashes) and the base image is pinned by tag, not digest; a runtime-only image (578 MB, no pytest/ruff/mypy) was built and checked but is not the default (the default image is the 730 MB dev image).
 
 ## 5. Architecture changes
@@ -80,10 +85,11 @@ Applied to the **isolated** node's `c2_xhost` and to throwaway keyspaces only. *
 
 | Tier | Command / place | Result |
 |---|---|---|
-| Static | `ruff check .`, `ruff format --check .`, `mypy` (NitKit, 07d87d9) | clean; mypy **0 errors in 357 files** (was 51) |
-| Default suite | `pytest -q` (NitKit host, 0474053) | **1318 passed, 287 skipped** (skips need the stack or browser flags) |
+| Static | `ruff check .`, `ruff format --check .`, `mypy` (NitKit, 88001ba) | clean; mypy **0 errors in 357 files** (was 51) |
+| Default suite | `pytest -q` (NitKit host, 88001ba) | **1318 passed, 287 skipped** (skips need the stack or browser flags) |
 | Unit: storage | `tests/unit/storage` | 77 passed (before the egress work; storage unchanged since) |
 | Real Scylla (isolated TLS node, admin role, throwaway keyspaces) | review candidates + schema + navigation integration | **47 passed, 1 skipped** (tablet-keyspace premise absent on that node) |
+| Lease outage (4 NitKit runs of the 2 scenarios) | `benchmarks/p5-reliability/lease_outage.py` | A: 4/4 clean; B: 3/4 clean, 1/4 one duplicate fetch; safety invariants held 8/8 (the script hardcodes `.venv/bin/crawler2-worker`; a temporary `.venv` symlink to `env/` was used here and removed) |
 | Egress proxy | unit | 11 passed; real Chromium 151 (rev 1234): 15 passed; guard-off control 13 failed / 2 passed |
 | Strict-mode browser contract | `tests/contract/crawlers/test_browser_strict.py`, real Chromium | **26 passed** (was 16 test cases: +10 new) |
 | Crawler tier, real Chromium | `scripts/test-crawlers.sh` (0474053) | **159 passed, 23 skipped** ("not applicable" parametrisations + the opt-in cross-machine test) |
@@ -107,7 +113,7 @@ Navigation `record`/`latest` over TLS+auth: **same host** (NitKit) write median 
 Egress proxy cost (implementer's single run, **not re-measured by NitKit**): median +1.2 %, p95 within ~3 ms, RSS unchanged. Backup/restore timings §10. Redis, browser and worker figures: [benchmarks.md](../../benchmarks.md).
 
 ## 12. Git
-`crawler2` main `0474053` when this was written (32 Phase 5 commits since `e5c5ebe`: NitKit 17, Dhanush-Ubuntu 15), plus the commit adding this report; clean and equal to `origin/main` at each check. `workspace` main `92a6768`, unchanged this milestone, clean. Commit list: `git log e5c5ebe..07d87d9`.
+`crawler2` main `88001ba` when this was updated (37 commits since `e5c5ebe`: NitKit 18, Dhanush-Ubuntu 19); clean and equal to `origin/main` at each check. `workspace` main `92a6768`, unchanged this milestone, clean. Commit list: `git log e5c5ebe..07d87d9`.
 
 ## 13. Machines
 **NitKit** — ASUS TUF F15 FX506HF, i5-11400H, RTX 2050, ~15 GiB; Scylla-side; LAN IP is DHCP and **changes with the network** (192.168.29.226 on 2026-12-01). **Dhanush-Ubuntu** — ASUS TUF A15 FA506NCR, Ryzen 7 7435HS, RTX 3050 Laptop, ~15 GiB; crawler-side. Phase 1–3 execution host was not recorded in the reports; session evidence indicates Dhanush-Ubuntu.
@@ -133,4 +139,5 @@ No unsupported production claim is made.
 1. **Owner decisions**: approve (or schedule) the live Scylla migration window; decide the firewall rollout; supply correct FilmHub ground-truth credentials.
 2. Finish the remaining crawler-side items in §4 (FilmHub campaign + ground-truth comparison, worker endurance, a browser-worker image) and then close Phase 5 with a combined sign-off.
 3. Give the fingerprinter and Control Center their own Scylla roles / Redis ACL user (capture first, then restrict) before enabling either security overlay on a shared node.
-4. A longer worker endurance run under the restricted Redis user and the egress proxy, including an outage while a task is leased.
+4. A longer worker endurance run under the restricted Redis user and the egress proxy, with **several workers** and a Scylla-side outage (Redis outage while leased is already covered at small scale).
+5. **Decide the correlation-across-retries question** (§4) before the Control Center relies on `crawler2-trace` to follow a task.
