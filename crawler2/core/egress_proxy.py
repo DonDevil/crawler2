@@ -68,12 +68,14 @@ class EgressProxy:
         extra_ports: Sequence[int] = (),
         connect_timeout_s: float = 10.0,
         idle_timeout_s: float = 120.0,
+        max_connections: int = 512,
     ) -> None:
         self._allowed = tuple(allowed)
         self._resolver = resolver
         self._ports = _DEFAULT_PORTS | frozenset(extra_ports)
         self._connect_timeout_s = connect_timeout_s
         self._idle_timeout_s = idle_timeout_s
+        self._max_connections = max_connections
         self._password = secrets.token_urlsafe(24)
         self._expected = "Basic " + base64.b64encode(f"{_USER}:{self._password}".encode()).decode()
         self._server: asyncio.Server | None = None
@@ -118,6 +120,12 @@ class EgressProxy:
 
     async def _handle(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         task = asyncio.current_task()
+        if len(self._tasks) >= self._max_connections:
+            self.stats["rejected_too_many_connections"] += 1
+            await self._reply(writer, 503, "too_many_connections")
+            with contextlib.suppress(Exception):
+                writer.close()
+            return
         if task is not None:
             self._tasks.add(task)
         try:

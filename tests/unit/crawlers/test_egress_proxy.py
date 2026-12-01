@@ -312,3 +312,19 @@ def test_browser_settings_egress_guard_defaults_and_conflicts() -> None:
     assert not BrowserSettings(egress_guard=False).egress_guard_enabled
     with pytest.raises(ValidationError):
         BrowserSettings(egress_guard=True, proxy="socks5h://127.0.0.1:9050")
+
+
+def test_concurrent_connections_are_capped() -> None:
+    async def run() -> None:
+        async with _proxy(max_connections=2) as p:
+            held = []
+            for _ in range(2):  # two idle connections occupy the cap (no request head sent yet)
+                held.append(await asyncio.open_connection(LOOP, p.port))
+            await asyncio.sleep(0.1)
+            raw = await _raw(p, "GET http://x.test/ HTTP/1.1\r\nHost: x.test\r\n\r\n")
+            assert _status(raw) == 503
+            assert p.stats["rejected_too_many_connections"] == 1
+            for _r, w in held:
+                w.close()
+
+    asyncio.run(run())
