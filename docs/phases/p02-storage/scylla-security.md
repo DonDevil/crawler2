@@ -358,3 +358,25 @@ exit 2 for the old 192.168.2.3; a renewal cycle in a scratch directory with a th
 backed up the old pair with mode 0700, refused to create a CA, and rejected a malformed address. **Not verified:** the renewal end to end against the running
 isolated node (I did the equivalent steps by hand on 2026-12-01 and it worked), whether Scylla hot-reloads a replaced certificate file without a restart,
 and the CA rotation.
+
+## Operational decisions and AIO persistence — Current Phase 5 (NitKit, 2026-12-01)
+
+**Decisions by the user (2026-12-01).** (1) **No stable LAN address is possible**: the developer works from several locations and routers, so
+a DHCP reservation is not an option and the **IP will keep changing**. Certificate renewal on address change is therefore the *standing*
+procedure, not a fallback: run `deploy/ops/post-boot-check.sh --iface <if>` after every boot or network change (it adds `--fix` to renew and
+recreate). Nothing may assume a fixed IP. (2) KDE Connect is not needed on this laptop (omit `--allow-kdeconnect`); the rest of the host firewall
+allowlist is **undecided and stays prepared, not applied**. (3) The DNS-rebinding egress proxy was approved (crawler-side build). (4) A NitKit
+reboot to test AIO persistence was approved; it turned out not to be needed (below) and was not performed.
+
+**AIO persistence — verified by the boot that already happened.** The machine booted at 15:10:38 on 2026-12-01. `/etc/sysctl.conf` carries
+`fs.aio-max-nr = 1048576` (line 65) and was last modified 2026-11-30 02:48, i.e. **before** that boot; `systemd-sysctl.service` ran at 15:10:22 during it;
+the runtime value is 1048576 (kernel default and the unconfigured crawler host: 65536); and the journal for that boot shows no later `sysctl` command.
+That supersedes "reboot persistence not verified" above. Residual doubt: a manual runtime `sysctl -w` after boot cannot be excluded from the
+journal alone, so this is strong indirect evidence, not a controlled before/after. A deliberate reboot would give direct confirmation but ends the
+developer's session and stops the dev stack; it is available on request.
+
+**What that boot also showed.** The dev stack (`restart: unless-stopped`) came back on its own and healthy; **`scylla-tls-xhost` did not** (`restart: no`),
+which is the "TLS service did not restart after shutdown" symptom. This is deliberate: the container binds to one LAN IP that can change, so a restart
+policy would loop on a stale address. `deploy/ops/post-boot-check.sh` reports it (exit 1) and `--fix` renews the certificate if the address changed
+and recreates only the container (the data volume is never removed; it refuses if the volume is missing). Tested 2026-12-01 by stopping the node:
+flagged, recreated and serving in 4 s, and the data was unchanged (307 navigation rows, 5 review candidates).
