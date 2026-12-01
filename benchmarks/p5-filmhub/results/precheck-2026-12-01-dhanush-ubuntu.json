@@ -1,0 +1,59 @@
+{
+ "tool": "benchmarks/p5-filmhub/precheck.py",
+ "date": "2026-12-01",
+ "execution_host": "Dhanush-Ubuntu 192.168.29.126",
+ "target": "FilmHub 192.168.29.136 (LAN, synthetic)",
+ "crawler_commit": "7e16238",
+ "sitemap": {
+  "status": 200,
+  "locs": 103,
+  "movie_urls": 100
+ },
+ "movie_pages": {
+  "requested": 100,
+  "status_counts": {
+   "200": 100
+  },
+  "non200": []
+ },
+ "range": {
+  "path": "/media/movie-001",
+  "range_0_1023": [
+   206,
+   "bytes 0-1023/434285011",
+   "bytes"
+  ],
+  "range_beyond": [
+   416,
+   "bytes */434285011"
+  ],
+  "head": [
+   200,
+   "bytes",
+   "434285011"
+  ]
+ },
+ "mirror_entry": {
+  "mirror-one.test": [
+   404,
+   "",
+   null
+  ],
+  "mirror-two.test": [
+   302,
+   "http://ads-three.test/r/0a99fbc81ef49ecb/0",
+   null
+  ],
+  "mirror-three.test": [
+   302,
+   "http://mirror-three.test/r/11f1e9c96d03a32e/0",
+   null
+  ]
+ },
+ "shortlink": [
+  200,
+  ""
+ ],
+ "ground_truth_unauth": 401,
+ "total_requests": 109
+}

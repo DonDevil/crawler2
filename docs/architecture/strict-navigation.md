@@ -332,3 +332,26 @@ precision/recall are **untested**.
 ### Performance (Dhanush-Ubuntu, single runs, indicative)
 
 Results in `benchmarks/p4-fetch/results/phase4-*-2026-12-01-dhanush-ubuntu.json`; summary in [benchmarks.md](../benchmarks.md).
+
+## Phase 5 FilmHub pre-campaign checks (2026-12-01, Dhanush-Ubuntu, no ground truth)
+
+`benchmarks/p5-filmhub/precheck.py` (result in `benchmarks/p5-filmhub/results/precheck-2026-12-01-dhanush-ubuntu.json`), crawler
+`7e16238`, against FilmHub 192.168.29.136 with `Host` headers (no DNS or hosts-file dependency), 109 plain HTTP requests per
+run (the script was run twice, so about 218 requests were sent to FilmHub in total, outside any crawl campaign):
+
+| Check | Result |
+|---|---|
+| `/sitemap.xml` | 200, 103 `<loc>` entries, **100 distinct movie URLs** |
+| All 100 movie pages | **100 × 200**, 0 other statuses |
+| Range on `stream-one.test/media/movie-001` | `bytes=0-1023` → **206**, `Content-Range: bytes 0-1023/434285011`, `Accept-Ranges: bytes`; out-of-range start → **416** `bytes */434285011`; HEAD → 200 with the same length |
+| Mirror entry (movie-001, no redirects followed) | mirror-one → 404; mirror-two → 302 to `ads-three.test` (an ad chain); mirror-three → 302 to its own `/r/…` hop. Behaviour differs per host/session, as designed |
+| Shortlink `shortlink-two.test/xj8RZ6r` | 200 (interstitial page) |
+| Ground-truth API without credentials | **401** (reachable; auth required) |
+
+**Not verified, and why:** interrupted-stream (`broken`) mirrors, `temporary_failure`/`rate_limited`/`expired` behaviours and
+session/referer dependence — which mirror shows which behaviour for a session is only known from the ground-truth API, whose
+credentials are unavailable (the credentials in the local `piracy-website/.env` are rejected by the deployed server);
+the read-only media mount is a server-side property that was not inspected from this host. So the full "all mirrors,
+redirects, interrupted streams" campaign and any precision/recall figure remain **untested**; this is not a ground-truth
+comparison.
+
