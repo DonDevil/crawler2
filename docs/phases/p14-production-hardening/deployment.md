@@ -129,3 +129,23 @@ byte-identical, including the 2026-12-01 migration rehearsal).
 **Not verified:** automatic restart after a crash (killing the shared dev containers was not done), cross-machine Compose networking, resource-limit
 behaviour under load, and a rebuild from scratch. Owners: items 1–2 and 4 are image/deployment work for the crawler side; 3 and 5 are covered by the
 secure overlay and the live-migration procedure.
+
+### Host firewall — decision recorded (user, 2026-12-01) — still NOT APPLIED
+
+The user wants **SSH and mDNS to remain reachable** on NitKit and does **not** need KDE Connect. The allowlist therefore keeps `--ssh-from …` and
+`--allow-mdns` and omits `--allow-kdeconnect`. Nothing has been loaded; this records the intended policy only.
+
+Because the developer moves between networks and routers, a single fixed `--ssh-from` CIDR would lock SSH out on the next network. The script accepts
+`--ssh-from` repeatedly, so the proposed invocation allows SSH from the private address ranges instead of one subnet, and still blocks it from public
+addresses:
+
+```
+deploy/firewall/apply-host-allowlist.sh --lan-iface <if> --db-client <crawler host IP> \
+    --ssh-from 192.168.0.0/16 --ssh-from 10.0.0.0/8 --ssh-from 172.16.0.0/12 --allow-mdns --check      # then --apply --revert-after 180
+```
+
+Consequences to know before applying: (1) `--db-client` is also an address that changes with the network, so the allowed crawler-host IP must be
+updated whenever either machine moves (the same address-change procedure as the certificate); (2) SSH is still password/key-authenticated on every
+private network the laptop joins, so key-only authentication on `sshd` is the real protection (not audited here: `/etc/ssh/sshd_config` was not
+inspected); (3) mDNS stays open to the whole LAN by request; (4) with the default-drop `input` chain, anything else listening on a wildcard address
+becomes unreachable from the LAN, which is intended. **Open before applying:** a connectivity test with the crawler host and the `sshd` hardening check.
