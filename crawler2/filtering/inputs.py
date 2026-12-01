@@ -27,6 +27,8 @@ LINK_RESOURCE_TYPE: Final = {
     LinkRelation.META_REFRESH: "document",
     LinkRelation.CANONICAL: "document",
     LinkRelation.OTHER: "document",
+    LinkRelation.ONCLICK: "document",
+    LinkRelation.FORM_ACTION: "document",
     LinkRelation.IFRAME: "subdocument",
     LinkRelation.SCRIPT_LITERAL: "other",
 }

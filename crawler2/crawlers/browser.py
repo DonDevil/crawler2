@@ -18,7 +18,7 @@ import time
 from collections import Counter
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from dataclasses import dataclass, field, replace
-from typing import Any
+from typing import Any, Final
 from urllib.parse import urljoin, urlsplit
 
 import psutil
@@ -398,6 +398,45 @@ def _ad_like(url: str, source: str, policy: NavigationPolicy) -> bool:
     return kind in (LinkKind.ADVERTISEMENT, LinkKind.TRACKER, LinkKind.SHORTENER)
 
 
+CLICK_HOOK_JS: Final = """
+(() => {
+  const seen = (window.__c2Opened = window.__c2Opened || []);
+  const stub = () => ({ closed: false, close() {}, focus() {}, blur() {}, postMessage() {},
+                        location: { href: '' }, document: {} });
+  window.open = function (u) {
+    try { if (u != null) seen.push(new URL(String(u), document.baseURI).href); } catch (e) {}
+    return stub();
+  };
+})();
+"""
+"""Init script (``click_discovery`` only): ``window.open`` records its URL, opens nothing."""
+
+CLICK_RUN_JS: Final = """
+(max) => {
+  const seen = (window.__c2Opened = window.__c2Opened || []);
+  const stop = (e) => e.preventDefault();
+  window.addEventListener('submit', stop, true);
+  let clicked = 0, found = 0;
+  const sel = '[onclick], [data-open], button[type=button], [role=button]';
+  for (const el of document.querySelectorAll(sel)) {
+    if (el.matches('a[href], input[type=submit], button[type=submit]')) continue;
+    // navigates the page itself (the extractor reads the literal URL); do not fire it
+    if (/location|\\.href\\s*=/i.test(el.getAttribute('onclick') || '')) continue;
+    if (clicked >= max) break;
+    const before = seen.length;
+    clicked++;
+    try { el.click(); } catch (e) {}
+    const urls = seen.slice(before);
+    if (urls.length) { el.setAttribute('data-c2-opened', urls.join(' ')); found += urls.length; }
+  }
+  window.removeEventListener('submit', stop, true);
+  return [clicked, found];
+}
+"""
+"""Clicks candidate controls; submits are cancelled; a control's captured URLs go on it as
+``data-c2-opened`` (the extractor reads them as ``onclick`` links)."""
+
+
 class _PageObserver:
     """Per-page request accounting and interception."""
 
@@ -420,6 +459,9 @@ class _PageObserver:
         self.last_response: Response | None = None
         self.main_blocked = False
         self.main_ok = False
+        self.clicking = False
+        """While click discovery runs every navigation request is aborted (nothing may leave)."""
+        self.click_aborted = 0
         self._approved_follow: set[str] = set()
         self._deadline = time.monotonic() + settings.navigation_timeout_s
         self._ssrf_allowed = tuple(ssrf_allowed)
@@ -689,6 +731,10 @@ class _PageObserver:
     async def route(self, route: Route) -> None:
         request = route.request
         self.requests += 1
+        if self.clicking and request.is_navigation_request():
+            self.click_aborted += 1
+            await route.abort("blockedbyclient")
+            return
         if not await self.destination_ok(request.url):
             self.aborted += 1
             if request.is_navigation_request():
@@ -931,6 +977,19 @@ class BrowserFetcher:
             error=error_info(exc),
         )
 
+    async def _click_discovery(self, page: Page, observer: _PageObserver) -> None:
+        """Best effort and bounded: a failure here never fails the fetch."""
+        observer.clicking = True
+        try:
+            with contextlib.suppress(PlaywrightError, TimeoutError):
+                await asyncio.wait_for(
+                    page.evaluate(CLICK_RUN_JS, self._s.click_discovery_max),
+                    self._s.click_discovery_budget_s,
+                )
+            await asyncio.sleep(0)  # let aborted navigations settle before clearing the flag
+        finally:
+            observer.clicking = False
+
     async def _render(
         self, request: FetchRequest, lease: PageLease, observer: _PageObserver, started: float
     ) -> FetchResult:
@@ -938,6 +997,8 @@ class BrowserFetcher:
         page.on("crash", lambda _p: setattr(observer, "crashed", True))
         page.on("requestfinished", observer.on_finished)
         page.on("popup", lambda popup: asyncio.ensure_future(popup.close()))
+        if self._s.click_discovery:
+            await page.add_init_script(CLICK_HOOK_JS)
         if observer.tracker is None:  # strict mode installed these on the context already
             await page.route("**/*", observer.route)
             await page.route_web_socket("**/*", observer.route_web_socket)
@@ -962,6 +1023,8 @@ class BrowserFetcher:
         if settle > 0:
             with contextlib.suppress(PlaywrightTimeoutError):
                 await page.wait_for_load_state("networkidle", timeout=settle * 1000)
+        if self._s.click_discovery:
+            await self._click_discovery(page, observer)
         navigation = time.monotonic() - nav_started
         content = await asyncio.wait_for(page.content(), self._s.operation_timeout_s)
         body = content.encode("utf-8", errors="replace")

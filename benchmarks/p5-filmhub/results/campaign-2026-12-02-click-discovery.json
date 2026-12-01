@@ -1,0 +1,109 @@
+{
+ "campaign": "p5-20261201T183316Z",
+ "truth": {
+  "seed": 12345,
+  "config_hash": "d8d661d5c4d0",
+  "movies": 100
+ },
+ "user_agent": "crawler2-p5-campaign",
+ "discovery": {
+  "pages": 100,
+  "mirror_link_discovery_by_style": {
+   "form_post": {
+    "found": 30,
+    "expected": 30,
+    "recall": 1.0
+   },
+   "html_anchor": {
+    "found": 138,
+    "expected": 138,
+    "recall": 1.0
+   },
+   "js_generated": {
+    "found": 0,
+    "expected": 62,
+    "recall": 0.0
+   },
+   "onclick_window_open": {
+    "found": 0,
+    "expected": 26,
+    "recall": 0.0
+   },
+   "shortlink": {
+    "found": 44,
+    "expected": 44,
+    "recall": 1.0
+   }
+  },
+  "external_link_classification (true_category->predicted_kind)": {
+   "ad->advertisement": 509,
+   "mirror->candidate_download": 30,
+   "mirror->review_candidate": 138,
+   "shortener->shortener": 44
+  },
+  "ad_tracker_shortener_predicted_as_candidate_or_review": 0,
+  "status_mismatches": [],
+  "pages_requested": 100
+ },
+ "browser": {
+  "pages": 20,
+  "mirror_link_discovery_by_style": {
+   "form_post": {
+    "found": 6,
+    "expected": 6,
+    "recall": 1.0
+   },
+   "html_anchor": {
+    "found": 25,
+    "expected": 25,
+    "recall": 1.0
+   },
+   "js_generated": {
+    "found": 12,
+    "expected": 12,
+    "recall": 1.0
+   },
+   "onclick_window_open": {
+    "found": 6,
+    "expected": 6,
+    "recall": 1.0
+   },
+   "shortlink": {
+    "found": 11,
+    "expected": 11,
+    "recall": 1.0
+   }
+  },
+  "external_link_classification (true_category->predicted_kind)": {
+   "ad->advertisement": 103,
+   "mirror->candidate_download": 12,
+   "mirror->review_candidate": 37,
+   "shortener->shortener": 11
+  },
+  "ad_tracker_shortener_predicted_as_candidate_or_review": 0,
+  "browser_observed_requests": 273,
+  "pages_requested": 20
+ },
+ "traverse": {
+  "traversals": 0,
+  "by_behaviour": {},
+  "rows": []
+ },
+ "ledger": {
+  "crawler_requests_seen_by_filmhub": 313,
+  "by_host": {
+   "filmhub.test": 174,
+   "tracker-two.test": 40,
+   "ads-three.test": 32,
+   "ads-one.test": 26,
+   "ads-two.test": 21,
+   "tracker-one.test": 20
+  },
+  "by_status": {
+   "200": 259,
+   "204": 54
+  },
+  "cap": 1500
+ },
+ "duration_s": 121.7
+}

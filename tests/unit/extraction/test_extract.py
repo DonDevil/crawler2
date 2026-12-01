@@ -53,6 +53,46 @@ def test_link_sources_relations_and_resolution() -> None:
     assert e.metadata.canonical == "https://site.example/dir/page"
 
 
+def test_form_actions_are_leads_with_method_and_label() -> None:
+    e = run(
+        """<body><form method="post" action="https://m.example/dl/1">
+        <input type="hidden" name="k" value="v">
+        <button type="submit">Download  now</button></form>
+        <form action="/search"><input name="q"></form><form method="weird!" action="/w"></form>
+        <form action=""></form></body>"""
+    )
+    got = {link.target.url: link for link in e.links}
+    post = got["https://m.example/dl/1"]
+    assert (post.relation, post.method, post.anchor_text) == (
+        LinkRelation.FORM_ACTION,
+        "POST",
+        "Download now",
+    )
+    assert got["https://site.example/search"].method == "GET"
+    assert got["https://site.example/w"].method == "GET"
+    assert len(e.links) == 3  # the empty action is dropped; non-form links have no method
+
+
+def test_onclick_literals_are_found_and_computed_urls_are_not() -> None:
+    e = run(
+        """<body>
+        <button onclick="window.open('https://m.example/a','_blank')">Get A</button>
+        <a href="#" onclick="location.href='/b'; return false">B</a>
+        <span onclick='window.location.assign("https://m.example/c")'>C</span>
+        <i onclick="window.open(base + '/d')"></i><i onclick="x == 'https://m.example/e'"></i>
+        </body>"""
+    )
+    got = {link.target.url: link for link in e.links}
+    assert set(got) == {
+        "https://m.example/a",
+        "https://site.example/b",
+        "https://m.example/c",
+    }
+    assert {link.relation for link in e.links} == {LinkRelation.ONCLICK}
+    assert got["https://m.example/a"].anchor_text == "Get A"
+    assert all(link.method is None for link in e.links)
+
+
 def test_frames_inside_a_frameset_are_iframe_links() -> None:
     e = run('<html><frameset><frame src="f.html"><frame src="/g"></frameset></html>')
     assert links(e) == [

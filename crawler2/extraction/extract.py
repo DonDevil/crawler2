@@ -10,6 +10,7 @@ change the result.
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from datetime import UTC, datetime
 from typing import Final
@@ -80,6 +81,12 @@ _META_FIELDS: Final = {
     "datemodified": "modified_at",
     "robots": "robots",
 }
+_ONCLICK_URL: Final = re.compile(
+    r"""(?:window\s*\.\s*open|(?:window\s*\.\s*|document\s*\.\s*)?location\s*\.\s*(?:assign|replace))\s*\(\s*(["'])([^"'\\]+)\1"""
+    r"""|(?:window\s*\.\s*|document\s*\.\s*|top\s*\.\s*)?location(?:\s*\.\s*href)?\s*=(?!=)\s*(["'])([^"'\\]+)\3""",
+    re.I,
+)
+"""Literal-string navigation in an ``onclick`` attribute; nothing is executed."""
 _TEXT_LIMIT: Final = 300
 _SHORT_LIMIT: Final = 100
 
@@ -154,6 +161,7 @@ class _Collector:
         *,
         anchor_text: str | None = None,
         nofollow: bool = False,
+        method: str | None = None,
     ) -> None:
         if target.url_id == self.page.page.url_id and relation is not LinkRelation.CANONICAL:
             self.dropped["self"] += 1
@@ -169,7 +177,11 @@ class _Collector:
             self.dropped["policy"] += 1
             return
         self.links[key] = DiscoveredLink.model_construct(
-            target=target, relation=relation, anchor_text=anchor_text, nofollow=nofollow
+            target=target,
+            relation=relation,
+            anchor_text=anchor_text,
+            nofollow=nofollow,
+            method=method,
         )
 
     def add_media(
@@ -225,6 +237,39 @@ class _Collector:
             anchor_text=_short(node.text(deep=True, separator=" ")),
             nofollow="nofollow" in rel,
         )
+
+    def _form(self, node: LexborNode, attrs: dict[str, str | None]) -> None:
+        """A form's action is a lead with its method; the form is never submitted."""
+        target = self.ref(attrs.get("action"))
+        if target is None:
+            return
+        method = (attrs.get("method") or "get").strip().upper()
+        if not re.fullmatch(r"[A-Z]{3,10}", method):
+            method = "GET"
+        label = node.css_first("button, input[type=submit]")
+        text = None
+        if label is not None:
+            text = _short(label.text(deep=True, separator=" ") or label.attributes.get("value"))
+        self.add_link(target, LinkRelation.FORM_ACTION, anchor_text=text, method=method)
+
+    def onclicks(self) -> None:
+        """URLs written as string literals in ``onclick`` attributes (any element)."""
+        for node in self.page.tree.css("[onclick], [data-c2-opened]"):
+            attrs = node.attributes
+            raw = [
+                m.group(2) or m.group(4) for m in _ONCLICK_URL.finditer(attrs.get("onclick") or "")
+            ]
+            # Recorded by the browser worker's click discovery (window.open() calls it saw).
+            raw += (attrs.get("data-c2-opened") or "").split()
+            for url in raw:
+                target = self.ref(url)
+                if target is not None:
+                    self.link_or_media(
+                        target,
+                        LinkRelation.ONCLICK,
+                        DiscoveryMethod.LINK,
+                        anchor_text=_short(node.text(deep=True, separator=" ")),
+                    )
 
     def _frame(self, node: LexborNode, attrs: dict[str, str | None]) -> None:
         target = self.ref(attrs.get("src"))
@@ -344,6 +389,7 @@ class _Collector:
 _HANDLERS: Final = {
     "a": _Collector._anchor,
     "area": _Collector._anchor,
+    "form": _Collector._form,
     "iframe": _Collector._frame,
     "frame": _Collector._frame,
     "link": _Collector._link,
@@ -440,6 +486,7 @@ def extract_parsed(
     out = _Collector(page, policy, limits)
     elements = _walk(page, out, rules)
     visible = hashing.visible_text_form(out.visible)
+    out.onclicks()
     out.literals(visible)
     normalized_text = hashing.normalized_text_form(out.normalized)
 

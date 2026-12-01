@@ -35,6 +35,19 @@
           "default": null,
           "title": "Anchor Text"
         },
+        "method": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Z]{3,10}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Method"
+        },
         "nofollow": {
           "default": false,
           "title": "Nofollow",
@@ -61,6 +74,8 @@
         "meta_refresh",
         "canonical",
         "script_literal",
+        "form_action",
+        "onclick",
         "other"
       ],
       "title": "LinkRelation",

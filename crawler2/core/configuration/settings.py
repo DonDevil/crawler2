@@ -294,6 +294,12 @@ class BrowserSettings(BaseModel):
     blocked_resource_types: CsvList = Field(default_factory=lambda: ["image", "font", "media"])
     """Cost control, not filtering (P6 attaches through the interception hook)."""
     headless: bool = True
+    click_discovery: bool = False
+    """After load, fire click handlers of non-link controls with ``window.open`` stubbed, to learn
+    the URLs they would open (``onclick_window_open`` mirrors). Nothing is submitted or navigated:
+    submits are cancelled in the page and main-frame navigations are aborted while clicks run."""
+    click_discovery_max: PositiveInt = 60
+    click_discovery_budget_s: float = Field(default=5.0, gt=0)
     proxy: str | None = None
     egress_guard: bool | None = None
     """Route all browser traffic through the in-process validating egress proxy (closes R-1, DNS

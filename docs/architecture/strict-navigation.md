@@ -420,6 +420,12 @@ No `policy_blocked` outcome occurred (the candidate provenance put every mirror 
    (0/6 and 0/6 in the browser sample; 56 of the 300 mirror links, 18.7 %, over the whole site). `js_generated` links are found only by the
    browser pool (static 0/62). So a crawler without the browser pool sees 60.7 % of the mirror links; with it, about 80 % on the sample.
    This is a missing feature of extraction, not a policy error; nothing was changed.
+   **Addressed 2026-12-02** (Dhanush-Ubuntu, bounded re-run, 313 requests, 0 false positives): `<form>` actions are now recorded
+   as `form_action` links with their method (never submitted): HTTP `form_post` **30/30**, browser sample **6/6**. `onclick` literals are
+   parsed statically (`onclick` relation); with the opt-in `browser.click_discovery` the browser pool fires non-link controls with
+   `window.open` stubbed (submits cancelled, every navigation aborted while clicking): browser-sample `onclick_window_open` **6/6**
+   (HTTP-only stays 0/26: those URLs exist only after a click). Result: `benchmarks/p5-filmhub/results/campaign-2026-12-02-click-discovery.json`.
+   Limitation: the `method` is not yet persisted (no column in `links_by_page_version`); the relation is.
 2. No false positives for ads, trackers-as-links or shorteners; ad hosts were correctly refused as leads.
 3. The 3-hop external ceiling is the main reason `redirect_chain` mirrors do not reach their file under `external_strict` (4 of 6 chains
    here); raising it is a policy decision for the owner, not changed.

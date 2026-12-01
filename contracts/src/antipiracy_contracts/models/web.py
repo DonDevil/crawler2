@@ -8,9 +8,9 @@ relevance lives in intelligence and in match results, never in page state.
 from __future__ import annotations
 
 from enum import StrEnum
-from typing import Annotated, ClassVar, Self
+from typing import Annotated, Any, ClassVar, Self
 
-from pydantic import Field, model_validator
+from pydantic import Field, SerializerFunctionWrapHandler, model_serializer, model_validator
 
 from antipiracy_contracts.base import ContractKind, ContractModel, ShortText, UtcTimestamp
 from antipiracy_contracts.digests import ContentDigest
@@ -195,6 +195,8 @@ class LinkRelation(StrEnum):
     META_REFRESH = "meta_refresh"
     CANONICAL = "canonical"
     SCRIPT_LITERAL = "script_literal"
+    FORM_ACTION = "form_action"
+    ONCLICK = "onclick"
     OTHER = "other"
 
 
@@ -210,6 +212,20 @@ class DiscoveredLink(ContractModel):
     relation: LinkRelation
     anchor_text: Annotated[str, Field(max_length=300)] | None = None
     nofollow: bool = False
+    method: Annotated[str, Field(pattern=r"^[A-Z]{3,10}$")] | None = None
+    """HTTP method a ``form_action`` link would use (``POST``); ``None`` for every other link.
+
+    Recording it never causes a request: a form is a lead, never submitted.
+    """
+
+    @model_serializer(mode="wrap")
+    def _omit_absent_method(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        # Absent is not serialized, so every link released before ``method`` existed keeps
+        # its exact wire form (released fixtures are immutable).
+        data: dict[str, Any] = handler(self)
+        if data.get("method") is None:
+            data.pop("method", None)
+        return data
 
 
 NormalizationScheme = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9-]{0,62}/v[1-9][0-9]*$")]

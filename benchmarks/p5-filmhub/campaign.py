@@ -212,11 +212,17 @@ async def discovery(slugs: list[str], truths: dict, cats: dict[str, str]) -> dic
     return out
 
 
-async def browser(slugs: list[str], truths: dict, cats: dict[str, str]) -> dict:
+async def browser(
+    slugs: list[str], truths: dict, cats: dict[str, str], click_discovery: bool = False
+) -> dict:
     http_s = HttpFetchSettings(user_agent=UA, ssrf_allowed_networks=[f"{IP}/32"])
     b = BrowserFetcher(
         BrowserSettings(
-            navigation_timeout_s=20, settle_s=1.0, contexts=2, blocked_resource_types=[]
+            navigation_timeout_s=20,
+            settle_s=1.0,
+            contexts=2,
+            blocked_resource_types=[],
+            click_discovery=click_discovery,
         ),
         http_s,
     )
@@ -291,6 +297,8 @@ async def traverse(slugs: list[str], truths: dict) -> dict:
 def pick(slugs: list[str], n: int) -> list[str]:
     if n >= len(slugs):
         return slugs
+    if n <= 0:
+        return []
     step = len(slugs) / n
     return [slugs[int(i * step)] for i in range(n)]
 
@@ -301,6 +309,7 @@ async def main() -> None:
     ap.add_argument("--discovery", type=int, default=100)
     ap.add_argument("--browser", type=int, default=20)
     ap.add_argument("--traverse", type=int, default=20)
+    ap.add_argument("--click-discovery", action="store_true")
     a = ap.parse_args()
     root = admin("/api/ground-truth")
     slugs = [m["slug"] for m in root["movies"]]
@@ -316,7 +325,9 @@ async def main() -> None:
     result["discovery"] = await discovery(slugs[: a.discovery], truths, cats)
     if len(ledger_since(first_id)) > MAX_LEDGER_REQUESTS:
         raise SystemExit("request cap exceeded after discovery")
-    result["browser"] = await browser(pick(slugs, a.browser), truths, cats)
+    result["browser"] = await browser(
+        pick(slugs, a.browser), truths, cats, click_discovery=a.click_discovery
+    )
     if len(ledger_since(first_id)) > MAX_LEDGER_REQUESTS:
         raise SystemExit("request cap exceeded after browser phase")
     result["traverse"] = await traverse(pick(slugs, a.traverse), truths)

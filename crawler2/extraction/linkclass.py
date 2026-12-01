@@ -132,6 +132,10 @@ def _path_signal(path: str) -> LinkKind | None:
     return None
 
 
+_DOWNLOAD_RELATIONS = (LinkRelation.ANCHOR, LinkRelation.ONCLICK, LinkRelation.FORM_ACTION)
+"""Relations that are visible, user-clickable controls, scored like anchors."""
+
+
 def classify_link(
     target_url: str,
     *,
@@ -167,7 +171,7 @@ def classify_link(
     #    explicit download intent (anchor text) and/or a structural download segment.
     text = _EDGE_SYMBOLS.sub("", " ".join((anchor_text or "").lower().split()))
     score = 0.0
-    if relation is LinkRelation.ANCHOR and source_internal:
+    if relation in _DOWNLOAD_RELATIONS and source_internal:
         if text and len(text) <= 80 and _DOWNLOAD_TEXT.match(text):
             score += 0.5
             reasons.append("anchor_download_intent")
@@ -195,7 +199,7 @@ def classify_link(
             )
 
     # 4. Everything else is ordinary navigation by scope; odd relations stay unknown.
-    if relation not in (LinkRelation.ANCHOR, LinkRelation.IFRAME, LinkRelation.META_REFRESH):
+    if relation not in (*_DOWNLOAD_RELATIONS, LinkRelation.IFRAME, LinkRelation.META_REFRESH):
         return LinkClassification(LinkKind.UNKNOWN, 0.3, (f"relation_{relation.value}",))
     if target_internal:
         return LinkClassification(LinkKind.INTERNAL_NAVIGATION, 0.8, ("in_scope",))
