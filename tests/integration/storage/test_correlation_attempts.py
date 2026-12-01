@@ -204,7 +204,7 @@ def test_a_half_applied_v012_can_be_rerun(settings: Settings) -> None:
             session.execute_raw(
                 f"ALTER TABLE {ks}.fetch_attempts ADD (correlation_id uuid, attempt_number int)"
             )
-        assert full.migrate() == (12,)
+        assert full.migrate()[:1] == (12,)  # later versions (V013...) follow
         assert full.status().up_to_date
         cols = {
             r.column_name

@@ -657,10 +657,10 @@ class ScyllaPageObservationRepository:
 
 _LINK_INSERT = (
     "INSERT INTO {ks}.links_by_page_version (page_version_id, target_url_id, relation, "
-    "target_url, anchor_text, nofollow) VALUES (?, ?, ?, ?, ?, ?)"
+    "target_url, anchor_text, nofollow, method) VALUES (?, ?, ?, ?, ?, ?, ?)"
 )
 _LINKS_GET = (
-    "SELECT target_url, relation, anchor_text, nofollow FROM {ks}.links_by_page_version "
+    "SELECT target_url, relation, anchor_text, nofollow, method FROM {ks}.links_by_page_version "
     "WHERE page_version_id = ?"
 )
 _INLINK_FIRST = (
@@ -706,6 +706,7 @@ class ScyllaLinkRepository:
                     link.target.url,
                     link.anchor_text,
                     link.nofollow,
+                    link.method,
                 ),
             )
             for link in discovered.links
@@ -747,6 +748,7 @@ class ScyllaLinkRepository:
                 relation=LinkRelation(r.relation),
                 anchor_text=r.anchor_text,
                 nofollow=bool(r.nofollow),
+                method=r.method,
             )
             for r in rows
         ]
