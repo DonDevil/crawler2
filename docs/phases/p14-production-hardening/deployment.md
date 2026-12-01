@@ -167,7 +167,7 @@ one scratch volume; `init`; memory 512 MB / 1 CPU limits; `restart: unless-stopp
 | F2 | Default image carries dev tools (`pytest`, `ruff`, `mypy`) and copies `tests/` and `benchmarks/p2-storage` (730 MB) | `pip list` in the container | **Not changed** (the dev stack runs in-container tests). Production should build `--build-arg REQUIREMENTS=requirements.txt`: built and checked, 578 MB, no dev tools, `crawler2-worker`/`crawler2-check` present |
 | F3 | Builds are version-pinned but not byte-reproducible: 0 hashes in `requirements*.txt`; base image by tag, not digest | `grep -c -- --hash` = 0 | Not changed. Recommended: export with hashes and pin the base digest for the production build |
 | F4 | Default Docker capabilities and privilege escalation were left on | `HostConfig.CapDrop` empty | **Fixed**: `cap_drop: [ALL]`, `security_opt: no-new-privileges:true` on the app service. Verified in the recreated container: healthy, `crawler2-check` 3/3 backends ok, 71 unit tests (including the egress-proxy socket tests) pass. `pids_limit` still unset (recommended) |
-| F5 | **No browser in the image**: the Playwright package is installed but no Chromium or OS libraries, so `--pool browser` cannot run in a container; browser workers run on the host (`scripts/test-crawlers.sh`) | `~/.cache/ms-playwright` absent in the container | **Open gap for "Docker is the standard deployment"**. Needs a separate browser-worker image (own Dockerfile target, `playwright install --with-deps chromium`, size and `shm`/sandbox settings decided and tested). Not built here. The egress proxy is in-process, so it would travel with that image, untested in a container |
+| F5 | **No browser in the app image** (Playwright package, no Chromium or OS libraries), so `--pool browser` could not run in a container | `~/.cache/ms-playwright` absent in the container | **Closed 2026-12-01** (Dhanush-Ubuntu): Dockerfile target `browser` and compose service `worker-browser`, see "Browser worker image" below. Still open for it: hash-pinned build, size (2 GB), load behaviour in a container |
 | F6 | Workers are not compose services: the app container idles (`sleep infinity`) and workers are started by hand with `docker compose exec` — no supervision or restart policy for workers | `CMD` in the Dockerfile; compose has no worker services | Open; production supervision is the systemd design in §1 above |
 | F7 | Dev secrets: MinIO root credentials come from `.env` as environment literals; the base Redis has no auth (the ACL overlay `docker-compose.secure.yml` exists, not provisioned by default) | compose env block; see the Redis ACL section | Dev-only by design; cross-reference NitKit's Redis ACL work |
 
@@ -179,3 +179,35 @@ survived; Scylla came back healthy in 17 s with the same row count (19 `fetch_at
 the browser pool in a container (F5); the compose two-host profile; resource-limit adequacy under load (512 MB app memory
 was only exercised idle); image scanning/SBOM. The running app container still has the dev tools (F2) because the default
 build is the dev build.
+
+### Browser worker image — built and verified (Dhanush-Ubuntu, 2026-12-01)
+
+**What it is.** Not a new pool: `crawler2-worker --pool browser` already existed and ran on the host. The new Docker image lets that same
+pool run in a container. `docker/app/Dockerfile` has a new final stage `browser` (the existing `runtime` stage is unchanged and stays
+browserless; the app services in `docker-compose.yml` now say `target: runtime`). It adds Chromium and its OS libraries with
+`playwright install --with-deps chromium` into `/opt/ms-playwright`. Chromium's revision is fixed by the pinned Playwright 1.62.0:
+**revision 1234, Chromium 151.0.7922.34**. Compose service **`worker-browser`** (profile `browser`): image
+`localhost/crawler2-browser:dev`, `crawler2-worker --pool browser`, runtime requirements only (`REQUIREMENTS=requirements.txt`),
+non-root uid 10001, read-only root, `cap_drop: ALL`, `no-new-privileges`, `init`, 512 MB tmpfs `/tmp` (Chromium writes its profile there),
+`mem_limit: 1536m`, the same healthcheck and `depends_on` as the other app services. Run it with
+`docker compose --profile browser up -d --build worker-browser`.
+
+**Sandbox note.** Playwright starts Chromium without Chromium's own sandbox (its default); in the container the isolation is the
+container itself (non-root, read-only root, no capabilities, no privilege escalation), and all browser traffic goes through the
+in-process egress proxy.
+
+**Verified (this host, one run each):**
+
+| Check | Result |
+|---|---|
+| Build (cold apt/Chromium download) | succeeded in 5 min 31 s; image **2 GB** (runtime-only image 578 MB, so Chromium and libraries add about 1.4 GB) |
+| `scripts/smoke-browser-image.sh` (hardened flags, loopback only) | Chromium **151.0.7922.34** launched; exempt page fetched through the egress proxy; the rejected redirect, sub-resource and popup paths reached the non-exempt listener **0** times; 4 proxy rejections; exit 0 |
+| Real FilmHub page from inside the hardened container over the LAN | `outcome ok`, HTTP 200, 12 445 bytes, 45 links, 12 requests, all 12 allowed by the proxy (exempt `/32`) |
+| Compose service `worker-browser` against the dev stack (temporary override file outside the repo for the LAN names, a throwaway keyspace and `--max-claims 2`) | healthy; hardening flags confirmed by `docker inspect`; 2 browser tasks claimed, both `ok` (HTTP 200, 1.6 s and 4.0 s), 0 lost, recorded (`fetch_attempts` 19 to 21); frontier audit empty. The container then restarted once because that test override exits after 2 claims (restart policy) |
+| Verified-TLS connection from a hardened container to NitKit's isolated Scylla | connected with the CA mounted read-only, credentials via an env-file, read 14 rows of `review_candidates`; `CREATE TABLE` refused (`Unauthorized`) |
+
+**Not verified.** A browser worker in a container *recording* to the remote TLS Scylla (only connection, read and DDL refusal were
+tested from a container; recording was tested to the dev Scylla); load behaviour (several contexts, memory under `mem_limit`,
+tmpfs fill, restarts after a Chromium crash inside the container); Tor in a container; image scanning/SBOM; a hash-pinned or
+digest-pinned build. The 2 GB size could probably be reduced (for example by installing only the headless shell); that was not tried.
+Compose still has no restart/supervision story for the HTTP, extractor, relay and admission processes (finding F6 above).

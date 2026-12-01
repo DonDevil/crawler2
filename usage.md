@@ -738,6 +738,11 @@ validated IP, which closes the DNS-rebinding gap for the browser (cost about +3-
 `env/bin/playwright install chromium` (user-level, `~/.cache/ms-playwright`, no privileges). Browser tests are skipped
 unless `RUN_BROWSER_TESTS=1`; `scripts/test-crawlers.sh` sets it.
 
+Browser worker in Docker: the app image has no browser. The `browser` Dockerfile target and the compose service `worker-browser`
+(profile `browser`) run `crawler2-worker --pool browser` in a container: `docker compose --profile browser up -d --build worker-browser`
+(first build downloads Chromium and its libraries, about 5-6 minutes, 2 GB image). Check an image with `scripts/smoke-browser-image.sh`.
+Details and limits: [deployment.md](docs/phases/p14-production-hardening/deployment.md#browser-worker-image--built-and-verified-dhanush-ubuntu-2026-12-01).
+
 External `rel="nofollow"` links with download evidence are classified `review_candidate` (lower confidence, < 0.5): they
 are logged (`strict_review_lead`), kept in `LinkAdmissionService.review_log` and, when a Scylla store is wired (the discovery CLI does), persisted durably (V011 `review_candidates`), never queued or followed; ads, trackers
 and shorteners still win. Their precision/recall is unevaluated (no FilmHub ground truth). Details: [docs/architecture/strict-navigation.md](docs/architecture/strict-navigation.md).
