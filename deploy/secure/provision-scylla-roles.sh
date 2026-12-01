@@ -19,6 +19,7 @@
 #   SCYLLA_CONTAINER=scylla-tls-xhost BOOTSTRAP_USER=cassandra BOOTSTRAP_PASSWORD_FILE=<file> \
 #     KEYSPACE=crawler2 deploy/secure/provision-scylla-roles.sh [--tls]
 #   --tls   connect with `cqlsh --ssl` using CA_IN_CONTAINER (default /etc/scylla/tls/ca.pem)
+#   CQL_HOST  address cqlsh connects to inside the container (default: loopback if open, else the container IP)
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 SECRETS_DIR=${SECRETS_DIR:-secrets}
@@ -41,6 +42,14 @@ trap cleanup EXIT
     "$ca" "$BOOTSTRAP_USER" "$(cat "$BOOTSTRAP_PASSWORD_FILE")"; } \
   | docker exec -i "$SCYLLA_CONTAINER" sh -c "umask 077; cat > $cc"
 
+# A --cqlshrc without [connection] drops the container's default host, and the dev image listens on the
+# container address (rpc_address), not on loopback. Use loopback when it answers, else the container IP;
+# CQL_HOST overrides. (Found when rehearsing on a plaintext dev-style node.)
+host=${CQL_HOST:-}
+if [ -z "$host" ]; then
+  if docker exec "$SCYLLA_CONTAINER" bash -c 'exec 3<>/dev/tcp/127.0.0.1/9042' 2>/dev/null; then host=127.0.0.1
+  else host=$(docker exec "$SCYLLA_CONTAINER" hostname -i | awk '{print $1}'); fi
+fi
 role() { # name password superuser(true|false)
   printf "CREATE ROLE IF NOT EXISTS %s WITH PASSWORD = '%s' AND LOGIN = true AND SUPERUSER = %s;\n" "$P$1" "$2" "$3"
   printf "ALTER ROLE %s WITH PASSWORD = '%s' AND LOGIN = true AND SUPERUSER = %s;\n" "$P$1" "$2" "$3"
@@ -53,7 +62,7 @@ role() { # name password superuser(true|false)
   for perm in SELECT MODIFY CREATE ALTER; do echo "GRANT $perm ON KEYSPACE $KEYSPACE TO ${P}migrator;"; done
   for perm in SELECT MODIFY; do echo "GRANT $perm ON KEYSPACE $KEYSPACE TO ${P}app;"; done
   echo "GRANT SELECT ON KEYSPACE $KEYSPACE TO ${P}reader;"
-} | docker exec -i "$SCYLLA_CONTAINER" cqlsh "${tls[@]}" --cqlshrc "$cc" >/dev/null
+} | docker exec -i "$SCYLLA_CONTAINER" cqlsh "${tls[@]}" --cqlshrc "$cc" "$host" >/dev/null
 echo "roles ${P}{admin,migrator,app,reader} provisioned for keyspace $KEYSPACE (passwords not printed)" >&2
 echo "NOT done here (operator step, needs approval on a live node): disable the default role with" >&2
 echo "  ALTER ROLE cassandra WITH LOGIN = false;   -- only after ${P}admin is verified to log in" >&2

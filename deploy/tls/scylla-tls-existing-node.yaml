@@ -1,0 +1,17 @@
+# Variant of scylla-tls.yaml for ENABLING TLS ON AN EXISTING default-config node (e.g. the dev stack's
+# crawler2-scylla-1 volume). Passed with --options-file like scylla-tls.yaml.
+#
+# Why a separate file: a node started with --options-file does not inherit scylla.yaml defaults, and the
+# stock image enables tablets by default. A volume created by a default-config node has the TABLETS
+# feature enabled in its cluster state, and a node that then starts with it disabled refuses to start:
+#   "Startup failed: gms::unsupported_feature_exception (Feature 'TABLETS' was previously enabled in the
+#    cluster but its support is disabled by this node"
+# (found by the Phase 5 migration rehearsal, 2026-12-01). scylla-tls.yaml is for FRESH isolated nodes,
+# which were created with tablets off; do not use it on a volume that already ran with the defaults.
+enable_tablets: true
+client_encryption_options:
+  enabled: true
+  certificate: /etc/scylla/tls/scylla.pem
+  keyfile: /etc/scylla/tls/scylla.key
+  require_client_auth: false
+  priority_string: "SECURE128:-VERS-SSL3.0:-VERS-TLS1.0:-VERS-TLS1.1"
