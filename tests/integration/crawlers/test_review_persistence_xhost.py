@@ -17,6 +17,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from pydantic import SecretStr
 
 from crawler2.core.configuration.settings import ScyllaSettings, StrictMode
 from crawler2.crawlers.policy import link_id_for
@@ -35,13 +36,14 @@ pytestmark = pytest.mark.skipif(
 
 
 def _settings(port: int = 29042) -> ScyllaSettings:
+    assert IP is not None  # the module is skipped unless CRAWLER2_XHOST_IP is set
     kv = dict(line.split("=", 1) for line in CREDS.read_text().splitlines() if "=" in line)
     return ScyllaSettings(
         contact_points=[IP],
         port=port,
         keyspace="c2_xhost",
         username=kv["APP_USER"],
-        password=kv["APP_PASSWORD"],
+        password=SecretStr(kv["APP_PASSWORD"]),
         tls_enabled=True,
         tls_ca_file=ROOT / "secrets/tls/ca.pem",
         tls_server_name=IP,
