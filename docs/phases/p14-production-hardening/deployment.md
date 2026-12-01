@@ -99,3 +99,33 @@ that the Docker bridges (`br-*`, `docker0` are accepted by name) keep working. *
 all (`--no-ssh` and disabling `ssh.socket` is the smallest surface), and whether KDE Connect/mDNS should stay open on the LAN
 (`--allow-kdeconnect`, `--allow-mdns`). The rules are runtime-only: they vanish on reboot unless persisted separately, which is deliberately not done. IPv6 is not
 filtered on the `forward` path because the DB port is published on IPv4 only.
+
+## Docker and storage-service audit — Current Phase 5 (NitKit, 2026-12-01)
+
+Scope: the **storage side** of the base `docker-compose.yml` (Scylla, Redis, MinIO) and the app image build, from `docker compose config` and
+read-only inspection of the running dev stack. The crawler/browser deployment audit belongs to the crawler-side session. Nothing was changed or restarted.
+
+**Sound already (verified from the effective config):** every image is pinned to a version tag (`scylla 6.2.3`, `redis 7.4.2-alpine`, MinIO release
+tag, `python 3.12.11-slim-bookworm`); every service has a health check, `restart: unless-stopped`, a memory and CPU limit (scylla 2 GiB/2 CPU,
+redis 1 GiB, minio 512 MiB, app 512 MiB); the app waits for `service_healthy` on all three backends; published ports bind to `127.0.0.1` only;
+data is on named volumes (`scylla-data`, `redis-data`, `minio-data`); the app runs as a non-root user with a read-only root filesystem and a
+container health check. Redis runs with `appendonly yes`, `appendfsync everysec`, snapshots, and `maxmemory-policy noeviction`, so the frontier is not
+silently evicted. Volume persistence across container replacement was demonstrated for Scylla (container removed and recreated on the same volume, data
+byte-identical, including the 2026-12-01 migration rehearsal).
+
+**Gaps found:**
+1. **The running app image is stale and unidentifiable.** `localhost/crawler2-app:dev` was built 2026-10-24 and carries no revision label (only Compose's
+   own labels), so nothing says which commit is running. It lacks the newer tests and code (storage integration tests had to be run by overlaying the
+   repo). Recommend tagging with the commit and adding `org.opencontainers.image.revision`, and rebuilding as part of deployment.
+2. **Build is only partly reproducible.** Dependencies are pinned with `==` (32 of 33 lines) but without hashes (`--require-hashes` unused), `uv.lock`
+   is not what the Dockerfile installs, and base images are pinned by tag, not digest. The default `REQUIREMENTS` is `requirements-dev.txt`, so the default
+   image includes development dependencies.
+3. **Secrets in the base compose are literals from `.env`** (`MINIO_ROOT_PASSWORD`, the app's MinIO key and secret appear verbatim in `docker compose config`).
+   Acceptable for the development stack; the secure overlay (`docker-compose.secure.yml` + `provision-secrets.sh`) is the production path and has not been
+   deployed on this host.
+4. **No container hardening options** (`cap_drop`, `no-new-privileges`) on any service; `scylla`/`redis`/`minio` run with image defaults.
+5. The base Scylla runs `--developer-mode 1`, with no authenticator and no TLS (known; the migration procedure is prepared, not executed).
+
+**Not verified:** automatic restart after a crash (killing the shared dev containers was not done), cross-machine Compose networking, resource-limit
+behaviour under load, and a rebuild from scratch. Owners: items 1–2 and 4 are image/deployment work for the crawler side; 3 and 5 are covered by the
+secure overlay and the live-migration procedure.
