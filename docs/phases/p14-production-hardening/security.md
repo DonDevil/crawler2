@@ -161,3 +161,23 @@ LWT needs only SELECT+MODIFY. The fingerprinter gets its own role on its own key
 **Absent.** Redis, Scylla, MinIO client traffic and the crawler2↔fingerprinter contract (shared Redis
 streams) are plaintext inside the trust boundary. Required for a multi-host deployment across an untrusted
 network; not designed or built in this sprint (OD-P14-9). `/metrics` is unauthenticated (§ observability).
+
+### Redis ACL — Current Phase 5 tightening (NitKit draft, 2026-12-01)
+
+`deploy/secure/redis.acl.template` previously gave `crawler2` every key (`~*`) and `+@all -@dangerous -@admin`. It is now an **explicit
+command allowlist** (`-@all`, then only the commands seen in the Dhanush-Ubuntu capture of the frontier, crawler, feedback, m1 and
+stream-retention suites) restricted to `~<namespace>:fr:*` and `~<events prefix>*`. `provision-secrets.sh` renders both prefixes from
+`REDIS_NAMESPACE` (default `crawler2`) and `EVENTS_STREAM_PREFIX` (default `events:`); they **must equal** `redis.namespace` and
+`events.stream_prefix` or the app is denied. The `monitor` user is limited to the same key patterns and stays read-only.
+
+Verified on a throwaway `redis:7.4.2-alpine` (no published port, `--network none`, rendered secrets removed afterwards): in-namespace
+ZADD/HSET/SADD/XADD/INCR/UNLINK/TIME/SCAN work; `SCRIPT LOAD` + `EVALSHA` on an in-namespace key works; an out-of-namespace key, `KEYS`,
+`FLUSHALL`, `FLUSHDB`, `CONFIG`, `ACL` and `SHUTDOWN` are `NOPERM`; **Lua runs with the caller's permissions**, so a script touching an
+undeclared out-of-namespace key or calling `FLUSHALL` fails with `ACL failure in script`; the `default` user and a wrong password are
+refused; `monitor` can read in-namespace keys but not write or read outside them; all of it survived a restart (ACL file loaded at start).
+
+**Not yet verified:** that the allowlist is *sufficient* for a real worker/admission pair (that is the zero-denial run, owned by
+Dhanush-Ubuntu: run the suites as the restricted user and read `ACL LOG`); `EVAL` is deliberately not allowed (the client uses `EVALSHA`);
+`SCAN` and `+memory|usage` are in the allowlist because the capture used them, and are candidates to remove if the run shows only tests need
+them. **Limits:** ACLs do not filter `SCAN`, so the app user can list key *names* outside its namespace; they are not a substitute for network
+isolation (Redis stays on loopback or a private network); and `operator` remains an unrestricted break-glass user that no service may hold.

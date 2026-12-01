@@ -23,7 +23,9 @@ for s in redis_app_password redis_monitor_password redis_operator_password \
 [ -s "$SECRETS_DIR/minio_app_access_key" ] || { echo "crawler2-svc" > "$SECRETS_DIR/minio_app_access_key"; }
 
 # Render the ACL file (the ACL file format has no comment syntax: strip the template's)
-grep -v '^[[:space:]]*#' deploy/secure/redis.acl.template | sed -e "s|@REDIS_APP_PASSWORD@|$(cat "$SECRETS_DIR/redis_app_password")|" \
+NS=${REDIS_NAMESPACE:-crawler2}; EVP=${EVENTS_STREAM_PREFIX:-events:}   # must equal redis.namespace / events.stream_prefix
+grep -v '^[[:space:]]*#' deploy/secure/redis.acl.template | sed -e "s|@NAMESPACE@|$NS|g" -e "s|@EVENTS_PREFIX@|$EVP|g" \
+    -e "s|@REDIS_APP_PASSWORD@|$(cat "$SECRETS_DIR/redis_app_password")|" \
     -e "s|@REDIS_MONITOR_PASSWORD@|$(cat "$SECRETS_DIR/redis_monitor_password")|" \
     -e "s|@REDIS_OPERATOR_PASSWORD@|$(cat "$SECRETS_DIR/redis_operator_password")|" \
     > "$SECRETS_DIR/redis.acl"
