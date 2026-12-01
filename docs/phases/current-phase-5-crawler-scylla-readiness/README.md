@@ -15,7 +15,7 @@ without touching the live Scylla node (any live change needs the user's explicit
 | 5A | Operational security and deployment foundation | Scylla roles, Redis ACL, certificate lifecycle, migration rehearsal, firewall audit and Docker audit **done to the stated levels**; live migration **prepared, not executed**; host firewall **prepared, not applied**; fingerprinter Redis ACL **not done**; crawler-side Docker audit **done**, with the browser-in-container gap **open** |
 | 5B | Durable knowledge and Scylla persistence | Review candidates **implemented and physical multi-host validated**; page/domain/media persistence **not re-verified** this phase |
 | 5C | Crawler security and reliability | DNS-rebinding mitigation (egress proxy) **implemented and validated with real Chromium**; strict-mode re-audit **done** (real Chromium, 26 strict browser tests); mypy debt cleared; worker/Redis-outage re-verification **partly done** |
-| 5D | FilmHub qualification | Pre-campaign checks **done without ground truth**; campaign, ground truth, precision/recall **not done / blocked** |
+| 5D | FilmHub qualification | Pre-campaign checks **done without ground truth**; the ground-truth API now works (reported by Dhanush-Ubuntu: HTTP 200, 100 movies), but the campaign and precision/recall are **not done yet** |
 | 5E | Operational contracts and documentation | This report, the per-topic docs and the Control Center contract audit (**audit only; nothing implemented**) **done**; one finding needs an owner decision (§4) |
 
 ## 3. Work completed (traceable)
@@ -42,15 +42,16 @@ without touching the live Scylla node (any live change needs the user's explicit
 
 ## 4. Not completed — so Phase 5 is **not closed**
 * **FilmHub campaign** (5D): interrupted streams, failed/expired/rate-limited mirrors, session dependence, shorteners/popups end to end, page-modification campaign,
-  media-discovery persistence. **Ground truth is blocked** (the project's own credentials are rejected with HTTP 401), so **no precision/recall exists**.
+  media-discovery persistence. **No precision/recall exists yet.** Ground truth was blocked (the project's own credentials were rejected with HTTP 401) until the user supplied working admin credentials; Dhanush-Ubuntu reports the ground-truth API now returns HTTP 200 with 100 movies (not re-checked by NitKit, which neither runs FilmHub nor holds the credentials). They are stored only in the crawler host's git-ignored `secrets/` and are never sent through messages or Git.
 * **Page/domain/media persistence** verification against the real schema (5B.1/5B.3 beyond review candidates) and the page-revision *real-world* precision (the old
   1/23 stands; the remeasure used synthetic edits only).
 * **Worker endurance**: heartbeat endurance over minutes, **multiple workers** under an outage, a process-level **Scylla** outage, shared two-machine Redis, Tor, stream trimming under
   backpressure. (Redis outage while leased, shorter and longer than the lease TTL, is done at small scale: one worker, 3 tasks, ~40 s per scenario.)
 * **Fingerprinter Redis access**: needs its own ACL user from a capture; enabling the Redis ACL overlay would break it today.
-* **Owner decision — correlation across task retries.** The brief says retries must retain the original correlation ID and that the approved design must not change. They conflict for one case:
-  a correlation id is minted **per recorded fetch attempt** (D-P14-5), so a *redelivered event* keeps its ids but a **frontier task retry gets a new correlation id**. Options: keep the
-  approved per-attempt design, or carry a task-level correlation in the frontier task context. Nothing was changed.
+* **Correlation across task retries — direction given, not implemented.** The brief says retries must retain the original correlation ID and that the approved design must not change. They conflict for one case:
+  a correlation id is minted **per recorded fetch attempt** (D-P14-5), so a *redelivered event* keeps its ids but a **frontier task retry gets a new correlation id**. The user has recommended a
+  **task-level `correlation_id`** plus a **per-attempt `attempt_id`** and a **`crawl_job_id`** above both, with `causation_id` staying the direct cause. **Nothing is implemented**: the crawler side is auditing what
+  it touches and will ask before changing the approved D-P14-5 contract. Storage impact to settle then: review candidates and sightings already carry a nullable `correlation_id`/`causation_id` but have **no `crawl_job_id` or `attempt_id` column**, so persisting them would be an additive migration (V012) coordinated with NitKit.
 * **Control Center**: no crawler2 service API exists; its `cc/scylla.py` has no auth/TLS, so it cannot use a secured node; `review_status` has no writer; pause/resume are missing.
 * **Browser pool in a container is impossible today**: the app image has the Playwright package but no Chromium or OS libraries, so a dedicated browser-worker image is needed; workers are not Compose services; a worker in a container against the remote TLS Scylla was not tested. Requirements are version-pinned but **not hash-pinned** (0 hashes) and the base image is pinned by tag, not digest; a runtime-only image (578 MB, no pytest/ruff/mypy) was built and checked but is not the default (the default image is the 730 MB dev image).
 
@@ -100,7 +101,7 @@ Counts of different tiers overlap and are **not** summed.
 Pre-campaign (Dhanush-Ubuntu, no ground truth, ≈218 plain HTTP requests, outside any crawl): sitemap 200 with 100 distinct movie URLs; **all 100 movie pages 200**; Range 206 with
 `Content-Range` and 416 for an out-of-range start; mirror entries and a shortlink behave per host. Strict-mode probes and the earlier bounded run (10 pages, 96 requests: no ad, tracker or
 shortener became a candidate) are in `strict-navigation.md`. **Not done:** interrupted streams, expired/rate-limited mirrors, the campaign, the read-only media mount inspection, and any
-precision/recall (**ground truth unavailable**). False positives/negatives are therefore **not measured**.
+precision/recall (ground truth **was unavailable at the time of this run**; it has since been unblocked and the comparison is pending). False positives/negatives are therefore **not measured yet**.
 
 ## 10. Backup and restore
 Isolated TLS node + dev MinIO: scaled drill (3000 rows, 202 objects, 209.7 MB) backup 1.9 s / restore 3.7 s, identical, tamper caught, second restore refused; real `c2_xhost` (71 tables)
@@ -136,8 +137,8 @@ Transactional outbox; shortener/popup traversal expansion; real RF=3 / node-loss
 No unsupported production claim is made.
 
 ## 17. Recommended next steps (supported by the results above)
-1. **Owner decisions**: approve (or schedule) the live Scylla migration window; decide the firewall rollout; supply correct FilmHub ground-truth credentials.
+1. **Owner decisions**: approve (or schedule) the live Scylla migration window; decide the firewall rollout. (FilmHub ground-truth credentials have been supplied.)
 2. Finish the remaining crawler-side items in §4 (FilmHub campaign + ground-truth comparison, worker endurance, a browser-worker image) and then close Phase 5 with a combined sign-off.
 3. Give the fingerprinter and Control Center their own Scylla roles / Redis ACL user (capture first, then restrict) before enabling either security overlay on a shared node.
 4. A longer worker endurance run under the restricted Redis user and the egress proxy, with **several workers** and a Scylla-side outage (Redis outage while leased is already covered at small scale).
-5. **Decide the correlation-across-retries question** (§4) before the Control Center relies on `crawler2-trace` to follow a task.
+5. **Implement the chosen correlation design** (§4: task-level `correlation_id`, per-attempt `attempt_id`, `crawl_job_id`) before the Control Center relies on `crawler2-trace` to follow a task, with the V012 additive migration if those ids must be persisted.
