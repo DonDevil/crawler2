@@ -1,0 +1,11 @@
+== RF=2 cross-host one-node outage (M3 stopped gracefully 02:34:42) 2026-12-02T02:34:58+05:30
+DN 192.168.29.225 218.07 KB 1      ?    d6ce56c8-2b34-40cb-807f-c9301a21b7d8 r3  
+UN 192.168.29.226 210.26 KB 1      ?    eba6b95a-66ab-439d-b55c-8df77dbfb7b9 r2  
+QUORUM write expect fail:
+{"op": "write", "cl": "QUORUM", "attempted": 20, "ok": 0, "failed": 20, "fail_types": ["NoHostAvailable"], "lat_ms_p50": null, "lat_ms_p95": null}
+ONE write:
+{"op": "write", "cl": "ONE", "attempted": 500, "ok": 500, "failed": 0, "fail_types": [], "lat_ms_p50": 0.1, "lat_ms_p95": 0.2}
+QUORUM read of 0..2999 expect fail:
+{"op": "read", "cl": "QUORUM", "expected": 20, "found": 0, "missing": 0, "errors": 20, "err_types": ["NoHostAvailable"], "corrupt": 0, "sha256": "e3b0c44298fc1c14", "sha256_expected_of_found": "e3b0c44298fc1c14", "lat_ms_p50": null}
+ONE read 0..3499:
+{"op": "read", "cl": "ONE", "expected": 3500, "found": 3500, "missing": 0, "errors": 0, "err_types": [], "corrupt": 0, "sha256": "4b5a3f3db595e6e7", "sha256_expected_of_found": "4b5a3f3db595e6e7", "lat_ms_p50": 0.2}

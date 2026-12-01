@@ -1,0 +1,7 @@
+== cross-host RF=2 repair 2026-12-02T02:37:16+05:30
+[2026-12-01 21:07:16,494] Repair session 2
+[2026-12-01 21:07:16,694] Repair session 2 finished
+repair 0s
+	Schema versions:
+		8b6a81aa-edca-11f1-77c1-0e4c2375e6eb: [192.168.29.226, 192.168.29.225]
+
