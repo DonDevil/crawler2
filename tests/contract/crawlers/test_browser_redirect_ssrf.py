@@ -200,3 +200,42 @@ def test_rejected_redirect_leaves_session_cookie_state_unharmed(
     """A refused hop sends nothing to the evil host (no cookies/headers leak to it)."""
     _fetch(good.url("/to-evil"))
     assert _evil_hits(evil) == []
+
+
+def test_timeout_during_a_redirect_never_reaches_a_rejected_destination(
+    evil: FixtureSite,
+) -> None:
+    """A hop that stalls past the navigation timeout fails closed; its (rejected) target is
+    never requested, even after the stalled hop eventually answers."""
+    import time
+
+    def slow_redirect(h: FixtureHandler) -> None:
+        time.sleep(4)  # > navigation_timeout_s below
+        try:
+            h.send_response(302)
+            h.send_header("Location", f"{evil.url('/secret')}")
+            h.send_header("Content-Length", "0")
+            h.end_headers()
+        except OSError:  # the browser already gave up on this connection
+            pass
+
+    with serve({"/slow": Dynamic(slow_redirect)}) as slow:
+        fetcher = BrowserFetcher(
+            BrowserSettings(
+                navigation_timeout_s=2, settle_s=0.2, contexts=1, blocked_resource_types=[]
+            ),
+            HTTP,
+        )
+
+        async def run() -> FetchResult:
+            await fetcher.start()
+            try:
+                url = slow.url("/slow")
+                return await fetcher.fetch(FetchRequest(url, UrlRef.of(url).url_id))
+            finally:
+                await fetcher.close()
+
+        result = asyncio.run(run())
+        time.sleep(1)  # let the stalled hop answer after the timeout
+    assert result.outcome is Outcome.TIMEOUT
+    assert _evil_hits(evil) == []

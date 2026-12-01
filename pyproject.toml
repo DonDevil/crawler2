@@ -78,6 +78,10 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "N", "S", "BLE", "PT"]
 "benchmarks/p3-frontier/**" = ["S311", "S603", "S607"]
 # dev benchmark tooling: seeded sampling of evaluation pairs
 "benchmarks/p5-extraction/**" = ["S311"]
+# Phase 4 qualification tools: terse one-shot scripts (plain asserts, single-letter loop vars)
+"benchmarks/p4-fetch/filmhub_campaign.py" = ["S101", "PT018", "N805", "E741", "B007", "SIM115"]
+"benchmarks/p4-fetch/xhost_nav_check.py" = ["E741", "BLE001"]
+"benchmarks/p4-fetch/phase4_browser_bench.py" = ["S101"]
 # exit-gate benchmark: fixed ffmpeg calls, plain asserts, catalog query on its own keyspace
 "benchmarks/p8-media/**" = ["S101", "S603", "S607", "S608"]
 

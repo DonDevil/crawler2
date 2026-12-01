@@ -1,0 +1,174 @@
+{
+ "kinds": {
+  "internal_navigation": 258,
+  "advertisement": 25,
+  "review_candidate": 10,
+  "shortener": 3
+ },
+ "ledger": [
+  {
+   "label": "catalogue_nonstrict",
+   "url": "http://catalog.filmhub.test/",
+   "mode": "None",
+   "outcome": "ok",
+   "requests": 20,
+   "aborted": 0,
+   "status": null,
+   "stop": null,
+   "hops": null
+  },
+  {
+   "label": "movie0_nonstrict",
+   "url": "http://filmhub.test/movie/movie-077",
+   "mode": "None",
+   "outcome": "ok",
+   "requests": 12,
+   "aborted": 0,
+   "status": null,
+   "stop": null,
+   "hops": null
+  },
+  {
+   "label": "movie1_nonstrict",
+   "url": "http://filmhub.test/movie/movie-078",
+   "mode": "None",
+   "outcome": "ok",
+   "requests": 13,
+   "aborted": 0,
+   "status": null,
+   "stop": null,
+   "hops": null
+  },
+  {
+   "label": "movie2_nonstrict",
+   "url": "http://filmhub.test/movie/movie-079",
+   "mode": "None",
+   "outcome": "ok",
+   "requests": 13,
+   "aborted": 0,
+   "status": null,
+   "stop": null,
+   "hops": null
+  },
+  {
+   "label": "movie3_nonstrict",
+   "url": "http://filmhub.test/movie/movie-080",
+   "mode": "None",
+   "outcome": "ok",
+   "requests": 12,
+   "aborted": 0,
+   "status": null,
+   "stop": null,
+   "hops": null
+  },
+  {
+   "label": "movie4_nonstrict",
+   "url": "http://filmhub.test/movie/movie-081",
+   "mode": "None",
+   "outcome": "ok",
+   "requests": 13,
+   "aborted": 0,
+   "status": null,
+   "stop": null,
+   "hops": null
+  },
+  {
+   "label": "mirror_internal_strict",
+   "url": "http://mirror-one.test/download/movie-077",
+   "mode": "internal_strict",
+   "outcome": "policy_blocked",
+   "requests": 1,
+   "aborted": 1,
+   "status": "policy_blocked",
+   "stop": "external_not_permitted",
+   "hops": 0
+  },
+  {
+   "label": "mirror_external_strict",
+   "url": "http://mirror-one.test/download/movie-077",
+   "mode": "external_strict",
+   "outcome": "ok",
+   "requests": 7,
+   "aborted": 3,
+   "status": "policy_blocked",
+   "stop": "external_subrequest_not_permitted",
+   "hops": 1
+  },
+  {
+   "label": "shortener_internal_strict",
+   "url": "http://shortlink-two.test/xj8RZ6r",
+   "mode": "internal_strict",
+   "outcome": "policy_blocked",
+   "requests": 1,
+   "aborted": 1,
+   "status": "policy_blocked",
+   "stop": "external_not_permitted",
+   "hops": 0
+  },
+  {
+   "label": "shortener_external_strict",
+   "url": "http://shortlink-two.test/xj8RZ6r",
+   "mode": "external_strict",
+   "outcome": "ok",
+   "requests": 4,
+   "aborted": 2,
+   "status": "policy_blocked",
+   "stop": "external_subrequest_not_permitted",
+   "hops": 1
+  }
+ ],
+ "pages": 10,
+ "requests": 96,
+ "review": [
+  [
+   "http://mirror-one.test/download/movie-077",
+   "review_candidate",
+   0.4
+  ],
+  [
+   "http://mirror-two.test/download/movie-077",
+   "review_candidate",
+   0.4
+  ],
+  [
+   "http://mirror-one.test/download/movie-078",
+   "review_candidate",
+   0.4
+  ],
+  [
+   "http://mirror-two.test/download/movie-078",
+   "review_candidate",
+   0.4
+  ],
+  [
+   "http://mirror-three.test/download/movie-078",
+   "review_candidate",
+   0.4
+  ],
+  [
+   "http://mirror-three.test/download/movie-079",
+   "review_candidate",
+   0.4
+  ],
+  [
+   "http://mirror-one.test/download/movie-080",
+   "review_candidate",
+   0.4
+  ],
+  [
+   "http://mirror-two.test/download/movie-080",
+   "review_candidate",
+   0.4
+  ],
+  [
+   "http://mirror-three.test/download/movie-080",
+   "review_candidate",
+   0.4
+  ],
+  [
+   "http://mirror-two.test/download/movie-081",
+   "review_candidate",
+   0.4
+  ]
+ ]
+}

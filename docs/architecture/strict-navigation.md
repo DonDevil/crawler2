@@ -216,6 +216,8 @@ Phase 3 is **not** production-ready. Nothing below is hidden elsewhere.
 9. **Control Center** has no strict-mode fields; Selenium is not implemented; Tor browser is not covered.
 10. **Unverified**: any two-machine operation (shared Redis, Scylla over the network) and a full FilmHub qualification
     (see [Phase 4 qualification](#phase-4-qualification-dhanush-ubuntu-crawler-side)).
+    *Update 2026-12-01: the Crawler→Scylla two-machine path over verified TLS and a bounded FilmHub run are now measured, see
+    [Phase 4 closure](#phase-4-closure-2026-12-01-dhanush-ubuntu). A shared-Redis two-machine run is still unverified.*
 11. **External `nofollow` mirrors → review candidates (Phase 4 completion; supersedes the earlier "0 candidates" finding)**:
     FilmHub marks its `⬇ Download Mirror N` links `rel="nofollow"`. They are still never *confirmed* candidates, but an
     external `nofollow` anchor on an allowed-domain page with download evidence (anchor download-intent text scoring ≥ 0.5,
@@ -270,3 +272,60 @@ Chromium RSS ≈ 475 → ≈ 482 MB, requests per fetch 4 → 5 (the redirect is
 255.7 ms, 485 MB. Navigation write (200 rows, real Scylla, Docker network): median 0.5 ms, p95 0.6 ms; `latest()` read
 median 0.8 ms, p95 1.2 ms. Redis frontier (300 tasks): admit/claim/complete median 0.2 ms each. Single run on one machine;
 indicative only.
+
+## Phase 4 closure (2026-12-01, Dhanush-Ubuntu)
+
+Host: Dhanush-Ubuntu (ASUS TUF A15 FA506NCR, Ryzen 7 7435HS, RTX 3050 Laptop, 15 GiB), 192.168.29.126 on `wlp3s0`.
+Repo base `1b56157`. This section supersedes the 2026-11 environment note above: Chromium is now the **native Playwright 1.62.0
+build, revision 1234 (Chromium 151.0.7922.34)** in `~/.cache/ms-playwright/chromium-1234` — no symlink mapping. The earlier
+"133 passed but Chromium missing" report was a skip artefact: `RUN_BROWSER_TESTS` / `RUN_INTEGRATION_TESTS` unset (or run in
+the app container, which has no Chromium) turns the browser and stack tests into skips. With both set (as
+`scripts/test-crawlers.sh` does) the tier ran against real Chromium.
+
+| Tier | Command (host, compose stack up) | Result |
+|---|---|---|
+| Contract + integration crawlers, real Chromium 1234 | `scripts/test-crawlers.sh -q -rs` | 133 passed, 22 skipped ("not applicable to browser/tor/http" parametrisations), 0 failed |
+| Browser contract only | `RUN_BROWSER_TESTS=1 pytest tests/contract/crawlers` | 107 passed + 1 failed on the first run, 71/71 on rerun of `test_fetcher_contract.py` (see below) |
+| Redirect SSRF (real Chromium) | `RUN_BROWSER_TESTS=1 pytest tests/contract/crawlers/test_browser_redirect_ssrf.py` | 15 passed (14 existing + 1 new) |
+| Redis frontier (compose Redis, db isolated, no flush) | `RUN_INTEGRATION_TESTS=1 pytest tests/integration/frontier tests/unit/frontier` ×3 | 75 passed ×3 (lease-recovery race stable) |
+| Review-candidate / nofollow | `pytest tests/unit -k "review or nofollow"` | 16 passed |
+| Static | `ruff check .`, `ruff format --check .`, `mypy` | ruff clean, format clean, mypy **51 errors in 9 older files — unchanged from the previous report, none introduced** |
+
+* The one first-run failure, `test_unreachable_targets` (`does-not-exist.invalid` returned `timeout`, expected `dns_error`),
+  is environmental: this host resolves through a local stub on `127.0.0.1:5300`, which was slow for that NXDOMAIN under load.
+  `getent` answers in 0.34 s and the full file passed on rerun; it was not changed.
+* **Redirect SSRF coverage** (every hop is checked before it is sent; a rejected hop gets zero requests): main-frame, multi-hop,
+  popup, JS `fetch()`, sub-resource and download redirects, loops, hop budget, POST/303 vs POST/307, Referer, cookie state — all
+  were already covered; the only gap was **timeout during a redirect**, now
+  `test_timeout_during_a_redirect_never_reaches_a_rejected_destination`. **Limitation unchanged: this is a URL/DNS check, not a
+  network pin; DNS rebinding is not prevented.**
+* **Review candidates** stay unqueued, unfollowed, uncharged, confidence ≤ 0.4; leads are in logs/memory only (not durable);
+  durable storage would be an additive Scylla migration coordinated with NitKit (not done).
+
+### Cross-machine Crawler → Scylla over verified TLS
+
+Client Dhanush-Ubuntu 192.168.29.126 → NitKit isolated node `192.168.29.226:29042` (direct IPv4, no DNS/hosts), role
+`crawler2_app`, keyspace `c2_xhost`, CA fingerprint `344ab41a…c344` (matches NitKit's), `server_hostname` = the IP (IP SAN
+validated), no `verify=False`. Reproduce: `python -I benchmarks/p4-fetch/xhost_nav_check.py OUT.json` (credentials from the
+gitignored `secrets/xhost/creds.env`, never printed). Verified from the client: TLS+auth connect; `CREATE TABLE` and
+`DROP KEYSPACE` → Unauthorized; wrong password and no credentials → AuthenticationFailed; plaintext → rejected by the driver.
+Persisted with the real `ScyllaNavigationRepository`: all Phase 3 fields read back (including `link_kind=review_candidate`,
+confidence 0.4, original-offset timestamps); same-attempt replay idempotent; two attempts at one `recorded_at` both kept; NaN
+confidence rejected with nothing written; unreachable port → `StorageUnavailableError`; N1–N4 reads return the rows. Run
+`a1c5d825` (2026-12-01T12:42:02Z) was **independently re-read by NitKit** and matched (1/2/1/0/30 rows; millisecond
+`recorded_at` precision). My "other keyspace" probes were weak (missing table/keyspace); NitKit's `system.roles` and
+`crawler2_it_*` rejections are the authoritative evidence.
+
+### FilmHub bounded qualification (LAN synthetic, 192.168.29.136, ground truth unavailable)
+
+`benchmarks/p4-fetch/filmhub_campaign.py`: 10 pages, 96 browser-observed requests (cap 150). Catalogue + 5 movies (non-strict):
+296 links → 258 internal, 25 advertisement, 10 `review_candidate` (all external `nofollow` mirrors, confidence 0.4), 3 shortener;
+**0 ads/trackers/shorteners became candidates**, nothing queued. Strict probes with the mirror and shortener given candidate
+provenance: `internal_strict` → `policy_blocked/external_not_permitted` after 1 request; `external_strict` → `policy_blocked`
+`external_subrequest_not_permitted` (7 and 4 requests). **Not run (page cap): the ad probe pair and a non-strict popup /
+redirect-chain probe; those paths are covered by the browser contract tests, not re-measured on FilmHub.** No ground truth, so
+precision/recall are **untested**.
+
+### Performance (Dhanush-Ubuntu, single runs, indicative)
+
+Results in `benchmarks/p4-fetch/results/phase4-*-2026-12-01-dhanush-ubuntu.json`; summary in [benchmarks.md](../benchmarks.md).
