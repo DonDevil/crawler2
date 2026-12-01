@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import json
 import time
+import uuid
 from collections import deque
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
@@ -33,7 +34,7 @@ from typing import Any, Final, Protocol
 
 from antipiracy_contracts.events import EventEnvelope
 from antipiracy_contracts.events.web import UrlsDiscovered
-from antipiracy_contracts.ids import ObservationId, UrlId
+from antipiracy_contracts.ids import CorrelationId, ObservationId, UrlId
 from antipiracy_contracts.models.web import LinkRelation, UrlRef
 
 from crawler2.core.configuration import DiscoverySettings, ExecutionQueue
@@ -56,6 +57,7 @@ from crawler2.intelligence.feedback import PriorityDecision
 from crawler2.storage.errors import InvalidRecordError
 from crawler2.storage.repositories import (
     AdmittedUrl,
+    AttemptByCorrelation,
     DiscoveryRepository,
     FilterDecisionRow,
     PageObservationRepository,
@@ -363,6 +365,14 @@ class ReviewCandidateSink(Protocol):
     def record(self, candidate: ReviewCandidate, *, observed_at: datetime) -> None: ...
 
 
+class AttemptsByCorrelation(Protocol):
+    """``ScyllaFetchAttemptRepository.for_correlation`` (V012): the attempts of one task."""
+
+    def for_correlation(
+        self, correlation_id: CorrelationId, *, limit: int = 50
+    ) -> list[AttemptByCorrelation]: ...
+
+
 class LinkAdmissionService:
     """``urls.discovered`` handler: redirect check, scope, then ``Admitter`` (design §10)."""
 
@@ -378,7 +388,9 @@ class LinkAdmissionService:
         metrics: Metrics | None = None,
         policy: NavigationPolicy | None = None,
         review_store: ReviewCandidateSink | None = None,
+        attempts: AttemptsByCorrelation | None = None,
     ) -> None:
+        self._attempts = attempts
         self._policy = policy
         self._review_store = review_store
         self.blocked_log: deque[dict[str, Any]] = deque(maxlen=1000)
@@ -481,6 +493,7 @@ class LinkAdmissionService:
             try:
                 if domain is None:
                     raise InvalidRecordError(f"review lead has no host: {destination!r}")
+                attempt_id, attempt_number = self._producing_attempt(payload, envelope)
                 self._review_store.record(
                     ReviewCandidate(
                         link_id=lead["link_id"],
@@ -498,6 +511,8 @@ class LinkAdmissionService:
                             str(envelope.correlation_id) if envelope.correlation_id else None
                         ),
                         causation_id=str(envelope.event_id),
+                        attempt_id=attempt_id,
+                        attempt_number=attempt_number,
                     ),
                     observed_at=envelope.occurred_at,
                 )
@@ -572,6 +587,26 @@ class LinkAdmissionService:
         self.blocked_log.append(entry)
         _log.info("strict_link_blocked", **entry)
         self._event(f"strict_blocked_{kind.value}")
+
+    def _producing_attempt(
+        self, payload: UrlsDiscovered, envelope: EventEnvelope[UrlsDiscovered]
+    ) -> tuple[uuid.UUID | None, int | None]:
+        """The attempt that produced the page (its observation) and its number within the task.
+
+        Best effort: a missing observation or an attempt row not yet visible leaves the field
+        ``None``; a storage outage propagates so the event is redelivered.
+        """
+        observation = self._pages.get(payload.page_observation_id)
+        if observation is None:
+            return None, None
+        attempt_id = observation.fetch_attempt_id
+        number = None
+        if self._attempts is not None and envelope.correlation_id is not None:
+            for row in self._attempts.for_correlation(envelope.correlation_id):
+                if row.fetch_attempt_id == attempt_id:
+                    number = row.attempt_number
+                    break
+        return attempt_id.uuid, number
 
     def _redirect_blocked(self, payload: UrlsDiscovered) -> bool:
         observation = self._pages.get(payload.page_observation_id)

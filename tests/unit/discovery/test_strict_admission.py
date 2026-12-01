@@ -319,3 +319,48 @@ def test_storage_outage_propagates_after_admission_and_replay_is_safe() -> None:
     svc.handle(env)  # redelivery after recovery
     assert len(sink.calls) == 1  # the lead is stored, not discarded
     assert len(fr.admitted) == admitted_once  # re-admission is deduplicated
+
+
+def test_review_candidate_carries_the_producing_attempt_and_its_number() -> None:
+    from types import SimpleNamespace
+
+    from antipiracy_contracts.ids import CorrelationId, FetchAttemptId
+
+    from crawler2.storage.repositories import AttemptByCorrelation
+
+    sink = _Sink()
+    svc, _ = _with_sink(sink)
+    base = nofollow_event(PAGE, NOFOLLOW_LINKS[:1])
+    corr = CorrelationId.new()
+    env = new_event(base.payload, producer=PRODUCER, occurred_at=T0, correlation_id=corr)
+    first, second = FetchAttemptId.new(), FetchAttemptId.new()
+    pages = Pages()
+    pages.observations[env.payload.page_observation_id] = SimpleNamespace(  # type: ignore[assignment]
+        fetch_attempt_id=second, redirects=()
+    )
+    svc._pages = pages  # type: ignore[assignment]
+
+    class Attempts:
+        def for_correlation(
+            self, c: CorrelationId, *, limit: int = 50
+        ) -> list[AttemptByCorrelation]:
+            assert c == corr
+            return [
+                SimpleNamespace(fetch_attempt_id=second, attempt_number=2),  # type: ignore[list-item]
+                SimpleNamespace(fetch_attempt_id=first, attempt_number=1),  # type: ignore[list-item]
+            ]
+
+    svc._attempts = Attempts()
+    svc.handle(env)
+    ((cand, _),) = sink.calls
+    assert cand.attempt_id == second.uuid  # type: ignore[attr-defined]
+    assert cand.attempt_number == 2  # type: ignore[attr-defined]
+    assert cand.correlation_id == str(corr)  # type: ignore[attr-defined]  # V011 text form kept
+
+
+def test_review_candidate_attempt_fields_stay_none_without_an_observation() -> None:
+    sink = _Sink()
+    svc, _ = _with_sink(sink)
+    svc.handle(nofollow_event(PAGE, NOFOLLOW_LINKS[:1]))
+    ((cand, _),) = sink.calls
+    assert (cand.attempt_id, cand.attempt_number) == (None, None)  # type: ignore[attr-defined]
