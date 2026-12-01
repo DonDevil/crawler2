@@ -1,0 +1,103 @@
+running: (['/opt/scylladb/scripts/scylla_dev_mode_setup', '--developer-mode', '1'],)
+running: (['/opt/scylladb/scripts/scylla_io_setup'],)
+/opt/scylladb/scripts/libexec/scylla_io_setup:41: SyntaxWarning: invalid escape sequence '\s'
+  pattern = re.compile(_nocomment + r"CPUSET=\s*\"" + _reopt(_cpuset) + _reopt(_smp) + "\s*\"")
+running: (['mkdir', '-p', '/root/.cassandra'],)
+2026-12-01 20:53:33,734 CRIT Supervisor is running as root.  Privileges were not dropped because no user is specified in the config file.  If you intend to run as root, you can set user=root in the config file to avoid this message.
+2026-12-01 20:53:33,734 INFO Included extra file "/etc/supervisord.conf.d/rsyslog.conf" during parsing
+2026-12-01 20:53:33,734 INFO Included extra file "/etc/supervisord.conf.d/scylla-housekeeping.conf" during parsing
+2026-12-01 20:53:33,734 INFO Included extra file "/etc/supervisord.conf.d/scylla-node-exporter.conf" during parsing
+2026-12-01 20:53:33,734 INFO Included extra file "/etc/supervisord.conf.d/scylla-server.conf" during parsing
+2026-12-01 20:53:33,738 INFO RPC interface 'supervisor' initialized
+2026-12-01 20:53:33,738 CRIT Server 'inet_http_server' running without any HTTP authentication checking
+2026-12-01 20:53:33,738 INFO supervisord started with pid 25
+2026-12-01 20:53:34,740 INFO spawned: 'rsyslog' with pid 26
+2026-12-01 20:53:34,741 INFO spawned: 'scylla' with pid 27
+2026-12-01 20:53:34,743 INFO spawned: 'scylla-housekeeping' with pid 28
+2026-12-01 20:53:34,744 INFO spawned: 'scylla-node-exporter' with pid 29
+rsyslogd: imklog: cannot open kernel log (/proc/kmsg): Operation not permitted.
+rsyslogd: activation of module imklog failed [v8.2312.0 try https://www.rsyslog.com/e/2145 ]
+ts=2026-12-01T20:53:34.753Z caller=node_exporter.go:192 level=info msg="Starting node_exporter" version="(version=1.7.0, branch=HEAD, revision=7333465abf9efba81876303bb57e6fadb946041b)"
+ts=2026-12-01T20:53:34.753Z caller=node_exporter.go:193 level=info msg="Build context" build_context="(go=go1.21.4, platform=linux/amd64, user=root@35918982f6d8, date=20231112-23:53:35, tags=netgo osusergo static_build)"
+ts=2026-12-01T20:53:34.753Z caller=node_exporter.go:195 level=warn msg="Node Exporter is running as root user. This exporter is designed to run as unprivileged user, root is not required."
+ts=2026-12-01T20:53:34.754Z caller=filesystem_common.go:111 level=info collector=filesystem msg="Parsed flag --collector.filesystem.mount-points-exclude" flag=^/(dev|proc|run/credentials/.+|sys|var/lib/docker/.+|var/lib/containers/storage/.+)($|/)
+ts=2026-12-01T20:53:34.754Z caller=filesystem_common.go:113 level=info collector=filesystem msg="Parsed flag --collector.filesystem.fs-types-exclude" flag=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tracefs)$
+ts=2026-12-01T20:53:34.754Z caller=diskstats_common.go:111 level=info collector=diskstats msg="Parsed flag --collector.diskstats.device-exclude" flag=^(ram|loop|fd|(h|s|v|xv)d[a-z]|nvme\d+n\d+p)\d+$
+ts=2026-12-01T20:53:34.754Z caller=diskstats_linux.go:265 level=error collector=diskstats msg="Failed to open directory, disabling udev device properties" path=/run/udev/data
+ts=2026-12-01T20:53:34.755Z caller=node_exporter.go:110 level=info msg="Enabled collectors"
+ts=2026-12-01T20:53:34.755Z caller=node_exporter.go:117 level=info collector=arp
+ts=2026-12-01T20:53:34.755Z caller=node_exporter.go:117 level=info collector=bcache
+ts=2026-12-01T20:53:34.755Z caller=node_exporter.go:117 level=info collector=bonding
+ts=2026-12-01T20:53:34.755Z caller=node_exporter.go:117 level=info collector=btrfs
+ts=2026-12-01T20:53:34.755Z caller=node_exporter.go:117 level=info collector=conntrack
+ts=2026-12-01T20:53:34.755Z caller=node_exporter.go:117 level=info collector=cpu
+ts=2026-12-01T20:53:34.755Z caller=node_exporter.go:117 level=info collector=cpufreq
+ts=2026-12-01T20:53:34.755Z caller=node_exporter.go:117 level=info collector=diskstats
+ts=2026-12-01T20:53:34.755Z caller=node_exporter.go:117 level=info collector=dmi
+ts=2026-12-01T20:53:34.755Z caller=node_exporter.go:117 level=info collector=edac
+ts=2026-12-01T20:53:34.755Z caller=node_exporter.go:117 level=info collector=entropy
+ts=2026-12-01T20:53:34.755Z caller=node_exporter.go:117 level=info collector=fibrechannel
+ts=2026-12-01T20:53:34.755Z caller=node_exporter.go:117 level=info collector=filefd
+ts=2026-12-01T20:53:34.755Z caller=node_exporter.go:117 level=info collector=filesystem
+ts=2026-12-01T20:53:34.755Z caller=node_exporter.go:117 level=info collector=infiniband
+ts=2026-12-01T20:53:34.755Z caller=node_exporter.go:117 level=info collector=interrupts
+ts=2026-12-01T20:53:34.755Z caller=node_exporter.go:117 level=info collector=ipvs
+ts=2026-12-01T20:53:34.755Z caller=node_exporter.go:117 level=info collector=loadavg
+ts=2026-12-01T20:53:34.755Z caller=node_exporter.go:117 level=info collector=mdadm
+ts=2026-12-01T20:53:34.755Z caller=node_exporter.go:117 level=info collector=meminfo
+ts=2026-12-01T20:53:34.755Z caller=node_exporter.go:117 level=info collector=netclass
+ts=2026-12-01T20:53:34.755Z caller=node_exporter.go:117 level=info collector=netdev
+ts=2026-12-01T20:53:34.755Z caller=node_exporter.go:117 level=info collector=netstat
+ts=2026-12-01T20:53:34.755Z caller=node_exporter.go:117 level=info collector=nfs
+ts=2026-12-01T20:53:34.755Z caller=node_exporter.go:117 level=info collector=nfsd
+ts=2026-12-01T20:53:34.755Z caller=node_exporter.go:117 level=info collector=nvme
+ts=2026-12-01T20:53:34.755Z caller=node_exporter.go:117 level=info collector=os
+ts=2026-12-01T20:53:34.755Z caller=node_exporter.go:117 level=info collector=powersupplyclass
+ts=2026-12-01T20:53:34.755Z caller=node_exporter.go:117 level=info collector=pressure
+ts=2026-12-01T20:53:34.755Z caller=node_exporter.go:117 level=info collector=rapl
+ts=2026-12-01T20:53:34.755Z caller=node_exporter.go:117 level=info collector=schedstat
+ts=2026-12-01T20:53:34.755Z caller=node_exporter.go:117 level=info collector=selinux
+ts=2026-12-01T20:53:34.755Z caller=node_exporter.go:117 level=info collector=sockstat
+ts=2026-12-01T20:53:34.755Z caller=node_exporter.go:117 level=info collector=softnet
+ts=2026-12-01T20:53:34.755Z caller=node_exporter.go:117 level=info collector=stat
+ts=2026-12-01T20:53:34.755Z caller=node_exporter.go:117 level=info collector=tapestats
+ts=2026-12-01T20:53:34.755Z caller=node_exporter.go:117 level=info collector=textfile
+ts=2026-12-01T20:53:34.755Z caller=node_exporter.go:117 level=info collector=thermal_zone
+ts=2026-12-01T20:53:34.755Z caller=node_exporter.go:117 level=info collector=time
+ts=2026-12-01T20:53:34.755Z caller=node_exporter.go:117 level=info collector=timex
+ts=2026-12-01T20:53:34.755Z caller=node_exporter.go:117 level=info collector=udp_queues
+ts=2026-12-01T20:53:34.755Z caller=node_exporter.go:117 level=info collector=uname
+ts=2026-12-01T20:53:34.755Z caller=node_exporter.go:117 level=info collector=vmstat
+ts=2026-12-01T20:53:34.755Z caller=node_exporter.go:117 level=info collector=xfs
+ts=2026-12-01T20:53:34.755Z caller=node_exporter.go:117 level=info collector=zfs
+ts=2026-12-01T20:53:34.755Z caller=tls_config.go:274 level=info msg="Listening on" address=[::]:9100
+ts=2026-12-01T20:53:34.755Z caller=tls_config.go:277 level=info msg="TLS is disabled." http2=false address=[::]:9100
+FATAL: Exception during startup, aborting: std::runtime_error (Could not setup Async I/O: Resource temporarily unavailable. The required nr_event (1) exceeds the limit of request capacity in /proc/sys/fs/aio-max-nr (65536). Try increasing that number or reducing the amount of logical CPUs available for your application)
+2026-12-01 20:53:34,861 WARN exited: scylla (exit status 7; not expected)
+2026-12-01 20:53:35,862 INFO success: rsyslog entered RUNNING state, process has stayed up for > than 1 seconds (startsecs)
+2026-12-01 20:53:35,864 INFO spawned: 'scylla' with pid 50
+2026-12-01 20:53:35,864 INFO success: scylla-housekeeping entered RUNNING state, process has stayed up for > than 1 seconds (startsecs)
+2026-12-01 20:53:35,864 INFO success: scylla-node-exporter entered RUNNING state, process has stayed up for > than 1 seconds (startsecs)
+FATAL: Exception during startup, aborting: std::runtime_error (Could not setup Async I/O: Resource temporarily unavailable. The required nr_event (1) exceeds the limit of request capacity in /proc/sys/fs/aio-max-nr (65536). Try increasing that number or reducing the amount of logical CPUs available for your application)
+2026-12-01 20:53:35,967 WARN exited: scylla (exit status 7; not expected)
+2026-12-01 20:53:37,971 INFO spawned: 'scylla' with pid 61
+FATAL: Exception during startup, aborting: std::runtime_error (Could not setup Async I/O: Resource temporarily unavailable. The required nr_event (1) exceeds the limit of request capacity in /proc/sys/fs/aio-max-nr (65536). Try increasing that number or reducing the amount of logical CPUs available for your application)
+2026-12-01 20:53:38,090 WARN exited: scylla (exit status 7; not expected)
+/opt/scylladb/scripts/libexec/scylla-housekeeping:21: DeprecationWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html
+  from pkg_resources import parse_version
+Traceback (most recent call last):
+  File "/opt/scylladb/scripts/libexec/scylla-housekeeping", line 208, in <module>
+    args.func(args)
+  File "/opt/scylladb/scripts/libexec/scylla-housekeeping", line 134, in check_version
+    current_version = sanitize_version(get_api('/storage_service/scylla_release_version'))
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/scylladb/scripts/libexec/scylla-housekeeping", line 80, in get_api
+    return get_json_from_url("http://" + api_address + path)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/scylladb/scripts/libexec/scylla-housekeeping", line 75, in get_json_from_url
+    raise RuntimeError(f'Failed to get "{path}" due to the following error: {retval}')
+RuntimeError: Failed to get "http://localhost:10000/storage_service/scylla_release_version" due to the following error: <urlopen error [Errno 111] Connection refused>
+2026-12-01 20:53:42,037 INFO spawned: 'scylla' with pid 84
+FATAL: Exception during startup, aborting: std::runtime_error (Could not setup Async I/O: Resource temporarily unavailable. The required nr_event (1) exceeds the limit of request capacity in /proc/sys/fs/aio-max-nr (65536). Try increasing that number or reducing the amount of logical CPUs available for your application)
+2026-12-01 20:53:42,140 WARN exited: scylla (exit status 7; not expected)
+2026-12-01 20:53:43,142 INFO gave up: scylla entered FATAL state, too many start retries too quickly
