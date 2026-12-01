@@ -284,7 +284,7 @@ the app container, which has no Chromium) turns the browser and stack tests into
 
 | Tier | Command (host, compose stack up) | Result |
 |---|---|---|
-| Contract + integration crawlers, real Chromium 1234 | `scripts/test-crawlers.sh -q -rs` | 133 passed, 22 skipped ("not applicable to browser/tor/http" parametrisations), 0 failed |
+| Contract + integration crawlers, real Chromium 1234 | `scripts/test-crawlers.sh -q -rs` | 134 passed, 22 skipped (133 before the redirect-timeout test was added; 134 reproduced independently by NitKit) ("not applicable to browser/tor/http" parametrisations), 0 failed |
 | Browser contract only | `RUN_BROWSER_TESTS=1 pytest tests/contract/crawlers` | 107 passed + 1 failed on the first run, 71/71 on rerun of `test_fetcher_contract.py` (see below) |
 | Redirect SSRF (real Chromium) | `RUN_BROWSER_TESTS=1 pytest tests/contract/crawlers/test_browser_redirect_ssrf.py` | 15 passed (14 existing + 1 new) |
 | Redis frontier (compose Redis, db isolated, no flush) | `RUN_INTEGRATION_TESTS=1 pytest tests/integration/frontier tests/unit/frontier` ×3 | 75 passed ×3 (lease-recovery race stable) |
