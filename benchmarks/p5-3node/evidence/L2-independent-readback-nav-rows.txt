@@ -1,0 +1,8 @@
+navigation_by_link_v2 columns: ['attempt_id', 'blocked_domain', 'blocked_source_url', 'blocked_url', 'blocked_verdict', 'chain_id', 'charged_url', 'classification_confidence', 'correlation_id', 'external_hops_consumed', 'fetch_attempt_id', 'final_status', 'finished_at', 'last_fetched_url', 'link_class', 'link_id', 'link_kind', 'link_url', 'max_external_hops', 'mode', 'origin_domain', 'origin_page_url', 'pending_url', 'recorded_at', 'resume_url', 'started_at', 'status', 'steps_json', 'stop_reason', 'strict_mode', 'surface']
+keys: [('attempt_id', 'clustering'), ('link_id', 'partition_key'), ('recorded_at', 'clustering')]
+{'link_id': 'lnk_f9ef6c243131b3c801b23125', 'attempt_id': '01a233ab-b0cb-75b6-9db2-9ded7544be94', 'correlation_id': '01a233ab-af7e-7d64-8b00-66d7f745fbf1', 'status': 'success'}
+{'link_id': 'lnk_f9ef6c243131b3c801b23125', 'attempt_id': '01a23394-02fa-792a-a51b-80fb51a670a8', 'correlation_id': '01a23394-0018-7b62-a2f8-4f6fff7233b9', 'status': 'success'}
+{'link_id': 'lnk_3b449226af3719400e3271ad', 'attempt_id': '01a233ab-b0ef-7ed5-a730-044ce01c89e0', 'correlation_id': '01a233ab-aeec-7e2d-acf1-f18e80fa34ee', 'status': 'success'}
+{'link_id': 'lnk_827692b5de318b00aa13e5a8', 'attempt_id': '01a233ab-b0ca-706d-999f-2e80966865a6', 'correlation_id': '01a233ab-af20-787b-94d4-02d5b477ac64', 'status': 'success'}
+{'link_id': 'lnk_827692b5de318b00aa13e5a8', 'attempt_id': '01a23393-fd5d-7705-a039-123ca9c091b0', 'correlation_id': '01a23393-f90c-7365-84ee-2aed4e99c17e', 'status': 'success'}
+rows for the 3 link ids: 5
