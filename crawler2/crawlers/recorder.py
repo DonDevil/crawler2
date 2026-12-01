@@ -95,6 +95,8 @@ class Recorder(Protocol):
         *,
         started_at: datetime,
         finished_at: datetime,
+        correlation_id: CorrelationId | None = None,
+        attempt_number: int | None = None,
     ) -> FetchAttempt | None: ...
 
 
@@ -147,6 +149,7 @@ class NavigationSink(Protocol):
         *,
         recorded_at: datetime,
         fetch_attempt_id: FetchAttemptId | None = None,
+        correlation_id: CorrelationId | None = None,
     ) -> None: ...
 
 
@@ -202,15 +205,18 @@ class StorageRecorder:
         *,
         started_at: datetime,
         finished_at: datetime,
+        correlation_id: CorrelationId | None = None,
+        attempt_number: int | None = None,
     ) -> FetchAttempt | None:
         attempt = project_attempt(
             requested, result, worker=self._worker, started_at=started_at, finished_at=finished_at
         )
         if attempt is None:
             return None
-        # One correlation id per recorded attempt: every event it causes, here and downstream
-        # (extraction, media, evidence propagate it), shares it - the trace key of TC-055.
-        correlation = CorrelationId.new()
+        # The task's correlation id (constant across its retries) when the claim carries one: every
+        # event the attempt causes, here and downstream, shares it - the trace key of TC-055.
+        # A task admitted before task-level correlation has none: one id per attempt, as before.
+        correlation = correlation_id or CorrelationId.new()
         if (
             result.body is not None
             and result.status is not None
@@ -227,13 +233,19 @@ class StorageRecorder:
                 occurred_at=finished_at,
                 correlation_id=correlation,
             ),
+            correlation_id=correlation,
+            attempt_number=attempt_number,
         )
         if self._navigation is not None and result.navigation is not None:
-            self._persist_navigation(result.navigation, attempt, finished_at)
+            self._persist_navigation(result.navigation, attempt, finished_at, correlation)
         return attempt
 
     def _persist_navigation(
-        self, record: NavigationRecord, attempt: FetchAttempt, finished_at: datetime
+        self,
+        record: NavigationRecord,
+        attempt: FetchAttempt,
+        finished_at: datetime,
+        correlation: CorrelationId,
     ) -> None:
         """After the attempt is durable. A ``StorageError`` propagates (the runtime defers the
         task without charging the target; the re-fetch is a new attempt with its own time and
@@ -246,6 +258,7 @@ class StorageRecorder:
                 record,
                 recorded_at=completed_at(record, finished_at),
                 fetch_attempt_id=attempt.fetch_attempt_id,
+                correlation_id=correlation,
             )
         except InvalidRecordError as exc:
             _log.error(
