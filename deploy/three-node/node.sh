@@ -62,7 +62,9 @@ YAML
       -v "$DATA_DIR/data:/var/lib/scylla" -v "$DATA_DIR/conf/p5.yaml:/etc/scylla/p5.yaml:ro" \
       -v "$DATA_DIR/conf/cassandra-rackdc.properties:/etc/scylla/cassandra-rackdc.properties:ro" \
       -v "$TLS_DIR:/etc/scylla/p5tls:ro" "$IMG" --smp "${SMP:-1}" --memory "${MEM_SCYLLA:-1536M}" \
-      --reserve-memory 256M --overprovisioned 1 --developer-mode 1 --options-file /etc/scylla/p5.yaml >/dev/null
+      --reserve-memory 256M --overprovisioned 1 --developer-mode 1 --options-file /etc/scylla/p5.yaml \
+      --listen-address "$LAN_IP" --broadcast-address "$LAN_IP" --rpc-address "$LAN_IP" --broadcast-rpc-address "$LAN_IP" \
+      --seed-provider-parameters "seeds=$SEEDS" ${EXTRA_ARGS:-} >/dev/null
     echo "started $NAME; watch: docker logs -f $NAME" >&2 ;;
   stop) docker stop -t 120 "$NAME" ;;
   start) docker start "$NAME" ;;
