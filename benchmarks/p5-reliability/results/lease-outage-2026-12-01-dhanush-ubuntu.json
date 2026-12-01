@@ -1,0 +1,60 @@
+{
+ "tool": "benchmarks/p5-reliability/lease_outage.py",
+ "date": "2026-12-01",
+ "execution_host": "Dhanush-Ubuntu",
+ "crawler_commit": "354c85a",
+ "environment": "throwaway Redis 7.4.2 (AOF always), real crawler2-worker --pool http --no-record, slow loopback server; no Scylla (--no-record)",
+ "scenarios": [
+  {
+   "scenario": "A-outage-shorter-than-lease",
+   "lease_ttl_s": 30,
+   "server_delay_s": 14,
+   "outage_started_after_s": 4.2,
+   "outage_s": 6.1,
+   "tasks": 3,
+   "counters": {
+    "admitted": 3,
+    "claimed": 3,
+    "completed": 3
+   },
+   "leased_after": 0,
+   "dead_letters": 0,
+   "audit_problems": [],
+   "server_hits_per_url": {
+    "/t0": 1,
+    "/t1": 1,
+    "/t2": 1
+   },
+   "duplicate_fetches": 0,
+   "lease_lost_log_lines": 0,
+   "heartbeat_unavailable_log_lines": 0,
+   "worker_stop": "worker_stop                    component=crawlers.cli pool=http stats={'claims': 3, 'attempts': {'ok': 3}, 'operations': {'complete': 3}, 'reports': {'complete:completed': 3}, 'lost': 0, 'report_failures': 0}"
+  },
+  {
+   "scenario": "B-outage-longer-than-lease",
+   "lease_ttl_s": 8,
+   "server_delay_s": 14,
+   "outage_started_after_s": 3.2,
+   "outage_s": 20.1,
+   "tasks": 3,
+   "counters": {
+    "admitted": 3,
+    "claimed": 4,
+    "completed": 3,
+    "recovered": 1
+   },
+   "leased_after": 0,
+   "dead_letters": 0,
+   "audit_problems": [],
+   "server_hits_per_url": {
+    "/t0": 2,
+    "/t1": 1,
+    "/t2": 1
+   },
+   "duplicate_fetches": 1,
+   "lease_lost_log_lines": 0,
+   "heartbeat_unavailable_log_lines": 4,
+   "worker_stop": "worker_stop                    component=crawlers.cli pool=http stats={'claims': 4, 'attempts': {'ok': 4}, 'operations': {'complete': 4}, 'reports': {'complete:completed': 3}, 'lost': 0, 'report_failures': 1}"
+  }
+ ]
+}

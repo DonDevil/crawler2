@@ -120,3 +120,22 @@ Not covered by this run, and not claimed: an outage while a task is leased in a 
 existing fixture tests above), a Scylla outage at process level, a long outage beyond the lease TTL with real processes,
 and shared two-machine Redis. Observation: each `poll_failed` logs a full stack trace, which is noisy during an outage;
 behaviour is correct, log volume is not tuned.
+
+### Outage while tasks are leased, real worker process (2026-12-01, Dhanush-Ubuntu, crawler `354c85a`)
+
+`benchmarks/p5-reliability/lease_outage.py` (result `benchmarks/p5-reliability/results/lease-outage-2026-12-01-dhanush-ubuntu.json`):
+throwaway Redis 7.4.2 (AOF `always`), a real `crawler2-worker --pool http --no-record` process, 3 tasks against a loopback
+server that holds each response 14 s, so the leases are live when Redis is stopped. One run per scenario.
+
+| Scenario | Lease TTL / outage | Result |
+|---|---|---|
+| A: outage shorter than the lease | 30 s / 6.1 s (stopped at +4.2 s) | admitted 3, claimed 3, completed 3; **0 duplicate fetches**; no lost claims, 0 report failures; audit empty; 0 dead letters |
+| B: outage longer than the lease | 8 s / 20.1 s (stopped at +3.2 s) | admitted 3, claimed **4**, completed 3, **recovered 1**; `/t0` was fetched **twice** (one duplicate fetch), the other two once; the original worker's late `complete` for `/t0` was rejected as a stale owner (1 report failure, no double completion); 4 `heartbeat_unavailable` warnings; audit empty; 0 dead letters; nothing left leased |
+
+Reading it: while Redis is down the worker keeps running and retries its reports and heartbeats; after the outage no task is lost
+and none completes twice. When the outage outlasts a lease, the task can be reclaimed and fetched again, which is the documented
+**at-least-once** behaviour (duplicates are possible, double completion is not). Why only one of the three expired leases was
+reclaimed is a race between the worker's own late reports and the next recovery sweep (every 3 s here); the outcome is not
+deterministic. Not covered: a Scylla outage at process level, multiple worker processes, Tor/browser pools in this scenario,
+outages longer than several recovery sweeps, and heartbeat endurance over minutes or hours (the runs last about 40 s).
+
