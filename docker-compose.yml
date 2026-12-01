@@ -13,9 +13,13 @@ x-app: &app
   build:
     context: .
     dockerfile: docker/app/Dockerfile
+    args:
+      GIT_REVISION: ${GIT_REVISION:-unknown}
   image: localhost/crawler2-app:dev
   init: true
   read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
   tmpfs:
     - /tmp:size=64m
   restart: unless-stopped

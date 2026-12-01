@@ -1,6 +1,7 @@
 # Developer entry points. The virtualenv lives in ./env (uv-managed).
 export UV_PROJECT_ENVIRONMENT := env
 COMPOSE ?= docker compose
+export GIT_REVISION ?= $(shell git rev-parse --short=12 HEAD 2>/dev/null || echo unknown)
 
 .PHONY: install requirements schemas lint format typecheck test check up up-two-host down validate-stack
 
