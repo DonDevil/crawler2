@@ -249,3 +249,78 @@ A creator also owns the tables it creates, so `migrator` can `DROP` the tables i
 
 **Migration boundary (not executed).** The live node still has no authenticator, authorizer or TLS. Enabling them is a maintenance operation
 that needs a restart and explicit approval; the procedure is prepared in the Phase 5 closure notes and is **not run**.
+
+## Live node migration — PREPARED, NOT EXECUTED (requires explicit user approval)
+
+**Nothing here has been run on `crawler2-scylla-1`.** It is a procedure rehearsed end to end on a throwaway node, 2026-12-01 (NitKit).
+Executing it restarts the live node twice, changes its authentication and TLS settings and changes every client's configuration, which is
+a maintenance operation the user must approve.
+
+### What was rehearsed, and what it showed
+
+Throwaway plaintext, no-auth node (same flags as the live dev node, own volume, own network) → restore of a backup into it as keyspace
+`crawler2` → enable auth → create roles → retire the default role → enable TLS → verify → roll back. Source data: the isolated node's
+`c2_xhost` (71 tables, 291 backup files, 2.3 MB).
+
+| Step | Measured | Result |
+|---|---|---|
+| Backup (TLS+auth source) / verify | 2.0 s | 291 files, `verify_ok` true |
+| Restore into the plaintext node | 27.6 s | six tables with data match the source by row count and full-table checksum (navigation ×3, review candidates, sightings, schema history) |
+| Enable auth (recreate container on the same volume) | ≈ 3.3 s until serving (log-based) | unauthenticated access refused; data intact; default `cassandra/cassandra` still works |
+| Create service roles (`provision-scylla-roles.sh`, bootstrap = default role) | seconds | admin, migrator, app, reader as specified; app has no DDL, reader no MODIFY, migrator cannot create roles |
+| Retire default role (`ALTER ROLE cassandra WITH LOGIN = false`, run as the new admin) | immediate | `cassandra/cassandra` now `AuthenticationFailed` |
+| Enable TLS (recreate on same volume with `scylla-tls-existing-node.yaml`) | ≈ 3.3 s until serving | verified-TLS login as the app role works |
+| Full check over TLS | — | role matrix as above; default role, wrong password, no credentials and **plaintext all refused** |
+| Data after the whole migration | — | **all six tables byte-identical to before** (same checksum method) |
+| Rollback (recreate with the original plaintext flags, same volume) | ≈ 3.4 s | access without credentials again; data identical |
+
+**Two defects found only because this was rehearsed on a dev-style node** (both fixed in the repo):
+1. `provision-scylla-roles.sh` assumed cqlsh reaches the node on loopback. A `--cqlshrc` without a `[connection]` section drops the image's
+   default host, and the dev image listens on the container address, so the first run failed with *connection refused*. The script now uses
+   loopback when it answers, else the container IP (`CQL_HOST` overrides).
+2. **`scylla-tls.yaml` cannot be applied to an existing default-config volume.** A node started with `--options-file` does not inherit
+   `scylla.yaml`, so tablets are disabled, and a volume that already ran with tablets enabled refuses to start:
+   `Feature 'TABLETS' was previously enabled in the cluster but its support is disabled by this node`. For an existing node use
+   `deploy/tls/scylla-tls-existing-node.yaml` (adds `enable_tablets: true`). `docker-compose.tls.yml` still references the stock file; it is
+   correct for fresh isolated nodes only.
+
+**Limits of the rehearsal.** Tiny data (2.3 MB), so restart times will grow with the commit log and sstable count on the real volume (not
+measured); the interruption seen by clients also includes their reconnects. Downtime figures are therefore a lower bound. The rehearsal
+used the isolated node's keyspace, not a copy of the live `crawler2` keyspace, so the live keyspace's actual contents were not exercised.
+Single node, RF 1; no multi-node or replication behaviour was tested.
+
+### Procedure (when approved)
+
+**Pre-checks.** (1) `fs.aio-max-nr` has headroom (`cat /proc/sys/fs/aio-nr /proc/sys/fs/aio-max-nr`; verified 1048576). (2) A fresh backup exists
+and verifies (below). (3) `deploy/secure/provision-secrets.sh` has generated all `scylla_*_password` secrets and `secrets/tls` holds a server
+certificate whose IP SAN covers the address clients will use. (4) Every client of the node is identified: the crawler app/workers
+(`CRAWLER2_SCYLLA__*`), the Control Center (`control_center/cc/scylla.py`: **no auth or TLS support yet**, so it must be changed or kept off
+this node first), the fingerprinter (own keyspace; own roles not yet rehearsed). (5) A maintenance window with the crawler stopped.
+
+**Backup (this takes snapshots on the live node and is part of the approved operation).**
+`env/bin/python -m crawler2.ops.cli create <dest> --scylla-container crawler2-scylla-1 --keyspace crawler2 [--bucket <evidence-bucket>…]`
+then `… verify <dest>` must report `verify_ok: true`. Keep the set until the migration is verified.
+
+**Phase A — enable authentication (restart #1).** Stop crawler workers. Recreate the Scylla service on the same volume with
+`--authenticator PasswordAuthenticator --authorizer CassandraAuthorizer` (the `docker-compose.secure.yml` overlay). Wait for `init - serving`.
+Create roles with the default account:
+`SECRETS_DIR=secrets ROLE_PREFIX=crawler2_ SCYLLA_CONTAINER=crawler2-scylla-1 KEYSPACE=crawler2 BOOTSTRAP_USER=cassandra BOOTSTRAP_PASSWORD_FILE=<file containing "cassandra"> deploy/secure/provision-scylla-roles.sh`.
+Log in as `crawler2_admin`, then `ALTER ROLE cassandra WITH LOGIN = false`. Switch the crawler to `crawler2_app` (secrets env file) and restart it.
+
+**Phase B — enable TLS (restart #2).** Recreate the service with `--options-file` pointing at **`scylla-tls-existing-node.yaml`** (not
+`scylla-tls.yaml`), the certificate directory mounted read-only, and the bind/advertise address the clients use. Distribute **only `ca.pem`** to
+clients; set `CRAWLER2_SCYLLA__TLS_ENABLED=true` and `CRAWLER2_SCYLLA__TLS_CA_FILE`. Do not copy `scylla.key` or `ca.key`.
+
+**Verification (must all hold before restarting workers):** role matrix (run the check used in the rehearsal: admin/migrator/app/reader);
+`cassandra/cassandra`, a wrong password and no credentials refused; a plaintext client refused; `crawler2-storage migrate` as
+`crawler2_migrator` reports up to date; row counts and checksums of the tables above equal the pre-migration values; a real crawler write and
+read-back as `crawler2_app`.
+
+**Rollback.** Recreate the service on the same volume with the original flags (no authenticator/authorizer, no options file): the rehearsal
+returned to credential-free plaintext access in ≈ 3.4 s with identical data. If the volume itself is damaged, restore from the verified backup
+into a new volume with `restore --keyspace-map`. Re-point clients back to plaintext.
+
+**Expected interruption:** two restarts of a few seconds each on this data size, plus client reconfiguration and restart; plan the window around
+the client changes, not the Scylla restarts. **Risks:** a client left on the old configuration fails to connect; the Control Center cannot
+authenticate until changed; the stock `scylla-tls.yaml` would stop the node from starting (use the existing-node variant); `TRUNCATE` stays
+possible for the app role (see above); a leaked admin credential is a full compromise, so keep `crawler2_admin` off every service host.
