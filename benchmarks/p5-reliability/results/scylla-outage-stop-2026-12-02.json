@@ -1,0 +1,49 @@
+{
+  "mode": "stop",
+  "container": "scylla-tls-xhost",
+  "outage_s_configured": 25.0,
+  "writers": 4,
+  "wall_s": 59.7,
+  "items_started": 1873,
+  "items_accepted": 1873,
+  "accepted_before_outage": 696,
+  "docker_cmd_s": 3.5,
+  "accepted_during_shutdown_window": 80,
+  "accepted_while_container_down": 0,
+  "items_lost": [],
+  "missing_after_recovery": [],
+  "acknowledged_items_lost": [],
+  "acknowledged_lost_age_before_stop_cmd_s": [
+    null,
+    null
+  ],
+  "first_accepted_write_after_start_s": 5.5,
+  "errors_by_class": {
+    "StorageUnavailableError": 248
+  },
+  "error_samples": {
+    "StorageUnavailableError": "NoHostAvailable: ('Unable to complete the operation against any hosts', {<Host: 192.168.29.226:29042 datacenter1>: ConnectionShutdown('Connection to 192.168.29."
+  },
+  "max_attempts_for_one_item": 63,
+  "row_counts": {
+    "fetch_attempts": 1873,
+    "attempts_by_correlation": 1873,
+    "navigation_by_link_v2": 1873,
+    "review_candidates": 1873,
+    "review_candidate_sightings": 1873
+  },
+  "replayed_items": 26,
+  "row_counts_after_replay": {
+    "fetch_attempts": 1873,
+    "attempts_by_correlation": 1873,
+    "navigation_by_link_v2": 1873,
+    "review_candidates": 1873,
+    "review_candidate_sightings": 1873
+  },
+  "replay_changed_counts": false,
+  "expected_rows_each_table": 1873,
+  "unexpected_extra_rows": {},
+  "manual_repair": false,
+  "replay_changed_counts_note": "",
+  "pass": true
+}
