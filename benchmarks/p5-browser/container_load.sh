@@ -14,6 +14,7 @@ docker run -d --name "$NAME" --init --read-only --tmpfs /tmp:size=512m --cap-dro
 ( while docker ps -q --filter name=$NAME | grep -q .; do docker stats --no-stream --format '{{.MemUsage}} {{.CPUPerc}}' $NAME; sleep 5; done ) > "$OUT.stats.txt" 2>/dev/null &
 timeout $((DUR + 120)) docker wait "$NAME" >/dev/null || true
 wait || true
+docker logs "$NAME" > "$OUT.container.log" 2>&1 || true
 docker logs "$NAME" 2>&1 | grep -a "^t=\|Traceback\|Error" | tail -5 | cut -c1-160 || true
 echo "oom_killed=$(docker inspect $NAME --format '{{.State.OOMKilled}}') exit=$(docker inspect $NAME --format '{{.State.ExitCode}}')"
 docker logs "$NAME" 2>/dev/null | grep -a "^RESULT_JSON:" | sed "s/^RESULT_JSON://" | python3 -m json.tool > "$OUT.json" || echo "no result file"

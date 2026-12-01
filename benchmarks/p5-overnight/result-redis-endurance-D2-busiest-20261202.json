@@ -1,0 +1,137 @@
+{
+ "tasks_admitted": 400,
+ "workers": 4,
+ "server_delay_s": 8.0,
+ "lease_ttl_s": 30.0,
+ "drained": true,
+ "drain_time_s": 215.8,
+ "elapsed_s": 216.0,
+ "counters": {
+  "admitted": 400,
+  "claimed": 400,
+  "completed": 400
+ },
+ "completed": 400,
+ "dead_letters": 0,
+ "leased_after": 0,
+ "lost_tasks": 0,
+ "urls_never_fetched": 0,
+ "server_total_hits": 400,
+ "duplicate_executions": 0,
+ "urls_fetched_more_than_once": 0,
+ "audit_problems": [],
+ "events": [
+  {
+   "t": 0.0,
+   "event": "worker_start",
+   "name": "w0",
+   "pid": 1344706
+  },
+  {
+   "t": 0.0,
+   "event": "worker_start",
+   "name": "w1",
+   "pid": 1344707
+  },
+  {
+   "t": 0.0,
+   "event": "worker_start",
+   "name": "w2",
+   "pid": 1344708
+  },
+  {
+   "t": 0.0,
+   "event": "worker_start",
+   "name": "w3",
+   "pid": 1344709
+  },
+  {
+   "t": 30.1,
+   "event": "sigkill",
+   "name": "w0",
+   "pid": 1344706,
+   "leased_before": 16,
+   "server_inflight": 16
+  },
+  {
+   "t": 30.1,
+   "event": "worker_start",
+   "name": "w0r",
+   "pid": 1345201
+  },
+  {
+   "t": 80.3,
+   "event": "redis_stop",
+   "server_inflight": 16
+  },
+  {
+   "t": 90.7,
+   "event": "redis_start"
+  },
+  {
+   "t": 130.8,
+   "event": "sigterm",
+   "name": "w2",
+   "pid": 1344708,
+   "leased_before": 16,
+   "server_inflight": 16
+  },
+  {
+   "t": 133.6,
+   "event": "term_exited",
+   "name": "w2",
+   "rc": 0,
+   "shutdown_s": 2.7
+  },
+  {
+   "t": 133.6,
+   "event": "worker_start",
+   "name": "w2r",
+   "pid": 1346937
+  }
+ ],
+ "samples_every_30s": [
+  {
+   "t": 0,
+   "completed": 0,
+   "leased": 0,
+   "dead": 0
+  },
+  {
+   "t": 30,
+   "completed": 48,
+   "leased": 16,
+   "dead": 0
+  },
+  {
+   "t": 60,
+   "completed": 112,
+   "leased": 16,
+   "dead": 0
+  },
+  {
+   "t": 101,
+   "completed": 176,
+   "leased": 16,
+   "dead": 0
+  },
+  {
+   "t": 131,
+   "completed": 224,
+   "leased": 16,
+   "dead": 0
+  },
+  {
+   "t": 164,
+   "completed": 288,
+   "leased": 16,
+   "dead": 0
+  },
+  {
+   "t": 194,
+   "completed": 352,
+   "leased": 16,
+   "dead": 0
+  }
+ ]
+}

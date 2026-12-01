@@ -28,5 +28,19 @@ for r in rcs:
         res["nav_rows"].append({"link_id": n.link_id, "recorded_at": n.recorded_at.isoformat(), "status": n.status,
             "stop_reason": n.stop_reason, "hops": n.external_hops_consumed, "correlation_id": n.correlation_id,
             "attempt_id": n.attempt_id, "fetch_attempt_id": n.fetch_attempt_id})
+from datetime import timedelta
+now = datetime.now(UTC)
+res["nav_by_domain_filmhub"] = []
+for n in st.navigation.for_domain("filmhub.test", newest=now, oldest=since or now - timedelta(days=1), limit=500):
+    if since and n.recorded_at < since:
+        continue
+    res["nav_by_domain_filmhub"].append({"link_id": n.link_id, "recorded_at": n.recorded_at.isoformat(), "status": n.status,
+        "stop_reason": n.stop_reason, "hops": n.external_hops_consumed, "correlation_id": n.correlation_id,
+        "attempt_id": n.attempt_id, "fetch_attempt_id": n.fetch_attempt_id, "link_url": n.link_url, "final_status": n.final_status})
+for r in res["nav_by_domain_filmhub"]:
+    for n in st.navigation.by_link(r["link_id"], limit=5):
+        r.setdefault("by_link", []).append({"recorded_at": n.recorded_at.isoformat(), "correlation_id": n.correlation_id,
+            "attempt_id": n.attempt_id, "status": n.status})
+res["n_nav_domain"] = len(res["nav_by_domain_filmhub"])
 res["n_nav"], res["n_rc"] = len(res["nav_rows"]), len(res["review_candidates"])
-out.write_text(json.dumps(res, indent=1)); print(json.dumps({k: res[k] for k in ("n_nav", "n_rc")}))
+out.write_text(json.dumps(res, indent=1)); print(json.dumps({k: res[k] for k in ("n_nav", "n_rc", "n_nav_domain")}))

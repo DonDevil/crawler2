@@ -1,0 +1,242 @@
+{
+ "nav_rows": [],
+ "review_candidates": [
+  {
+   "candidate_id": "e6bbf2df-ad77-563b-86f1-7b5c7b17d0b1",
+   "link_id": "lnk_2385a889a75f5d7d353f9c76",
+   "correlation_id": "cor_01a233ab97f67205b6099cc025c031e5",
+   "attempt_id": "01a233ab-a4f0-7227-b4b2-5b102adf031e",
+   "attempt_number": 1,
+   "status": "new"
+  },
+  {
+   "candidate_id": "415d24dd-38db-5575-8fc1-2f6fc07b4d62",
+   "link_id": "lnk_ad3fa3d08d2c8a6ccd52d725",
+   "correlation_id": "cor_01a233ab97f67205b6099cc025c031e5",
+   "attempt_id": "01a233ab-a4f0-7227-b4b2-5b102adf031e",
+   "attempt_number": 1,
+   "status": "new"
+  },
+  {
+   "candidate_id": "1fa65ea4-b24e-5471-aae3-d79e43e0ff24",
+   "link_id": "lnk_95d22749899c0bd8bd49685d",
+   "correlation_id": "cor_01a233ab97f57c99bd68cce57436a14b",
+   "attempt_id": "01a233ab-a498-781d-b942-a993184c39f0",
+   "attempt_number": 1,
+   "status": "new"
+  },
+  {
+   "candidate_id": "78512492-e422-51e3-a83e-ac17d0af6fc2",
+   "link_id": "lnk_1abbab84c40ad742558bbbf2",
+   "correlation_id": "cor_01a233ab97f57cf5b1c25538f71ee03e",
+   "attempt_id": "01a233ab-a1b6-7dc7-a28e-4531e93273cb",
+   "attempt_number": 1,
+   "status": "new"
+  },
+  {
+   "candidate_id": "039484a3-478a-5e87-aaaa-cd2e9e240186",
+   "link_id": "lnk_9d66dc6850261d6108dfe7fc",
+   "correlation_id": "cor_01a233ab97f57cf5b1c25538f71ee03e",
+   "attempt_id": "01a233ab-a1b6-7dc7-a28e-4531e93273cb",
+   "attempt_number": 1,
+   "status": "new"
+  },
+  {
+   "candidate_id": "9501efa6-57c9-55d9-94d4-2eb577612e28",
+   "link_id": "lnk_3352dff330cfbcc70d51af81",
+   "correlation_id": "cor_01a233ab97f2701a868f236206761c6a",
+   "attempt_id": "01a233ab-a1a0-7c56-9c81-033ec9cf8637",
+   "attempt_number": 1,
+   "status": "new"
+  },
+  {
+   "candidate_id": "11427154-d956-5898-985f-104039791f99",
+   "link_id": "lnk_7b19b8591380b9a52a1ca8e5",
+   "correlation_id": "cor_01a233ab97f2701a868f236206761c6a",
+   "attempt_id": "01a233ab-a1a0-7c56-9c81-033ec9cf8637",
+   "attempt_number": 1,
+   "status": "new"
+  }
+ ],
+ "nav_by_domain_filmhub": [
+  {
+   "link_id": "lnk_3b449226af3719400e3271ad",
+   "recorded_at": "2026-12-01T22:13:39.694000+00:00",
+   "status": "success",
+   "stop_reason": null,
+   "hops": 2,
+   "correlation_id": null,
+   "attempt_id": "01a233ab-b0ef-7ed5-a730-044ce01c89e0",
+   "fetch_attempt_id": null,
+   "link_url": "http://mirror-two.test/download/movie-006",
+   "final_status": "completed",
+   "by_link": [
+    {
+     "recorded_at": "2026-12-01T22:13:39.694000+00:00",
+     "correlation_id": "01a233ab-aeec-7e2d-acf1-f18e80fa34ee",
+     "attempt_id": "01a233ab-b0ef-7ed5-a730-044ce01c89e0",
+     "status": "success"
+    }
+   ]
+  },
+  {
+   "link_id": "lnk_827692b5de318b00aa13e5a8",
+   "recorded_at": "2026-12-01T22:13:39.657000+00:00",
+   "status": "success",
+   "stop_reason": null,
+   "hops": 1,
+   "correlation_id": null,
+   "attempt_id": "01a233ab-b0ca-706d-999f-2e80966865a6",
+   "fetch_attempt_id": null,
+   "link_url": "http://mirror-one.test/download/movie-011",
+   "final_status": "completed",
+   "by_link": [
+    {
+     "recorded_at": "2026-12-01T22:13:39.657000+00:00",
+     "correlation_id": "01a233ab-af20-787b-94d4-02d5b477ac64",
+     "attempt_id": "01a233ab-b0ca-706d-999f-2e80966865a6",
+     "status": "success"
+    },
+    {
+     "recorded_at": "2026-12-01T21:47:46.397000+00:00",
+     "correlation_id": "01a23393-f90c-7365-84ee-2aed4e99c17e",
+     "attempt_id": "01a23393-fd5d-7705-a039-123ca9c091b0",
+     "status": "success"
+    }
+   ]
+  },
+  {
+   "link_id": "lnk_f9ef6c243131b3c801b23125",
+   "recorded_at": "2026-12-01T22:13:39.657000+00:00",
+   "status": "success",
+   "stop_reason": null,
+   "hops": 1,
+   "correlation_id": null,
+   "attempt_id": "01a233ab-b0cb-75b6-9db2-9ded7544be94",
+   "fetch_attempt_id": null,
+   "link_url": "http://mirror-two.test/download/movie-026",
+   "final_status": "completed",
+   "by_link": [
+    {
+     "recorded_at": "2026-12-01T22:13:39.657000+00:00",
+     "correlation_id": "01a233ab-af7e-7d64-8b00-66d7f745fbf1",
+     "attempt_id": "01a233ab-b0cb-75b6-9db2-9ded7544be94",
+     "status": "success"
+    },
+    {
+     "recorded_at": "2026-12-01T21:47:47.834000+00:00",
+     "correlation_id": "01a23394-0018-7b62-a2f8-4f6fff7233b9",
+     "attempt_id": "01a23394-02fa-792a-a51b-80fb51a670a8",
+     "status": "success"
+    }
+   ]
+  },
+  {
+   "link_id": "seed:http://filmhub.test/movie/movie-011",
+   "recorded_at": "2026-12-01T22:13:36.624000+00:00",
+   "status": "policy_blocked",
+   "stop_reason": "external_subrequest_not_permitted",
+   "hops": 0,
+   "correlation_id": null,
+   "attempt_id": "01a233ab-a4f0-7227-b4b2-5b102adf031e",
+   "fetch_attempt_id": null,
+   "link_url": "http://filmhub.test/movie/movie-011",
+   "final_status": "blocked",
+   "by_link": [
+    {
+     "recorded_at": "2026-12-01T22:13:36.624000+00:00",
+     "correlation_id": "01a233ab-97f6-7205-b609-9cc025c031e5",
+     "attempt_id": "01a233ab-a4f0-7227-b4b2-5b102adf031e",
+     "status": "policy_blocked"
+    },
+    {
+     "recorded_at": "2026-12-01T21:47:36.943000+00:00",
+     "correlation_id": "01a23393-bfe9-784c-b0b8-9d96be952360",
+     "attempt_id": "01a23393-d870-7289-a649-b96ae1a53465",
+     "status": "success"
+    }
+   ]
+  },
+  {
+   "link_id": "seed:http://filmhub.test/movie/movie-006",
+   "recorded_at": "2026-12-01T22:13:36.534000+00:00",
+   "status": "policy_blocked",
+   "stop_reason": "external_subrequest_not_permitted",
+   "hops": 0,
+   "correlation_id": null,
+   "attempt_id": "01a233ab-a498-781d-b942-a993184c39f0",
+   "fetch_attempt_id": null,
+   "link_url": "http://filmhub.test/movie/movie-006",
+   "final_status": "blocked",
+   "by_link": [
+    {
+     "recorded_at": "2026-12-01T22:13:36.534000+00:00",
+     "correlation_id": "01a233ab-97f5-7c99-bd68-cce57436a14b",
+     "attempt_id": "01a233ab-a498-781d-b942-a993184c39f0",
+     "status": "policy_blocked"
+    },
+    {
+     "recorded_at": "2026-12-01T21:47:36.943000+00:00",
+     "correlation_id": "01a23393-bfe9-7c82-9bee-dd0360934615",
+     "attempt_id": "01a23393-d870-7876-b540-c45a39b506c3",
+     "status": "success"
+    }
+   ]
+  },
+  {
+   "link_id": "seed:http://filmhub.test/movie/movie-096",
+   "recorded_at": "2026-12-01T22:13:35.798000+00:00",
+   "status": "policy_blocked",
+   "stop_reason": "external_subrequest_not_permitted",
+   "hops": 0,
+   "correlation_id": null,
+   "attempt_id": "01a233ab-a1b6-7dc7-a28e-4531e93273cb",
+   "fetch_attempt_id": null,
+   "link_url": "http://filmhub.test/movie/movie-096",
+   "final_status": "blocked",
+   "by_link": [
+    {
+     "recorded_at": "2026-12-01T22:13:35.798000+00:00",
+     "correlation_id": "01a233ab-97f5-7cf5-b1c2-5538f71ee03e",
+     "attempt_id": "01a233ab-a1b6-7dc7-a28e-4531e93273cb",
+     "status": "policy_blocked"
+    },
+    {
+     "recorded_at": "2026-12-01T21:47:36.747000+00:00",
+     "correlation_id": "01a23393-bfe9-7969-aad4-6e954ae3c3e9",
+     "attempt_id": "01a23393-d7ab-714d-bfba-bbed62d76660",
+     "status": "success"
+    }
+   ]
+  },
+  {
+   "link_id": "seed:http://filmhub.test/movie/movie-026",
+   "recorded_at": "2026-12-01T22:13:35.775000+00:00",
+   "status": "policy_blocked",
+   "stop_reason": "external_subrequest_not_permitted",
+   "hops": 0,
+   "correlation_id": null,
+   "attempt_id": "01a233ab-a1a0-7c56-9c81-033ec9cf8637",
+   "fetch_attempt_id": null,
+   "link_url": "http://filmhub.test/movie/movie-026",
+   "final_status": "blocked",
+   "by_link": [
+    {
+     "recorded_at": "2026-12-01T22:13:35.775000+00:00",
+     "correlation_id": "01a233ab-97f2-701a-868f-236206761c6a",
+     "attempt_id": "01a233ab-a1a0-7c56-9c81-033ec9cf8637",
+     "status": "policy_blocked"
+    },
+    {
+     "recorded_at": "2026-12-01T21:47:36.752000+00:00",
+     "correlation_id": "01a23393-bfe9-7b01-adf5-10d9274a9412",
+     "attempt_id": "01a23393-d7b0-7af4-b04a-57b04a69b5ef",
+     "status": "success"
+    }
+   ]
+  }
+ ],
+ "n_nav_domain": 7,
+ "n_nav": 0,
+ "n_rc": 7
+}

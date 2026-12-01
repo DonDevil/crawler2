@@ -1,0 +1,1246 @@
+t=3s fetches=85 ok=85 rss=1270.7 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:50:37 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1215
+t=6s fetches=177 ok=177 rss=1298.7 health=FetcherHealth(state=<FetcherState.DEGRADED: 'degraded'>, reason='browser died; relaunch pending')
+2026-12-01 21:50:39 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1202
+t=9s fetches=257 ok=257 rss=1253.4 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:50:42 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+2026-12-01 21:50:43 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+t=12s fetches=335 ok=335 rss=1289.0 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:50:44 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1206
+t=15s fetches=408 ok=408 rss=1308.2 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:50:46 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+2026-12-01 21:50:48 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1219
+t=18s fetches=481 ok=481 rss=1190.0 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:50:49 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1205
+2026-12-01 21:50:51 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1203
+t=21s fetches=557 ok=557 rss=1215.6 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:50:52 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1201
+2026-12-01 21:50:53 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1201
+t=24s fetches=625 ok=625 rss=1181.8 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:50:55 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+2026-12-01 21:50:56 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1210
+2026-12-01 21:50:58 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+t=27s fetches=697 ok=697 rss=1290.8 health=FetcherHealth(state=<FetcherState.DEGRADED: 'degraded'>, reason='browser died; relaunch pending')
+2026-12-01 21:50:59 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1204
+2026-12-01 21:51:00 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1200
+2026-12-01 21:51:01 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1205
+t=30s fetches=757 ok=757 rss=387.4 health=FetcherHealth(state=<FetcherState.DEGRADED: 'degraded'>, reason='browser died; relaunch pending')
+2026-12-01 21:51:01 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1210
+2026-12-01 21:51:02 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1207
+2026-12-01 21:51:03 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1206
+t=33s fetches=809 ok=809 rss=1205.6 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:51:04 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+2026-12-01 21:51:06 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+2026-12-01 21:51:06 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1202
+t=36s fetches=870 ok=870 rss=1314.7 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:51:07 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+2026-12-01 21:51:09 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1218
+2026-12-01 21:51:10 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+t=39s fetches=943 ok=943 rss=912.1 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:51:11 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1205
+2026-12-01 21:51:12 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1207
+t=42s fetches=1007 ok=1007 rss=915.9 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:51:13 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1206
+2026-12-01 21:51:15 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+2026-12-01 21:51:16 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1204
+t=45s fetches=1073 ok=1073 rss=709.7 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:51:17 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1207
+2026-12-01 21:51:18 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1206
+t=48s fetches=1137 ok=1137 rss=710.4 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:51:19 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1200
+2026-12-01 21:51:20 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1201
+2026-12-01 21:51:21 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1207
+t=51s fetches=1197 ok=1197 rss=1313.2 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:51:23 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1217
+2026-12-01 21:51:24 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1207
+t=54s fetches=1267 ok=1267 rss=1273.1 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:51:25 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1210
+2026-12-01 21:51:26 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1205
+2026-12-01 21:51:27 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1201
+t=57s fetches=1327 ok=1327 rss=1201.9 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:51:28 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1206
+2026-12-01 21:51:29 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1203
+2026-12-01 21:51:30 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1213
+t=60s fetches=1388 ok=1388 rss=1310.6 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:51:32 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+2026-12-01 21:51:34 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1220
+t=63s fetches=1471 ok=1471 rss=1144.0 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:51:35 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+2026-12-01 21:51:36 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1203
+2026-12-01 21:51:37 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+t=66s fetches=1532 ok=1532 rss=814.5 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:51:39 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+2026-12-01 21:51:40 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1218
+t=69s fetches=1597 ok=1597 rss=1123.1 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:51:40 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1203
+2026-12-01 21:51:41 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1202
+2026-12-01 21:51:43 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1201
+t=72s fetches=1664 ok=1664 rss=1240.3 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:51:43 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+t=75s fetches=1736 ok=1736 rss=1314.6 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:51:46 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+2026-12-01 21:51:47 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1212
+2026-12-01 21:51:48 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1205
+t=78s fetches=1797 ok=1797 rss=1234.5 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:51:49 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1206
+2026-12-01 21:51:50 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1212
+2026-12-01 21:51:51 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1201
+t=81s fetches=1856 ok=1856 rss=1251.7 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:51:52 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1203
+2026-12-01 21:51:54 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1219
+t=84s fetches=1930 ok=1930 rss=1197.4 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:51:55 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1213
+2026-12-01 21:51:56 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1212
+2026-12-01 21:51:57 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+2026-12-01 21:51:58 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+t=87s fetches=1991 ok=1991 rss=1283.9 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:52:00 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+2026-12-01 21:52:01 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1202
+t=90s fetches=2063 ok=2063 rss=1265.4 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:52:02 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+2026-12-01 21:52:03 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+2026-12-01 21:52:04 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1206
+t=93s fetches=2124 ok=2124 rss=507.5 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:52:05 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+2026-12-01 21:52:06 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1201
+t=96s fetches=2185 ok=2185 rss=1321.7 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:52:07 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1215
+2026-12-01 21:52:09 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1228
+t=99s fetches=2257 ok=2257 rss=1282.2 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:52:11 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1218
+2026-12-01 21:52:12 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+2026-12-01 21:52:13 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1201
+t=102s fetches=2327 ok=2327 rss=1115.6 health=FetcherHealth(state=<FetcherState.DEGRADED: 'degraded'>, reason='browser died; relaunch pending')
+2026-12-01 21:52:14 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1204
+2026-12-01 21:52:15 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1204
+t=105s fetches=2391 ok=2391 rss=866.1 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:52:16 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1210
+2026-12-01 21:52:18 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1201
+t=108s fetches=2464 ok=2464 rss=1300.3 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:52:19 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1212
+2026-12-01 21:52:20 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1202
+2026-12-01 21:52:21 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+2026-12-01 21:52:22 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1200
+t=111s fetches=2526 ok=2526 rss=368.6 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:52:23 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1215
+2026-12-01 21:52:24 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1201
+t=114s fetches=2587 ok=2587 rss=1281.5 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:52:27 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1221
+t=117s fetches=2669 ok=2669 rss=650.1 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:52:28 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1201
+2026-12-01 21:52:29 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1207
+2026-12-01 21:52:30 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+t=120s fetches=2731 ok=2731 rss=1084.7 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:52:31 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+2026-12-01 21:52:32 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1204
+2026-12-01 21:52:33 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+t=123s fetches=2791 ok=2791 rss=1255.9 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:52:34 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1206
+2026-12-01 21:52:35 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+2026-12-01 21:52:37 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1218
+t=126s fetches=2857 ok=2857 rss=709.1 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:52:40 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1207
+t=129s fetches=2945 ok=2945 rss=1292.5 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:52:41 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1207
+2026-12-01 21:52:42 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+t=132s fetches=3007 ok=3007 rss=242.8 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:52:43 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1213
+2026-12-01 21:52:44 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1203
+2026-12-01 21:52:45 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1203
+t=135s fetches=3067 ok=3067 rss=996.2 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:52:46 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+2026-12-01 21:52:47 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1206
+2026-12-01 21:52:48 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1200
+t=138s fetches=3129 ok=3129 rss=1199.9 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:52:50 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1201
+2026-12-01 21:52:51 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1206
+t=141s fetches=3199 ok=3199 rss=1021.2 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:52:52 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1201
+2026-12-01 21:52:54 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1215
+2026-12-01 21:52:55 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1206
+t=144s fetches=3267 ok=3267 rss=1248.4 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:52:56 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1215
+2026-12-01 21:52:57 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1212
+2026-12-01 21:52:58 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1206
+t=147s fetches=3335 ok=3335 rss=1266.3 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:52:59 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+2026-12-01 21:53:00 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1210
+t=150s fetches=3393 ok=3393 rss=915.8 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:53:02 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1213
+2026-12-01 21:53:03 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1218
+t=153s fetches=3465 ok=3465 rss=1256.6 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:53:05 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1210
+2026-12-01 21:53:06 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1202
+t=156s fetches=3535 ok=3535 rss=1313.6 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:53:07 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1215
+2026-12-01 21:53:08 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1212
+2026-12-01 21:53:10 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1212
+t=159s fetches=3607 ok=3607 rss=1270.2 health=FetcherHealth(state=<FetcherState.DEGRADED: 'degraded'>, reason='browser died; relaunch pending')
+2026-12-01 21:53:11 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1213
+2026-12-01 21:53:12 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1204
+t=162s fetches=3669 ok=3669 rss=395.7 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:53:14 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1220
+2026-12-01 21:53:14 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1222
+2026-12-01 21:53:15 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1202
+2026-12-01 21:53:16 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1206
+t=165s fetches=3731 ok=3731 rss=1117.4 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:53:17 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+2026-12-01 21:53:18 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1213
+2026-12-01 21:53:19 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+t=168s fetches=3792 ok=3792 rss=1022.8 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:53:20 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1206
+2026-12-01 21:53:21 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+t=171s fetches=3852 ok=3852 rss=915.2 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:53:23 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1226
+2026-12-01 21:53:24 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1200
+2026-12-01 21:53:25 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+t=174s fetches=3917 ok=3917 rss=950.0 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:53:26 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1200
+2026-12-01 21:53:27 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1216
+t=177s fetches=3986 ok=3986 rss=1298.9 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:53:28 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1205
+2026-12-01 21:53:29 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1202
+2026-12-01 21:53:30 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+2026-12-01 21:53:31 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1213
+t=180s fetches=4045 ok=4045 rss=1282.3 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:53:33 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1220
+2026-12-01 21:53:34 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1212
+t=183s fetches=4107 ok=4107 rss=1196.8 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:53:35 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1212
+2026-12-01 21:53:36 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1203
+t=186s fetches=4177 ok=4177 rss=1282.4 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:53:37 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1212
+2026-12-01 21:53:38 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1218
+2026-12-01 21:53:39 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1206
+t=189s fetches=4237 ok=4237 rss=1257.6 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:53:41 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+2026-12-01 21:53:42 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1203
+2026-12-01 21:53:43 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1201
+t=192s fetches=4307 ok=4307 rss=399.5 health=FetcherHealth(state=<FetcherState.DEGRADED: 'degraded'>, reason='browser died; relaunch pending')
+2026-12-01 21:53:44 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1212
+2026-12-01 21:53:45 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1202
+2026-12-01 21:53:46 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1213
+t=195s fetches=4359 ok=4359 rss=1303.5 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:53:47 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1231
+2026-12-01 21:53:48 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1205
+2026-12-01 21:53:49 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+t=198s fetches=4431 ok=4431 rss=1300.9 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:53:50 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1206
+2026-12-01 21:53:51 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1212
+2026-12-01 21:53:52 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1213
+t=201s fetches=4487 ok=4487 rss=654.6 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:53:53 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1201
+2026-12-01 21:53:54 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+t=204s fetches=4553 ok=4553 rss=796.6 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:53:56 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1217
+2026-12-01 21:53:58 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+t=207s fetches=4627 ok=4627 rss=1292.3 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:53:59 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1201
+2026-12-01 21:54:01 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1205
+t=210s fetches=4697 ok=4697 rss=1281.1 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:54:02 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1204
+2026-12-01 21:54:03 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1218
+2026-12-01 21:54:04 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1217
+t=213s fetches=4767 ok=4767 rss=1216.2 health=FetcherHealth(state=<FetcherState.DEGRADED: 'degraded'>, reason='browser died; relaunch pending')
+2026-12-01 21:54:06 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1220
+2026-12-01 21:54:07 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1210
+t=216s fetches=4837 ok=4837 rss=1269.3 health=FetcherHealth(state=<FetcherState.DEGRADED: 'degraded'>, reason='browser died; relaunch pending')
+2026-12-01 21:54:08 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1201
+2026-12-01 21:54:09 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1213
+2026-12-01 21:54:10 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1206
+t=219s fetches=4898 ok=4898 rss=1025.0 health=FetcherHealth(state=<FetcherState.DEGRADED: 'degraded'>, reason='browser died; relaunch pending')
+2026-12-01 21:54:11 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1218
+2026-12-01 21:54:12 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1212
+2026-12-01 21:54:13 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1203
+t=222s fetches=4957 ok=4957 rss=610.7 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:54:14 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+2026-12-01 21:54:15 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+2026-12-01 21:54:16 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1201
+t=225s fetches=5017 ok=5017 rss=395.0 health=FetcherHealth(state=<FetcherState.DEGRADED: 'degraded'>, reason='browser died; relaunch pending')
+2026-12-01 21:54:17 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1206
+2026-12-01 21:54:18 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1220
+2026-12-01 21:54:19 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1215
+t=228s fetches=5069 ok=5069 rss=444.5 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:54:20 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+2026-12-01 21:54:20 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1210
+2026-12-01 21:54:21 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1212
+2026-12-01 21:54:22 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+t=231s fetches=5130 ok=5130 rss=1131.8 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:54:23 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1202
+2026-12-01 21:54:25 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1219
+t=234s fetches=5191 ok=5191 rss=412.0 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:54:26 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+2026-12-01 21:54:27 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1218
+2026-12-01 21:54:28 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1216
+t=237s fetches=5263 ok=5263 rss=814.6 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:54:29 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1207
+2026-12-01 21:54:30 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+2026-12-01 21:54:31 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1216
+t=240s fetches=5324 ok=5324 rss=714.3 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:54:32 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1220
+2026-12-01 21:54:33 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+t=243s fetches=5381 ok=5381 rss=991.8 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:54:35 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1204
+2026-12-01 21:54:36 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1213
+2026-12-01 21:54:37 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1215
+t=246s fetches=5443 ok=5443 rss=1190.4 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:54:38 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1217
+2026-12-01 21:54:39 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+2026-12-01 21:54:40 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+t=249s fetches=5503 ok=5503 rss=1093.0 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:54:41 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+2026-12-01 21:54:42 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+2026-12-01 21:54:43 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1203
+t=252s fetches=5563 ok=5563 rss=1133.1 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:54:44 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1205
+2026-12-01 21:54:46 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1216
+t=255s fetches=5631 ok=5631 rss=1295.9 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:54:47 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1203
+2026-12-01 21:54:48 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1212
+2026-12-01 21:54:49 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1207
+t=258s fetches=5697 ok=5697 rss=1200.2 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:54:50 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1202
+2026-12-01 21:54:51 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1202
+2026-12-01 21:54:52 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1203
+t=261s fetches=5757 ok=5757 rss=1030.8 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:54:53 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1213
+2026-12-01 21:54:54 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1204
+2026-12-01 21:54:55 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1207
+t=264s fetches=5817 ok=5817 rss=1039.0 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:54:56 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1207
+2026-12-01 21:54:57 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1210
+2026-12-01 21:54:58 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1218
+t=267s fetches=5877 ok=5877 rss=709.5 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:54:59 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1204
+2026-12-01 21:55:01 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1220
+t=270s fetches=5944 ok=5944 rss=742.1 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:55:02 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+2026-12-01 21:55:03 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1210
+2026-12-01 21:55:04 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1202
+t=273s fetches=6015 ok=6015 rss=707.1 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:55:05 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1203
+2026-12-01 21:55:07 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1223
+2026-12-01 21:55:07 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1221
+t=276s fetches=6073 ok=6073 rss=609.2 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:55:08 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1202
+2026-12-01 21:55:09 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1206
+2026-12-01 21:55:10 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1203
+t=280s fetches=6133 ok=6133 rss=919.2 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:55:11 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1204
+2026-12-01 21:55:12 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+2026-12-01 21:55:13 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1216
+t=283s fetches=6194 ok=6194 rss=816.0 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:55:14 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1218
+2026-12-01 21:55:15 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1212
+2026-12-01 21:55:16 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+t=286s fetches=6247 ok=6247 rss=1165.0 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:55:17 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1213
+2026-12-01 21:55:18 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1237
+2026-12-01 21:55:19 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+t=289s fetches=6307 ok=6307 rss=1302.7 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:55:20 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1205
+2026-12-01 21:55:21 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+2026-12-01 21:55:22 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1210
+t=292s fetches=6365 ok=6365 rss=1329.0 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:55:23 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1218
+2026-12-01 21:55:24 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1213
+2026-12-01 21:55:25 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1204
+t=295s fetches=6426 ok=6426 rss=1231.4 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:55:26 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+2026-12-01 21:55:26 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1204
+2026-12-01 21:55:28 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1218
+t=298s fetches=6497 ok=6497 rss=1242.8 health=FetcherHealth(state=<FetcherState.DEGRADED: 'degraded'>, reason='browser died; relaunch pending')
+2026-12-01 21:55:29 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1213
+2026-12-01 21:55:30 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1203
+2026-12-01 21:55:31 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1205
+t=301s fetches=6557 ok=6557 rss=550.8 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:55:32 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1206
+2026-12-01 21:55:33 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1213
+2026-12-01 21:55:34 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1210
+t=304s fetches=6617 ok=6617 rss=217.5 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:55:35 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1204
+2026-12-01 21:55:36 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1218
+2026-12-01 21:55:37 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1216
+t=307s fetches=6677 ok=6677 rss=241.5 health=FetcherHealth(state=<FetcherState.DEGRADED: 'degraded'>, reason='browser died; relaunch pending')
+2026-12-01 21:55:38 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1201
+2026-12-01 21:55:39 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1206
+2026-12-01 21:55:40 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1206
+t=310s fetches=6727 ok=6727 rss=389.5 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:55:41 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+2026-12-01 21:55:42 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1201
+2026-12-01 21:55:43 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+t=313s fetches=6796 ok=6796 rss=1325.4 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:55:44 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+2026-12-01 21:55:45 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1207
+2026-12-01 21:55:46 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1222
+t=316s fetches=6857 ok=6857 rss=203.5 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:55:47 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1215
+2026-12-01 21:55:48 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+2026-12-01 21:55:49 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1217
+t=319s fetches=6917 ok=6917 rss=344.3 health=FetcherHealth(state=<FetcherState.DEGRADED: 'degraded'>, reason='browser died; relaunch pending')
+2026-12-01 21:55:50 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+2026-12-01 21:55:51 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+2026-12-01 21:55:52 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1212
+t=322s fetches=6969 ok=6969 rss=1212.0 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:55:53 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1201
+2026-12-01 21:55:54 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1212
+2026-12-01 21:55:55 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1201
+t=325s fetches=7029 ok=7029 rss=1326.2 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:55:56 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1206
+2026-12-01 21:55:57 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1200
+2026-12-01 21:55:58 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+t=328s fetches=7089 ok=7089 rss=1157.9 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:55:59 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1207
+2026-12-01 21:55:59 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+2026-12-01 21:56:00 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1217
+2026-12-01 21:56:01 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+t=331s fetches=7151 ok=7151 rss=1214.8 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:56:02 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+2026-12-01 21:56:04 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1206
+t=334s fetches=7211 ok=7211 rss=1280.9 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:56:05 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+2026-12-01 21:56:06 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+2026-12-01 21:56:07 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1205
+t=337s fetches=7273 ok=7273 rss=1186.2 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:56:08 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1205
+2026-12-01 21:56:09 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1216
+2026-12-01 21:56:10 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+t=340s fetches=7344 ok=7344 rss=968.2 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:56:11 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1204
+2026-12-01 21:56:12 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1210
+2026-12-01 21:56:13 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+t=343s fetches=7406 ok=7406 rss=609.9 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:56:15 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1221
+2026-12-01 21:56:16 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1217
+t=346s fetches=7467 ok=7467 rss=1338.7 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:56:17 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+2026-12-01 21:56:18 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1205
+2026-12-01 21:56:19 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1210
+t=349s fetches=7529 ok=7529 rss=1287.6 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:56:20 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1203
+2026-12-01 21:56:21 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+t=352s fetches=7598 ok=7598 rss=1284.1 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:56:23 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1218
+2026-12-01 21:56:23 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1210
+2026-12-01 21:56:24 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1206
+2026-12-01 21:56:25 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1206
+t=355s fetches=7657 ok=7657 rss=391.6 health=FetcherHealth(state=<FetcherState.DEGRADED: 'degraded'>, reason='browser died; relaunch pending')
+2026-12-01 21:56:26 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+2026-12-01 21:56:27 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+t=358s fetches=7721 ok=7721 rss=391.4 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:56:29 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1217
+2026-12-01 21:56:30 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1203
+2026-12-01 21:56:31 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1205
+t=361s fetches=7781 ok=7781 rss=1256.4 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:56:32 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+2026-12-01 21:56:33 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1206
+2026-12-01 21:56:34 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1206
+t=364s fetches=7841 ok=7841 rss=1146.6 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:56:35 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1207
+2026-12-01 21:56:36 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1217
+2026-12-01 21:56:37 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1219
+2026-12-01 21:56:38 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1213
+t=367s fetches=7903 ok=7903 rss=1329.8 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:56:39 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+2026-12-01 21:56:40 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1215
+2026-12-01 21:56:41 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1220
+t=370s fetches=7963 ok=7963 rss=1269.8 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:56:42 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1217
+2026-12-01 21:56:43 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1201
+2026-12-01 21:56:44 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1207
+t=373s fetches=8024 ok=8024 rss=1235.5 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:56:45 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+2026-12-01 21:56:46 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1217
+2026-12-01 21:56:47 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+t=376s fetches=8085 ok=8085 rss=1217.1 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:56:48 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1213
+2026-12-01 21:56:49 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1206
+2026-12-01 21:56:49 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1215
+t=379s fetches=8137 ok=8137 rss=407.3 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:56:50 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1212
+2026-12-01 21:56:51 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1207
+2026-12-01 21:56:52 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1205
+t=382s fetches=8197 ok=8197 rss=510.4 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:56:53 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1218
+2026-12-01 21:56:54 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1215
+2026-12-01 21:56:55 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1213
+2026-12-01 21:56:56 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+t=385s fetches=8252 ok=8252 rss=1123.1 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:56:57 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1215
+2026-12-01 21:56:57 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1207
+2026-12-01 21:56:58 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+t=388s fetches=8307 ok=8307 rss=557.2 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:56:59 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1205
+2026-12-01 21:57:00 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1205
+2026-12-01 21:57:01 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+t=391s fetches=8367 ok=8367 rss=774.5 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:57:02 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1220
+2026-12-01 21:57:04 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+2026-12-01 21:57:05 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+t=394s fetches=8434 ok=8434 rss=1211.8 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:57:06 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1212
+2026-12-01 21:57:07 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1215
+t=397s fetches=8493 ok=8493 rss=1278.2 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:57:09 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1228
+2026-12-01 21:57:10 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1218
+2026-12-01 21:57:10 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1205
+t=400s fetches=8557 ok=8557 rss=554.5 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:57:12 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1223
+2026-12-01 21:57:13 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1218
+2026-12-01 21:57:14 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1204
+t=403s fetches=8627 ok=8627 rss=918.2 health=FetcherHealth(state=<FetcherState.DEGRADED: 'degraded'>, reason='browser died; relaunch pending')
+2026-12-01 21:57:15 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1207
+2026-12-01 21:57:15 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1226
+t=406s fetches=8689 ok=8689 rss=891.6 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:57:17 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1218
+2026-12-01 21:57:18 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1218
+2026-12-01 21:57:20 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+t=409s fetches=8757 ok=8757 rss=922.6 health=FetcherHealth(state=<FetcherState.DEGRADED: 'degraded'>, reason='browser died; relaunch pending')
+2026-12-01 21:57:21 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1215
+2026-12-01 21:57:22 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1207
+2026-12-01 21:57:23 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1202
+t=412s fetches=8817 ok=8817 rss=818.9 health=FetcherHealth(state=<FetcherState.DEGRADED: 'degraded'>, reason='browser died; relaunch pending')
+2026-12-01 21:57:24 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1206
+2026-12-01 21:57:25 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+2026-12-01 21:57:26 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1201
+t=415s fetches=8877 ok=8877 rss=714.9 health=FetcherHealth(state=<FetcherState.DEGRADED: 'degraded'>, reason='browser died; relaunch pending')
+2026-12-01 21:57:26 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+2026-12-01 21:57:27 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1204
+2026-12-01 21:57:28 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1204
+t=418s fetches=8929 ok=8929 rss=1154.0 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:57:29 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1216
+2026-12-01 21:57:30 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1204
+2026-12-01 21:57:31 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1216
+2026-12-01 21:57:32 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+t=421s fetches=8987 ok=8987 rss=821.4 health=FetcherHealth(state=<FetcherState.DEGRADED: 'degraded'>, reason='browser died; relaunch pending')
+2026-12-01 21:57:33 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+2026-12-01 21:57:34 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1210
+2026-12-01 21:57:35 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1203
+t=424s fetches=9047 ok=9047 rss=1128.8 health=FetcherHealth(state=<FetcherState.DEGRADED: 'degraded'>, reason='browser died; relaunch pending')
+2026-12-01 21:57:36 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+2026-12-01 21:57:37 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1206
+2026-12-01 21:57:38 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1207
+t=427s fetches=9107 ok=9107 rss=1122.4 health=FetcherHealth(state=<FetcherState.DEGRADED: 'degraded'>, reason='browser died; relaunch pending')
+2026-12-01 21:57:39 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1203
+2026-12-01 21:57:40 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1220
+2026-12-01 21:57:41 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1205
+t=430s fetches=9167 ok=9167 rss=1135.2 health=FetcherHealth(state=<FetcherState.DEGRADED: 'degraded'>, reason='browser died; relaunch pending')
+2026-12-01 21:57:42 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1202
+2026-12-01 21:57:43 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+2026-12-01 21:57:44 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1212
+t=433s fetches=9227 ok=9227 rss=921.7 health=FetcherHealth(state=<FetcherState.DEGRADED: 'degraded'>, reason='browser died; relaunch pending')
+2026-12-01 21:57:45 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1204
+2026-12-01 21:57:46 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1210
+2026-12-01 21:57:47 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1222
+t=436s fetches=9287 ok=9287 rss=920.1 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:57:48 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1207
+2026-12-01 21:57:49 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1205
+2026-12-01 21:57:50 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1227
+t=439s fetches=9347 ok=9347 rss=1326.8 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:57:51 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1204
+2026-12-01 21:57:52 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1203
+2026-12-01 21:57:53 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+t=442s fetches=9407 ok=9407 rss=1018.6 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:57:54 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1206
+2026-12-01 21:57:55 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1202
+2026-12-01 21:57:56 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+t=445s fetches=9467 ok=9467 rss=817.6 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:57:57 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1226
+2026-12-01 21:57:57 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+2026-12-01 21:57:58 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1210
+t=448s fetches=9525 ok=9525 rss=1040.4 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:57:59 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1210
+2026-12-01 21:58:00 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1215
+2026-12-01 21:58:01 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+t=451s fetches=9585 ok=9585 rss=1192.8 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:58:02 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+2026-12-01 21:58:03 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1207
+2026-12-01 21:58:04 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1206
+t=454s fetches=9645 ok=9645 rss=1291.1 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:58:05 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1207
+2026-12-01 21:58:06 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1202
+2026-12-01 21:58:08 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1201
+t=457s fetches=9711 ok=9711 rss=1254.6 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:58:09 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1206
+2026-12-01 21:58:10 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+2026-12-01 21:58:11 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1203
+t=460s fetches=9773 ok=9773 rss=1241.4 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:58:12 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1215
+2026-12-01 21:58:13 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1205
+2026-12-01 21:58:14 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1210
+t=463s fetches=9833 ok=9833 rss=1268.0 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:58:15 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+2026-12-01 21:58:16 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+t=466s fetches=9894 ok=9894 rss=1323.0 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:58:18 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1219
+2026-12-01 21:58:19 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1213
+2026-12-01 21:58:20 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1222
+t=469s fetches=9957 ok=9957 rss=249.9 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:58:21 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1225
+2026-12-01 21:58:22 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1205
+2026-12-01 21:58:23 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+t=472s fetches=10017 ok=10017 rss=343.4 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:58:24 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1204
+2026-12-01 21:58:25 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1215
+2026-12-01 21:58:26 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1210
+t=475s fetches=10077 ok=10077 rss=713.6 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:58:27 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1205
+2026-12-01 21:58:28 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1207
+2026-12-01 21:58:29 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1206
+t=478s fetches=10137 ok=10137 rss=715.0 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:58:30 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1218
+2026-12-01 21:58:31 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1203
+2026-12-01 21:58:32 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+t=481s fetches=10197 ok=10197 rss=616.0 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:58:33 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1202
+2026-12-01 21:58:34 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1202
+2026-12-01 21:58:35 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1212
+t=484s fetches=10257 ok=10257 rss=201.0 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:58:36 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1204
+2026-12-01 21:58:36 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1217
+2026-12-01 21:58:37 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1207
+t=487s fetches=10316 ok=10316 rss=1301.5 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:58:38 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1207
+2026-12-01 21:58:39 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1201
+2026-12-01 21:58:40 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+t=490s fetches=10373 ok=10373 rss=1325.8 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:58:42 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1223
+2026-12-01 21:58:43 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1207
+2026-12-01 21:58:44 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+t=493s fetches=10437 ok=10437 rss=716.9 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:58:45 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+2026-12-01 21:58:46 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1212
+2026-12-01 21:58:47 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1220
+t=497s fetches=10495 ok=10495 rss=1154.3 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:58:48 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1210
+2026-12-01 21:58:48 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1210
+2026-12-01 21:58:49 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1223
+t=500s fetches=10556 ok=10556 rss=1249.2 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:58:50 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1204
+2026-12-01 21:58:51 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+2026-12-01 21:58:52 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1219
+2026-12-01 21:58:53 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1203
+t=503s fetches=10617 ok=10617 rss=1338.3 health=FetcherHealth(state=<FetcherState.DEGRADED: 'degraded'>, reason='browser died; relaunch pending')
+2026-12-01 21:58:54 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1218
+2026-12-01 21:58:55 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+2026-12-01 21:58:56 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+t=506s fetches=10677 ok=10677 rss=1212.6 health=FetcherHealth(state=<FetcherState.DEGRADED: 'degraded'>, reason='browser died; relaunch pending')
+2026-12-01 21:58:57 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+2026-12-01 21:58:58 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+t=509s fetches=10733 ok=10733 rss=1214.9 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:59:00 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1218
+2026-12-01 21:59:01 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1212
+2026-12-01 21:59:01 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1229
+2026-12-01 21:59:02 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1215
+t=512s fetches=10795 ok=10795 rss=1318.2 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:59:03 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1221
+2026-12-01 21:59:04 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1221
+2026-12-01 21:59:05 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1207
+t=515s fetches=10847 ok=10847 rss=717.8 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:59:06 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1205
+2026-12-01 21:59:07 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1219
+2026-12-01 21:59:08 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1223
+t=518s fetches=10906 ok=10906 rss=1088.1 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:59:09 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1215
+2026-12-01 21:59:10 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1223
+2026-12-01 21:59:11 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1206
+t=521s fetches=10965 ok=10965 rss=1193.8 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:59:12 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1220
+2026-12-01 21:59:13 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+2026-12-01 21:59:14 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1210
+t=524s fetches=11026 ok=11026 rss=1306.7 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:59:15 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1221
+2026-12-01 21:59:16 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1221
+2026-12-01 21:59:17 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1217
+2026-12-01 21:59:17 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1210
+t=527s fetches=11088 ok=11088 rss=1338.8 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:59:18 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+2026-12-01 21:59:19 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1228
+2026-12-01 21:59:20 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1204
+t=530s fetches=11143 ok=11143 rss=1148.0 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:59:21 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1207
+2026-12-01 21:59:22 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+2026-12-01 21:59:23 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1215
+t=533s fetches=11204 ok=11204 rss=1248.5 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:59:24 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1220
+2026-12-01 21:59:25 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+2026-12-01 21:59:26 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+t=536s fetches=11266 ok=11266 rss=1325.7 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:59:27 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1228
+2026-12-01 21:59:28 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1221
+2026-12-01 21:59:29 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1210
+t=539s fetches=11315 ok=11315 rss=1273.4 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:59:30 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1204
+2026-12-01 21:59:30 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1222
+2026-12-01 21:59:31 [warning  ] browser_disconnected           component=crawlers.browser generation=496
+2026-12-01 21:59:32 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1219
+2026-12-01 21:59:32 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1229
+t=542s fetches=11373 ok=11367 rss=857.7 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:59:33 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1216
+2026-12-01 21:59:34 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1216
+2026-12-01 21:59:35 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1218
+t=545s fetches=11433 ok=11427 rss=1216.3 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:59:36 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1218
+2026-12-01 21:59:37 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+t=548s fetches=11488 ok=11482 rss=1107.3 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:59:39 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1207
+2026-12-01 21:59:40 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+2026-12-01 21:59:41 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1213
+t=551s fetches=11547 ok=11541 rss=253.8 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:59:42 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1212
+2026-12-01 21:59:43 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1219
+2026-12-01 21:59:44 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1213
+t=554s fetches=11609 ok=11603 rss=291.9 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:59:45 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1219
+2026-12-01 21:59:46 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1221
+2026-12-01 21:59:47 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+t=557s fetches=11670 ok=11664 rss=404.0 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:59:48 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1207
+2026-12-01 21:59:49 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1207
+2026-12-01 21:59:50 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1203
+t=560s fetches=11737 ok=11731 rss=1118.8 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:59:51 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1212
+2026-12-01 21:59:52 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1204
+2026-12-01 21:59:53 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1234
+t=563s fetches=11793 ok=11787 rss=1130.2 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:59:54 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1205
+2026-12-01 21:59:55 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1215
+2026-12-01 21:59:56 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1222
+t=566s fetches=11853 ok=11847 rss=604.5 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 21:59:57 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1225
+2026-12-01 21:59:58 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1222
+2026-12-01 21:59:58 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+2026-12-01 22:00:00 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1222
+t=569s fetches=11911 ok=11905 rss=714.3 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:00:01 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+2026-12-01 22:00:02 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+2026-12-01 22:00:03 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1204
+t=572s fetches=11972 ok=11966 rss=1238.3 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:00:04 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1212
+2026-12-01 22:00:05 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1205
+2026-12-01 22:00:06 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+t=575s fetches=12033 ok=12027 rss=1299.3 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:00:07 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1221
+2026-12-01 22:00:07 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1232
+2026-12-01 22:00:08 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1212
+t=578s fetches=12087 ok=12081 rss=1330.8 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:00:09 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1216
+2026-12-01 22:00:11 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1213
+t=581s fetches=12155 ok=12149 rss=1233.6 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:00:12 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1219
+2026-12-01 22:00:13 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+2026-12-01 22:00:14 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1216
+2026-12-01 22:00:15 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1217
+t=584s fetches=12214 ok=12208 rss=1338.7 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:00:16 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1216
+2026-12-01 22:00:17 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+2026-12-01 22:00:18 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1220
+t=587s fetches=12275 ok=12269 rss=1151.4 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:00:19 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+2026-12-01 22:00:20 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1228
+2026-12-01 22:00:21 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+t=590s fetches=12330 ok=12324 rss=937.8 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:00:21 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1229
+2026-12-01 22:00:22 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1213
+2026-12-01 22:00:23 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1225
+t=593s fetches=12387 ok=12381 rss=1193.2 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:00:24 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1215
+2026-12-01 22:00:25 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1215
+2026-12-01 22:00:26 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+2026-12-01 22:00:27 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1222
+t=596s fetches=12441 ok=12435 rss=818.6 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:00:28 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1213
+2026-12-01 22:00:29 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+2026-12-01 22:00:30 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1216
+t=599s fetches=12502 ok=12496 rss=1084.8 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:00:31 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1219
+2026-12-01 22:00:32 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1213
+2026-12-01 22:00:33 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+t=602s fetches=12563 ok=12557 rss=1300.9 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:00:34 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1216
+2026-12-01 22:00:35 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1224
+2026-12-01 22:00:36 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1215
+t=605s fetches=12623 ok=12617 rss=1332.3 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:00:37 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1226
+2026-12-01 22:00:38 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1215
+2026-12-01 22:00:39 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+t=608s fetches=12685 ok=12679 rss=1332.5 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:00:40 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1238
+2026-12-01 22:00:41 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1222
+t=611s fetches=12741 ok=12735 rss=826.7 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:00:42 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+2026-12-01 22:00:43 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1206
+2026-12-01 22:00:44 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+t=614s fetches=12801 ok=12795 rss=723.5 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:00:45 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+2026-12-01 22:00:46 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1219
+2026-12-01 22:00:47 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1229
+2026-12-01 22:00:48 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1217
+t=617s fetches=12863 ok=12857 rss=721.4 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:00:49 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+2026-12-01 22:00:50 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+2026-12-01 22:00:50 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+t=620s fetches=12917 ok=12911 rss=1286.8 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:00:51 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1215
+2026-12-01 22:00:52 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1223
+2026-12-01 22:00:53 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1216
+t=623s fetches=12973 ok=12967 rss=624.4 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:00:54 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1219
+2026-12-01 22:00:55 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1222
+2026-12-01 22:00:56 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+t=626s fetches=13035 ok=13029 rss=206.3 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:00:57 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1212
+2026-12-01 22:00:58 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+2026-12-01 22:00:59 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1210
+2026-12-01 22:01:00 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1224
+t=629s fetches=13095 ok=13089 rss=292.4 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:01:01 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1217
+2026-12-01 22:01:02 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1221
+t=632s fetches=13147 ok=13141 rss=1032.6 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:01:03 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1225
+2026-12-01 22:01:04 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1219
+2026-12-01 22:01:05 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1220
+t=635s fetches=13207 ok=13201 rss=929.8 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:01:06 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+2026-12-01 22:01:07 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1220
+2026-12-01 22:01:08 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1227
+t=638s fetches=13269 ok=13263 rss=933.7 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:01:09 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1213
+2026-12-01 22:01:10 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+2026-12-01 22:01:11 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1212
+t=641s fetches=13331 ok=13325 rss=920.6 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:01:12 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1215
+2026-12-01 22:01:13 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1219
+2026-12-01 22:01:14 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1221
+t=644s fetches=13391 ok=13385 rss=933.2 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:01:15 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1207
+2026-12-01 22:01:16 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1219
+2026-12-01 22:01:17 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1213
+t=647s fetches=13452 ok=13446 rss=824.7 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:01:18 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1213
+2026-12-01 22:01:19 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+2026-12-01 22:01:20 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+t=650s fetches=13515 ok=13509 rss=614.0 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:01:21 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1218
+2026-12-01 22:01:22 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1218
+2026-12-01 22:01:23 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1233
+t=653s fetches=13567 ok=13561 rss=206.6 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:01:24 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+2026-12-01 22:01:25 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1222
+2026-12-01 22:01:26 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1220
+t=656s fetches=13627 ok=13621 rss=1136.3 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:01:27 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1210
+2026-12-01 22:01:28 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1217
+2026-12-01 22:01:29 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1225
+t=659s fetches=13689 ok=13683 rss=1030.8 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:01:30 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1221
+2026-12-01 22:01:31 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1217
+2026-12-01 22:01:32 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1226
+2026-12-01 22:01:33 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1217
+t=662s fetches=13751 ok=13745 rss=932.3 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:01:34 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1210
+2026-12-01 22:01:35 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1220
+2026-12-01 22:01:36 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1215
+t=665s fetches=13807 ok=13801 rss=869.0 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:01:37 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1219
+2026-12-01 22:01:38 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+2026-12-01 22:01:39 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1213
+t=668s fetches=13867 ok=13861 rss=1309.3 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:01:40 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1219
+2026-12-01 22:01:41 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1220
+2026-12-01 22:01:42 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+t=671s fetches=13927 ok=13921 rss=1113.8 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:01:43 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1223
+2026-12-01 22:01:44 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1218
+2026-12-01 22:01:45 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1218
+t=674s fetches=13987 ok=13981 rss=1171.7 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:01:46 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1219
+2026-12-01 22:01:47 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1221
+t=677s fetches=14045 ok=14039 rss=1311.4 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:01:48 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1221
+2026-12-01 22:01:49 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1225
+2026-12-01 22:01:50 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1227
+t=680s fetches=14106 ok=14100 rss=667.3 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:01:51 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+2026-12-01 22:01:52 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1224
+2026-12-01 22:01:53 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+t=683s fetches=14167 ok=14161 rss=731.9 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:01:55 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1225
+2026-12-01 22:01:55 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1218
+2026-12-01 22:01:56 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+t=686s fetches=14229 ok=14223 rss=821.2 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:01:57 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1207
+2026-12-01 22:01:58 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+2026-12-01 22:01:59 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1224
+t=689s fetches=14291 ok=14285 rss=723.4 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:02:00 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+2026-12-01 22:02:01 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1210
+2026-12-01 22:02:02 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1219
+t=692s fetches=14353 ok=14347 rss=619.3 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:02:04 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1231
+2026-12-01 22:02:05 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1207
+t=695s fetches=14425 ok=14419 rss=1328.3 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:02:06 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1220
+2026-12-01 22:02:07 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1234
+2026-12-01 22:02:08 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1216
+t=698s fetches=14485 ok=14479 rss=513.3 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:02:10 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1203
+2026-12-01 22:02:11 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1206
+2026-12-01 22:02:12 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1224
+t=701s fetches=14547 ok=14541 rss=1174.1 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:02:13 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1216
+2026-12-01 22:02:14 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+2026-12-01 22:02:15 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1218
+t=704s fetches=14607 ok=14601 rss=1306.8 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:02:16 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1221
+2026-12-01 22:02:17 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1218
+2026-12-01 22:02:18 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+t=707s fetches=14667 ok=14661 rss=1330.8 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:02:19 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1223
+2026-12-01 22:02:20 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1221
+2026-12-01 22:02:21 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+t=710s fetches=14727 ok=14721 rss=1332.3 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:02:22 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1206
+2026-12-01 22:02:23 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1220
+2026-12-01 22:02:24 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+t=713s fetches=14787 ok=14781 rss=1283.4 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:02:25 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+2026-12-01 22:02:26 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1205
+2026-12-01 22:02:26 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1226
+t=716s fetches=14843 ok=14837 rss=206.6 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:02:27 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1224
+2026-12-01 22:02:28 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1228
+2026-12-01 22:02:29 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+t=719s fetches=14905 ok=14899 rss=206.6 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:02:30 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+2026-12-01 22:02:31 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1212
+2026-12-01 22:02:32 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+t=722s fetches=14959 ok=14953 rss=269.6 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:02:34 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1224
+2026-12-01 22:02:35 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+2026-12-01 22:02:36 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1219
+t=725s fetches=15033 ok=15027 rss=629.5 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:02:37 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1217
+2026-12-01 22:02:38 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1220
+2026-12-01 22:02:39 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+t=728s fetches=15087 ok=15081 rss=1305.3 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:02:40 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1210
+2026-12-01 22:02:41 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1218
+2026-12-01 22:02:42 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+t=731s fetches=15153 ok=15147 rss=841.7 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:02:43 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+2026-12-01 22:02:44 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1213
+2026-12-01 22:02:45 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1213
+t=734s fetches=15214 ok=15208 rss=929.9 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:02:46 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+2026-12-01 22:02:47 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+2026-12-01 22:02:48 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1215
+t=737s fetches=15275 ok=15269 rss=978.3 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:02:49 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1223
+2026-12-01 22:02:50 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1210
+t=740s fetches=15336 ok=15330 rss=1191.5 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:02:51 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1207
+2026-12-01 22:02:52 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1220
+2026-12-01 22:02:53 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1210
+t=743s fetches=15398 ok=15392 rss=209.1 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:02:54 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1206
+2026-12-01 22:02:55 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+2026-12-01 22:02:56 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+2026-12-01 22:02:57 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1216
+t=746s fetches=15458 ok=15452 rss=383.6 health=FetcherHealth(state=<FetcherState.DEGRADED: 'degraded'>, reason='browser died; relaunch pending')
+2026-12-01 22:02:59 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1210
+2026-12-01 22:03:00 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1223
+t=749s fetches=15517 ok=15511 rss=1203.8 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:03:01 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1218
+2026-12-01 22:03:02 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1224
+2026-12-01 22:03:03 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+t=752s fetches=15572 ok=15566 rss=1021.7 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:03:04 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+2026-12-01 22:03:05 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1216
+2026-12-01 22:03:06 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1218
+t=755s fetches=15633 ok=15627 rss=1033.8 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:03:07 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1221
+2026-12-01 22:03:07 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1223
+2026-12-01 22:03:08 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1215
+2026-12-01 22:03:09 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1219
+t=758s fetches=15693 ok=15687 rss=839.1 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:03:10 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1207
+2026-12-01 22:03:11 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1220
+2026-12-01 22:03:12 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1216
+t=761s fetches=15754 ok=15748 rss=870.8 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:03:13 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1217
+2026-12-01 22:03:14 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+2026-12-01 22:03:15 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1221
+t=764s fetches=15807 ok=15801 rss=1264.6 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:03:16 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1216
+2026-12-01 22:03:17 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1222
+2026-12-01 22:03:18 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+t=767s fetches=15867 ok=15861 rss=1266.8 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:03:19 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1215
+2026-12-01 22:03:20 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1216
+2026-12-01 22:03:21 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1216
+t=770s fetches=15927 ok=15921 rss=1336.9 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:03:22 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+2026-12-01 22:03:23 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1216
+2026-12-01 22:03:24 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+t=773s fetches=15987 ok=15981 rss=1234.9 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:03:25 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1206
+2026-12-01 22:03:26 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+2026-12-01 22:03:27 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1221
+t=776s fetches=16047 ok=16041 rss=1205.5 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:03:28 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1218
+2026-12-01 22:03:29 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1220
+2026-12-01 22:03:30 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+t=779s fetches=16107 ok=16101 rss=1279.8 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:03:31 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+2026-12-01 22:03:32 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1219
+2026-12-01 22:03:33 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+t=782s fetches=16167 ok=16161 rss=1108.5 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:03:34 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1220
+2026-12-01 22:03:35 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1221
+2026-12-01 22:03:36 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+t=785s fetches=16227 ok=16221 rss=1217.4 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:03:37 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+2026-12-01 22:03:38 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1219
+2026-12-01 22:03:39 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1207
+t=788s fetches=16287 ok=16281 rss=1173.5 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:03:40 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1219
+2026-12-01 22:03:41 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1219
+2026-12-01 22:03:42 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1210
+t=791s fetches=16347 ok=16341 rss=1215.0 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:03:43 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+2026-12-01 22:03:44 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1220
+2026-12-01 22:03:45 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1201
+t=795s fetches=16407 ok=16401 rss=1299.5 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:03:46 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1220
+2026-12-01 22:03:47 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1210
+2026-12-01 22:03:48 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1219
+t=798s fetches=16467 ok=16461 rss=1322.9 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:03:49 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+2026-12-01 22:03:50 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+t=801s fetches=16528 ok=16522 rss=1194.5 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:03:51 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1206
+2026-12-01 22:03:52 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+2026-12-01 22:03:53 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1212
+2026-12-01 22:03:54 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1213
+t=804s fetches=16590 ok=16584 rss=729.8 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:03:55 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1222
+2026-12-01 22:03:56 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+2026-12-01 22:03:57 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1207
+t=807s fetches=16647 ok=16641 rss=1145.5 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:03:58 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1218
+2026-12-01 22:03:59 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1225
+2026-12-01 22:04:00 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1213
+2026-12-01 22:04:00 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1219
+t=810s fetches=16701 ok=16695 rss=723.6 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:04:01 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+2026-12-01 22:04:02 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+2026-12-01 22:04:03 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1215
+t=813s fetches=16757 ok=16751 rss=945.0 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:04:04 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1206
+2026-12-01 22:04:05 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+2026-12-01 22:04:06 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+t=816s fetches=16817 ok=16811 rss=1178.1 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:04:07 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+2026-12-01 22:04:08 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1225
+2026-12-01 22:04:09 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+t=819s fetches=16877 ok=16871 rss=1323.0 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:04:10 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+2026-12-01 22:04:11 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1223
+2026-12-01 22:04:12 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1212
+t=822s fetches=16937 ok=16931 rss=1241.7 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:04:13 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1223
+2026-12-01 22:04:14 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1210
+2026-12-01 22:04:15 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+t=825s fetches=16997 ok=16991 rss=1270.6 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:04:16 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1223
+2026-12-01 22:04:17 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+2026-12-01 22:04:18 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1205
+t=828s fetches=17057 ok=17051 rss=1321.2 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:04:19 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1213
+2026-12-01 22:04:20 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+2026-12-01 22:04:21 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1210
+t=831s fetches=17107 ok=17101 rss=1279.8 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:04:22 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1218
+2026-12-01 22:04:23 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1222
+2026-12-01 22:04:24 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1221
+t=834s fetches=17167 ok=17161 rss=1222.1 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:04:25 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1213
+2026-12-01 22:04:26 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+2026-12-01 22:04:27 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1228
+t=837s fetches=17227 ok=17221 rss=402.7 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:04:28 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1216
+2026-12-01 22:04:29 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1224
+2026-12-01 22:04:30 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1207
+t=840s fetches=17288 ok=17282 rss=576.9 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:04:31 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1219
+2026-12-01 22:04:32 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+2026-12-01 22:04:33 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1229
+t=843s fetches=17349 ok=17343 rss=582.8 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:04:34 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+2026-12-01 22:04:34 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+2026-12-01 22:04:35 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1201
+2026-12-01 22:04:36 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1220
+t=846s fetches=17411 ok=17405 rss=668.8 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:04:37 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1222
+2026-12-01 22:04:38 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1225
+2026-12-01 22:04:39 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+t=849s fetches=17472 ok=17466 rss=876.9 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:04:40 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+2026-12-01 22:04:41 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1219
+2026-12-01 22:04:42 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1212
+t=852s fetches=17533 ok=17527 rss=961.8 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:04:43 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1216
+2026-12-01 22:04:44 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1213
+2026-12-01 22:04:45 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1213
+t=855s fetches=17593 ok=17587 rss=1049.6 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:04:46 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1221
+2026-12-01 22:04:48 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1207
+2026-12-01 22:04:49 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1221
+t=858s fetches=17653 ok=17647 rss=620.6 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:04:50 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1226
+2026-12-01 22:04:51 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1217
+2026-12-01 22:04:52 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1219
+t=861s fetches=17713 ok=17707 rss=292.2 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:04:53 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+2026-12-01 22:04:53 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+2026-12-01 22:04:54 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1226
+t=864s fetches=17767 ok=17761 rss=241.7 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:04:55 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+2026-12-01 22:04:56 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1223
+2026-12-01 22:04:57 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1216
+t=867s fetches=17827 ok=17821 rss=1336.5 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:04:58 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1223
+2026-12-01 22:04:59 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1232
+2026-12-01 22:05:00 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1219
+t=870s fetches=17887 ok=17881 rss=1183.3 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:05:01 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1211
+2026-12-01 22:05:02 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1218
+2026-12-01 22:05:03 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+t=873s fetches=17945 ok=17939 rss=1217.1 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:05:04 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+2026-12-01 22:05:05 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1215
+2026-12-01 22:05:06 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1213
+t=876s fetches=18007 ok=18001 rss=1134.1 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:05:07 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1210
+2026-12-01 22:05:08 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1207
+2026-12-01 22:05:09 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1210
+t=879s fetches=18068 ok=18062 rss=924.3 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:05:10 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1215
+2026-12-01 22:05:11 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1209
+2026-12-01 22:05:12 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1219
+t=882s fetches=18129 ok=18123 rss=923.6 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:05:13 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1223
+2026-12-01 22:05:14 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1207
+2026-12-01 22:05:15 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1207
+t=885s fetches=18186 ok=18180 rss=922.7 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:05:16 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1207
+2026-12-01 22:05:17 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1222
+2026-12-01 22:05:18 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1210
+t=888s fetches=18249 ok=18243 rss=1170.7 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:05:19 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1213
+2026-12-01 22:05:20 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1206
+2026-12-01 22:05:21 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1221
+t=891s fetches=18309 ok=18303 rss=1189.2 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:05:22 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1210
+2026-12-01 22:05:23 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1212
+2026-12-01 22:05:24 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1208
+t=894s fetches=18369 ok=18363 rss=1292.8 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:05:25 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1214
+2026-12-01 22:05:26 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1210
+2026-12-01 22:05:27 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1221
+2026-12-01 22:05:28 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1218
+t=897s fetches=18430 ok=18424 rss=1314.5 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+2026-12-01 22:05:29 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1221
+2026-12-01 22:05:30 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1223
+2026-12-01 22:05:31 [info     ] browser_rss_recycle            component=crawlers.browser limit=1200 rss_mb=1217
+t=900s fetches=18491 ok=18485 rss=1265.4 health=FetcherHealth(state=<FetcherState.READY: 'ready'>, reason='')
+RESULT_JSON:{"tool": "benchmarks/p5-browser/load.py", "machine": "9a6c43ca05a5", "cpu_count": 16, "git": "", "config": {"duration_s": 900.0, "concurrency": 8, "contexts": 4, "pages_per_context": 2, "recycle_pages": 25, "click_discovery": true, "browser_rss_limit_mb": 1200, "egress_guard": true}, "fetches": 18499, "ok": 18491, "outcomes": {"ok": 18491, "fetcher_crash": 8}, "throughput_per_s": 20.55, "latency_s": {"p50": 0.274, "p95": 0.638, "max": 0.971, "mean": 0.389}, "rss_mb": {"min": 194.2, "max": 1346.5, "first_half_max": 1338.7, "second_half_max": 1346.5}, "cpu_pct_tree": {"mean": 22.1, "max": 160.8}, "pool": {"browser_launches": 859, "browser_restarts": 1, "browser_recycles": 857, "contexts_created": 3437, "contexts_closed": 3437, "pages_opened": 18499, "pages_closed": 18499}, "crash": {"killed_pid": 164927, "killed_at_s": 540.1, "failed_fetches_after_kill": 6, "first_success_after_kill_s": 0.01, "last_failure_after_kill_s": 0.01}, "shutdown": {"close_s": 0.47, "chromium_or_driver_procs_before": 10, "left_after": 0}, "cgroup": {"memory.peak": ["574140416"], "memory.max": ["1610612736"], "memory.current": ["190488576"], "memory.events": ["low", "0", "high", "0", "max", "0", "oom", "0", "oom_kill", "0", "oom_group_kill", "0", "sock_throttled", "0"], "tmp_used_mb": 0.8}, "samples": [{"t": 0.0, "rss_mb": 405.1, "cpu_pct": 0.0, "procs": 6}, {"t": 2.0, "rss_mb": 1270.7, "cpu_pct": 160.8, "procs": 14}, {"t": 4.0, "rss_mb": 1298.7, "cpu_pct": 158.3, "procs": 14}, {"t": 6.0, "rss_mb": 374.3, "cpu_pct": 30.5, "procs": 5}, {"t": 8.0, "rss_mb": 1253.4, "cpu_pct": 138.9, "procs": 14}, {"t": 10.0, "rss_mb": 1289.0, "cpu_pct": 30.0, "procs": 14}, {"t": 12.0, "rss_mb": 707.8, "cpu_pct": 24.4, "procs": 8}, {"t": 14.0, "rss_mb": 1308.2, "cpu_pct": 28.4, "procs": 14}, {"t": 16.0, "rss_mb": 1190.0, "cpu_pct": 25.0, "procs": 13}, {"t": 18.0, "rss_mb": 1188.4, "cpu_pct": 30.4, "procs": 13}, {"t": 20.0, "rss_mb": 1215.6, "cpu_pct": 26.9, "procs": 14}, {"t": 22.0, "rss_mb": 1181.8, "cpu_pct": 22.5, "procs": 13}, {"t": 24.0, "rss_mb": 1197.1, "cpu_pct": 26.4, "procs": 14}, {"t": 26.1, "rss_mb": 1290.8, "cpu_pct": 24.5, "procs": 14}, {"t": 28.1, "rss_mb": 387.4, "cpu_pct": 23.0, "procs": 5}, {"t": 30.1, "rss_mb": 385.8, "cpu_pct": 21.0, "procs": 5}, {"t": 32.1, "rss_mb": 1205.6, "cpu_pct": 18.5, "procs": 13}, {"t": 34.1, "rss_mb": 1314.7, "cpu_pct": 22.5, "procs": 14}, {"t": 36.1, "rss_mb": 1205.3, "cpu_pct": 23.5, "procs": 13}, {"t": 38.1, "rss_mb": 912.1, "cpu_pct": 23.5, "procs": 11}, {"t": 40.1, "rss_mb": 915.9, "cpu_pct": 20.0, "procs": 10}, {"t": 42.1, "rss_mb": 1022.0, "cpu_pct": 21.5, "procs": 12}, {"t": 44.1, "rss_mb": 709.7, "cpu_pct": 24.5, "procs": 9}, {"t": 46.1, "rss_mb": 710.4, "cpu_pct": 19.5, "procs": 8}, {"t": 48.1, "rss_mb": 1311.9, "cpu_pct": 26.5, "procs": 14}, {"t": 50.1, "rss_mb": 1313.2, "cpu_pct": 18.0, "procs": 14}, {"t": 52.1, "rss_mb": 1273.1, "cpu_pct": 24.0, "procs": 14}, {"t": 54.1, "rss_mb": 1314.1, "cpu_pct": 21.0, "procs": 14}, {"t": 56.1, "rss_mb": 1201.9, "cpu_pct": 22.6, "procs": 14}, {"t": 58.1, "rss_mb": 1310.6, "cpu_pct": 20.0, "procs": 14}, {"t": 60.1, "rss_mb": 1270.4, "cpu_pct": 22.5, "procs": 14}, {"t": 62.1, "rss_mb": 1144.0, "cpu_pct": 25.0, "procs": 13}, {"t": 64.1, "rss_mb": 814.5, "cpu_pct": 23.0, "procs": 10}, {"t": 66.1, "rss_mb": 921.1, "cpu_pct": 21.0, "procs": 10}, {"t": 68.2, "rss_mb": 1123.1, "cpu_pct": 23.5, "procs": 13}, {"t": 70.2, "rss_mb": 1240.3, "cpu_pct": 23.9, "procs": 14}, {"t": 72.2, "rss_mb": 194.2, "cpu_pct": 22.0, "procs": 1}, {"t": 74.2, "rss_mb": 1314.6, "cpu_pct": 21.0, "procs": 14}, {"t": 76.2, "rss_mb": 1234.5, "cpu_pct": 28.4, "procs": 14}, {"t": 78.2, "rss_mb": 1308.8, "cpu_pct": 20.0, "procs": 14}, {"t": 80.2, "rss_mb": 1251.7, "cpu_pct": 19.0, "procs": 14}, {"t": 82.2, "rss_mb": 1197.4, "cpu_pct": 20.0, "procs": 13}, {"t": 84.2, "rss_mb": 1254.4, "cpu_pct": 27.9, "procs": 14}, {"t": 86.2, "rss_mb": 1283.9, "cpu_pct": 20.5, "procs": 14}, {"t": 88.2, "rss_mb": 1265.4, "cpu_pct": 23.9, "procs": 14}, {"t": 90.2, "rss_mb": 609.0, "cpu_pct": 21.5, "procs": 7}, {"t": 92.2, "rss_mb": 507.5, "cpu_pct": 19.0, "procs": 7}, {"t": 94.2, "rss_mb": 1321.7, "cpu_pct": 18.5, "procs": 14}, {"t": 96.2, "rss_mb": 1281.7, "cpu_pct": 26.9, "procs": 14}, {"t": 98.2, "rss_mb": 1282.2, "cpu_pct": 24.9, "procs": 14}, {"t": 100.2, "rss_mb": 1115.6, "cpu_pct": 22.9, "procs": 12}, {"t": 102.2, "rss_mb": 712.2, "cpu_pct": 19.0, "procs": 9}, {"t": 104.2, "rss_mb": 866.1, "cpu_pct": 20.0, "procs": 10}, {"t": 106.2, "rss_mb": 1300.3, "cpu_pct": 28.4, "procs": 14}, {"t": 108.2, "rss_mb": 1259.4, "cpu_pct": 24.0, "procs": 14}, {"t": 110.2, "rss_mb": 368.6, "cpu_pct": 17.5, "procs": 5}, {"t": 112.2, "rss_mb": 1281.5, "cpu_pct": 21.5, "procs": 14}, {"t": 114.2, "rss_mb": 1184.4, "cpu_pct": 23.5, "procs": 13}, {"t": 116.2, "rss_mb": 650.1, "cpu_pct": 25.5, "procs": 8}, {"t": 118.2, "rss_mb": 1084.7, "cpu_pct": 28.4, "procs": 14}, {"t": 120.2, "rss_mb": 1142.7, "cpu_pct": 22.9, "procs": 13}, {"t": 122.2, "rss_mb": 1255.9, "cpu_pct": 19.5, "procs": 14}, {"t": 124.3, "rss_mb": 709.1, "cpu_pct": 19.0, "procs": 8}, {"t": 126.3, "rss_mb": 1127.6, "cpu_pct": 22.0, "procs": 13}, {"t": 128.3, "rss_mb": 1292.5, "cpu_pct": 145.8, "procs": 14}, {"t": 130.3, "rss_mb": 242.8, "cpu_pct": 25.5, "procs": 4}, {"t": 132.3, "rss_mb": 1206.5, "cpu_pct": 22.0, "procs": 13}, {"t": 134.3, "rss_mb": 996.2, "cpu_pct": 19.5, "procs": 11}, {"t": 136.3, "rss_mb": 1199.9, "cpu_pct": 20.0, "procs": 13}, {"t": 138.3, "rss_mb": 1267.8, "cpu_pct": 23.5, "procs": 14}, {"t": 140.3, "rss_mb": 1021.2, "cpu_pct": 23.5, "procs": 11}, {"t": 142.3, "rss_mb": 1248.4, "cpu_pct": 22.0, "procs": 14}, {"t": 144.3, "rss_mb": 682.1, "cpu_pct": 21.0, "procs": 9}, {"t": 146.3, "rss_mb": 1266.3, "cpu_pct": 24.0, "procs": 14}, {"t": 148.3, "rss_mb": 915.8, "cpu_pct": 19.0, "procs": 10}, {"t": 150.3, "rss_mb": 1244.1, "cpu_pct": 23.5, "procs": 14}, {"t": 152.3, "rss_mb": 1256.6, "cpu_pct": 26.4, "procs": 14}, {"t": 154.3, "rss_mb": 1313.6, "cpu_pct": 21.0, "procs": 14}, {"t": 156.3, "rss_mb": 1298.2, "cpu_pct": 22.5, "procs": 14}, {"t": 158.3, "rss_mb": 1270.2, "cpu_pct": 20.0, "procs": 14}, {"t": 160.3, "rss_mb": 395.7, "cpu_pct": 24.5, "procs": 5}, {"t": 162.3, "rss_mb": 1202.2, "cpu_pct": 23.9, "procs": 13}, {"t": 164.3, "rss_mb": 1117.4, "cpu_pct": 19.5, "procs": 13}, {"t": 166.3, "rss_mb": 1022.8, "cpu_pct": 19.5, "procs": 11}, {"t": 168.3, "rss_mb": 919.4, "cpu_pct": 23.5, "procs": 10}, {"t": 170.3, "rss_mb": 915.2, "cpu_pct": 23.0, "procs": 10}, {"t": 172.3, "rss_mb": 950.0, "cpu_pct": 21.0, "procs": 11}, {"t": 174.3, "rss_mb": 1076.4, "cpu_pct": 19.9, "procs": 12}, {"t": 176.3, "rss_mb": 1298.9, "cpu_pct": 23.5, "procs": 14}, {"t": 178.4, "rss_mb": 1282.3, "cpu_pct": 23.9, "procs": 14}, {"t": 180.4, "rss_mb": 713.0, "cpu_pct": 18.0, "procs": 8}, {"t": 182.4, "rss_mb": 1196.8, "cpu_pct": 24.9, "procs": 13}, {"t": 184.4, "rss_mb": 1282.4, "cpu_pct": 20.0, "procs": 14}, {"t": 186.4, "rss_mb": 1293.9, "cpu_pct": 23.5, "procs": 14}, {"t": 188.4, "rss_mb": 1257.6, "cpu_pct": 20.0, "procs": 14}, {"t": 190.4, "rss_mb": 399.5, "cpu_pct": 24.0, "procs": 5}, {"t": 192.4, "rss_mb": 432.0, "cpu_pct": 23.5, "procs": 6}, {"t": 194.4, "rss_mb": 1303.5, "cpu_pct": 18.0, "procs": 14}, {"t": 196.4, "rss_mb": 1300.9, "cpu_pct": 19.5, "procs": 14}, {"t": 198.4, "rss_mb": 1115.4, "cpu_pct": 24.0, "procs": 12}, {"t": 200.4, "rss_mb": 654.6, "cpu_pct": 18.5, "procs": 8}, {"t": 202.4, "rss_mb": 796.6, "cpu_pct": 19.5, "procs": 10}, {"t": 204.4, "rss_mb": 1061.8, "cpu_pct": 26.0, "procs": 13}, {"t": 206.4, "rss_mb": 1292.3, "cpu_pct": 23.9, "procs": 14}, {"t": 208.4, "rss_mb": 1281.1, "cpu_pct": 21.5, "procs": 14}, {"t": 210.4, "rss_mb": 1327.6, "cpu_pct": 27.4, "procs": 14}, {"t": 212.4, "rss_mb": 1216.2, "cpu_pct": 24.5, "procs": 13}, {"t": 214.4, "rss_mb": 1269.3, "cpu_pct": 19.0, "procs": 14}, {"t": 216.4, "rss_mb": 479.9, "cpu_pct": 20.5, "procs": 7}, {"t": 218.4, "rss_mb": 1025.0, "cpu_pct": 26.0, "procs": 11}, {"t": 220.4, "rss_mb": 610.7, "cpu_pct": 16.5, "procs": 8}, {"t": 222.4, "rss_mb": 717.8, "cpu_pct": 20.0, "procs": 9}, {"t": 224.4, "rss_mb": 395.0, "cpu_pct": 18.5, "procs": 5}, {"t": 226.4, "rss_mb": 444.5, "cpu_pct": 19.0, "procs": 6}, {"t": 228.4, "rss_mb": 1312.9, "cpu_pct": 22.5, "procs": 14}, {"t": 230.4, "rss_mb": 1131.8, "cpu_pct": 23.5, "procs": 13}, {"t": 232.4, "rss_mb": 412.0, "cpu_pct": 16.0, "procs": 6}, {"t": 234.5, "rss_mb": 1301.9, "cpu_pct": 23.5, "procs": 14}, {"t": 236.5, "rss_mb": 814.6, "cpu_pct": 23.0, "procs": 10}, {"t": 238.5, "rss_mb": 714.3, "cpu_pct": 23.0, "procs": 8}, {"t": 240.5, "rss_mb": 823.4, "cpu_pct": 21.0, "procs": 9}, {"t": 242.5, "rss_mb": 991.8, "cpu_pct": 21.5, "procs": 11}, {"t": 244.5, "rss_mb": 1190.4, "cpu_pct": 23.5, "procs": 13}, {"t": 246.5, "rss_mb": 1265.5, "cpu_pct": 19.5, "procs": 14}, {"t": 248.5, "rss_mb": 1093.0, "cpu_pct": 20.5, "procs": 14}, {"t": 250.5, "rss_mb": 1133.1, "cpu_pct": 22.4, "procs": 13}, {"t": 252.5, "rss_mb": 1136.9, "cpu_pct": 23.0, "procs": 13}, {"t": 254.5, "rss_mb": 1295.9, "cpu_pct": 22.5, "procs": 14}, {"t": 256.5, "rss_mb": 1200.2, "cpu_pct": 20.0, "procs": 13}, {"t": 258.5, "rss_mb": 918.1, "cpu_pct": 19.5, "procs": 11}, {"t": 260.5, "rss_mb": 1030.8, "cpu_pct": 23.0, "procs": 12}, {"t": 262.5, "rss_mb": 1039.0, "cpu_pct": 20.0, "procs": 12}, {"t": 264.5, "rss_mb": 633.6, "cpu_pct": 17.0, "procs": 8}, {"t": 266.5, "rss_mb": 709.5, "cpu_pct": 22.5, "procs": 9}, {"t": 268.5, "rss_mb": 742.1, "cpu_pct": 19.5, "procs": 9}, {"t": 270.5, "rss_mb": 1201.1, "cpu_pct": 27.4, "procs": 13}, {"t": 272.5, "rss_mb": 707.1, "cpu_pct": 23.0, "procs": 8}, {"t": 274.5, "rss_mb": 609.2, "cpu_pct": 18.5, "procs": 7}, {"t": 276.5, "rss_mb": 715.4, "cpu_pct": 24.0, "procs": 8}, {"t": 278.5, "rss_mb": 919.2, "cpu_pct": 19.0, "procs": 10}, {"t": 280.5, "rss_mb": 816.0, "cpu_pct": 22.5, "procs": 9}, {"t": 282.5, "rss_mb": 718.2, "cpu_pct": 19.5, "procs": 8}, {"t": 284.5, "rss_mb": 1165.0, "cpu_pct": 18.0, "procs": 13}, {"t": 286.5, "rss_mb": 1302.7, "cpu_pct": 19.9, "procs": 14}, {"t": 288.5, "rss_mb": 1146.2, "cpu_pct": 21.0, "procs": 13}, {"t": 290.5, "rss_mb": 1329.0, "cpu_pct": 19.0, "procs": 14}, {"t": 292.6, "rss_mb": 1231.4, "cpu_pct": 23.0, "procs": 14}, {"t": 294.6, "rss_mb": 1246.6, "cpu_pct": 19.0, "procs": 14}, {"t": 296.6, "rss_mb": 1242.8, "cpu_pct": 20.5, "procs": 14}, {"t": 298.6, "rss_mb": 550.8, "cpu_pct": 21.0, "procs": 7}, {"t": 300.6, "rss_mb": 215.9, "cpu_pct": 22.0, "procs": 2}, {"t": 302.6, "rss_mb": 217.5, "cpu_pct": 21.0, "procs": 2}, {"t": 304.6, "rss_mb": 241.5, "cpu_pct": 23.0, "procs": 2}, {"t": 306.6, "rss_mb": 376.7, "cpu_pct": 19.5, "procs": 5}, {"t": 308.6, "rss_mb": 389.5, "cpu_pct": 19.5, "procs": 5}, {"t": 310.6, "rss_mb": 1325.4, "cpu_pct": 19.0, "procs": 14}, {"t": 312.6, "rss_mb": 511.6, "cpu_pct": 23.5, "procs": 6}, {"t": 314.6, "rss_mb": 203.5, "cpu_pct": 20.0, "procs": 2}, {"t": 316.6, "rss_mb": 344.3, "cpu_pct": 19.0, "procs": 4}, {"t": 318.6, "rss_mb": 389.8, "cpu_pct": 18.5, "procs": 5}, {"t": 320.6, "rss_mb": 1212.0, "cpu_pct": 22.0, "procs": 13}, {"t": 322.6, "rss_mb": 1157.2, "cpu_pct": 20.0, "procs": 13}, {"t": 324.6, "rss_mb": 1326.2, "cpu_pct": 22.0, "procs": 14}, {"t": 326.6, "rss_mb": 1157.9, "cpu_pct": 19.0, "procs": 14}, {"t": 328.6, "rss_mb": 1241.0, "cpu_pct": 19.5, "procs": 14}, {"t": 330.6, "rss_mb": 1214.8, "cpu_pct": 20.0, "procs": 13}, {"t": 332.6, "rss_mb": 1280.9, "cpu_pct": 22.9, "procs": 14}, {"t": 334.6, "rss_mb": 1273.9, "cpu_pct": 20.5, "procs": 14}, {"t": 336.7, "rss_mb": 1186.2, "cpu_pct": 18.8, "procs": 13}, {"t": 338.7, "rss_mb": 968.2, "cpu_pct": 20.0, "procs": 11}, {"t": 340.7, "rss_mb": 713.0, "cpu_pct": 24.9, "procs": 8}, {"t": 342.8, "rss_mb": 609.9, "cpu_pct": 19.0, "procs": 7}, {"t": 344.8, "rss_mb": 1338.7, "cpu_pct": 22.5, "procs": 14}, {"t": 346.8, "rss_mb": 1190.7, "cpu_pct": 19.0, "procs": 13}, {"t": 348.8, "rss_mb": 1287.6, "cpu_pct": 22.0, "procs": 14}, {"t": 350.8, "rss_mb": 1284.1, "cpu_pct": 18.5, "procs": 14}, {"t": 352.8, "rss_mb": 288.4, "cpu_pct": 23.5, "procs": 4}, {"t": 354.8, "rss_mb": 391.6, "cpu_pct": 20.0, "procs": 5}, {"t": 356.8, "rss_mb": 391.4, "cpu_pct": 22.0, "procs": 5}, {"t": 358.8, "rss_mb": 1226.0, "cpu_pct": 23.0, "procs": 14}, {"t": 360.8, "rss_mb": 1256.4, "cpu_pct": 20.0, "procs": 14}, {"t": 362.8, "rss_mb": 1146.6, "cpu_pct": 20.5, "procs": 13}, {"t": 364.8, "rss_mb": 1325.5, "cpu_pct": 21.5, "procs": 14}, {"t": 366.8, "rss_mb": 1329.8, "cpu_pct": 23.0, "procs": 14}, {"t": 368.8, "rss_mb": 1269.8, "cpu_pct": 18.5, "procs": 14}, {"t": 370.8, "rss_mb": 1219.4, "cpu_pct": 20.0, "procs": 14}, {"t": 372.8, "rss_mb": 1235.5, "cpu_pct": 19.0, "procs": 14}, {"t": 374.8, "rss_mb": 1217.1, "cpu_pct": 19.5, "procs": 13}, {"t": 377.0, "rss_mb": 1213.2, "cpu_pct": 21.0, "procs": 13}, {"t": 379.0, "rss_mb": 407.3, "cpu_pct": 18.5, "procs": 5}, {"t": 381.0, "rss_mb": 510.4, "cpu_pct": 19.0, "procs": 7}, {"t": 383.0, "rss_mb": 1213.4, "cpu_pct": 18.5, "procs": 13}, {"t": 385.0, "rss_mb": 1123.1, "cpu_pct": 18.5, "procs": 12}, {"t": 387.0, "rss_mb": 557.2, "cpu_pct": 17.0, "procs": 7}, {"t": 389.0, "rss_mb": 617.3, "cpu_pct": 22.0, "procs": 8}, {"t": 391.0, "rss_mb": 774.5, "cpu_pct": 22.5, "procs": 9}, {"t": 393.0, "rss_mb": 1211.8, "cpu_pct": 21.0, "procs": 14}, {"t": 395.0, "rss_mb": 1314.4, "cpu_pct": 20.0, "procs": 14}, {"t": 397.0, "rss_mb": 1278.2, "cpu_pct": 20.0, "procs": 14}, {"t": 399.0, "rss_mb": 554.5, "cpu_pct": 23.5, "procs": 7}, {"t": 401.0, "rss_mb": 1324.2, "cpu_pct": 24.0, "procs": 14}, {"t": 403.0, "rss_mb": 918.2, "cpu_pct": 21.5, "procs": 10}, {"t": 405.0, "rss_mb": 891.6, "cpu_pct": 15.5, "procs": 11}, {"t": 407.0, "rss_mb": 1304.0, "cpu_pct": 21.6, "procs": 14}, {"t": 409.0, "rss_mb": 922.6, "cpu_pct": 23.5, "procs": 11}, {"t": 411.0, "rss_mb": 818.9, "cpu_pct": 22.0, "procs": 10}, {"t": 413.0, "rss_mb": 817.7, "cpu_pct": 18.5, "procs": 9}, {"t": 415.0, "rss_mb": 714.9, "cpu_pct": 23.0, "procs": 8}, {"t": 417.1, "rss_mb": 1154.0, "cpu_pct": 17.5, "procs": 13}, {"t": 419.1, "rss_mb": 1245.0, "cpu_pct": 19.5, "procs": 14}, {"t": 421.1, "rss_mb": 821.4, "cpu_pct": 16.5, "procs": 9}, {"t": 423.1, "rss_mb": 1128.8, "cpu_pct": 19.5, "procs": 13}, {"t": 425.1, "rss_mb": 1125.7, "cpu_pct": 23.4, "procs": 12}, {"t": 427.1, "rss_mb": 1122.4, "cpu_pct": 23.5, "procs": 12}, {"t": 429.1, "rss_mb": 1135.2, "cpu_pct": 19.5, "procs": 12}, {"t": 431.1, "rss_mb": 914.5, "cpu_pct": 20.0, "procs": 10}, {"t": 433.1, "rss_mb": 921.7, "cpu_pct": 18.5, "procs": 10}, {"t": 435.1, "rss_mb": 920.1, "cpu_pct": 19.5, "procs": 10}, {"t": 437.1, "rss_mb": 817.2, "cpu_pct": 23.0, "procs": 9}, {"t": 439.1, "rss_mb": 1326.8, "cpu_pct": 22.5, "procs": 14}, {"t": 441.1, "rss_mb": 1018.6, "cpu_pct": 20.0, "procs": 11}, {"t": 443.1, "rss_mb": 918.7, "cpu_pct": 19.0, "procs": 10}, {"t": 445.1, "rss_mb": 817.6, "cpu_pct": 18.5, "procs": 9}, {"t": 447.1, "rss_mb": 1040.4, "cpu_pct": 17.5, "procs": 12}, {"t": 449.1, "rss_mb": 1089.8, "cpu_pct": 23.0, "procs": 12}, {"t": 451.1, "rss_mb": 1192.8, "cpu_pct": 20.0, "procs": 13}, {"t": 453.1, "rss_mb": 1291.1, "cpu_pct": 19.5, "procs": 14}, {"t": 455.1, "rss_mb": 1321.6, "cpu_pct": 19.5, "procs": 14}, {"t": 457.1, "rss_mb": 1254.6, "cpu_pct": 25.5, "procs": 14}, {"t": 459.1, "rss_mb": 1241.4, "cpu_pct": 19.5, "procs": 14}, {"t": 461.1, "rss_mb": 1147.5, "cpu_pct": 22.4, "procs": 13}, {"t": 463.1, "rss_mb": 1268.0, "cpu_pct": 20.0, "procs": 14}, {"t": 465.1, "rss_mb": 1323.0, "cpu_pct": 19.0, "procs": 14}, {"t": 467.1, "rss_mb": 202.2, "cpu_pct": 22.0, "procs": 2}, {"t": 469.1, "rss_mb": 249.9, "cpu_pct": 22.0, "procs": 4}, {"t": 471.1, "rss_mb": 343.4, "cpu_pct": 22.5, "procs": 4}, {"t": 473.1, "rss_mb": 1323.6, "cpu_pct": 20.0, "procs": 14}, {"t": 475.2, "rss_mb": 713.6, "cpu_pct": 18.0, "procs": 8}, {"t": 477.2, "rss_mb": 715.0, "cpu_pct": 19.0, "procs": 8}, {"t": 479.2, "rss_mb": 618.1, "cpu_pct": 20.5, "procs": 8}, {"t": 481.2, "rss_mb": 616.0, "cpu_pct": 22.0, "procs": 7}, {"t": 483.2, "rss_mb": 201.0, "cpu_pct": 23.0, "procs": 1}, {"t": 485.2, "rss_mb": 236.6, "cpu_pct": 20.5, "procs": 2}, {"t": 487.2, "rss_mb": 1301.5, "cpu_pct": 18.5, "procs": 14}, {"t": 489.2, "rss_mb": 1325.8, "cpu_pct": 19.5, "procs": 14}, {"t": 491.2, "rss_mb": 814.9, "cpu_pct": 20.5, "procs": 9}, {"t": 493.2, "rss_mb": 716.9, "cpu_pct": 22.5, "procs": 8}, {"t": 495.2, "rss_mb": 1154.3, "cpu_pct": 17.0, "procs": 13}, {"t": 497.2, "rss_mb": 1289.1, "cpu_pct": 20.0, "procs": 14}, {"t": 499.2, "rss_mb": 1249.2, "cpu_pct": 21.5, "procs": 14}, {"t": 501.2, "rss_mb": 1338.3, "cpu_pct": 24.5, "procs": 14}, {"t": 503.2, "rss_mb": 1320.3, "cpu_pct": 21.0, "procs": 14}, {"t": 505.2, "rss_mb": 1212.6, "cpu_pct": 24.0, "procs": 13}, {"t": 507.2, "rss_mb": 1214.9, "cpu_pct": 20.5, "procs": 14}, {"t": 509.2, "rss_mb": 1144.3, "cpu_pct": 21.0, "procs": 13}, {"t": 511.2, "rss_mb": 1318.2, "cpu_pct": 19.0, "procs": 14}, {"t": 513.2, "rss_mb": 717.8, "cpu_pct": 17.5, "procs": 8}, {"t": 515.2, "rss_mb": 614.2, "cpu_pct": 19.5, "procs": 7}, {"t": 517.2, "rss_mb": 1088.1, "cpu_pct": 21.5, "procs": 12}, {"t": 519.2, "rss_mb": 1193.8, "cpu_pct": 20.5, "procs": 13}, {"t": 521.2, "rss_mb": 1266.2, "cpu_pct": 23.0, "procs": 14}, {"t": 523.2, "rss_mb": 1306.7, "cpu_pct": 20.0, "procs": 14}, {"t": 525.2, "rss_mb": 1338.8, "cpu_pct": 20.0, "procs": 14}, {"t": 527.2, "rss_mb": 1270.3, "cpu_pct": 19.0, "procs": 14}, {"t": 529.2, "rss_mb": 1148.0, "cpu_pct": 22.0, "procs": 13}, {"t": 531.2, "rss_mb": 1248.5, "cpu_pct": 20.0, "procs": 14}, {"t": 533.3, "rss_mb": 1335.9, "cpu_pct": 22.9, "procs": 14}, {"t": 535.3, "rss_mb": 1325.7, "cpu_pct": 19.0, "procs": 14}, {"t": 537.3, "rss_mb": 1273.4, "cpu_pct": 15.5, "procs": 14}, {"t": 539.3, "rss_mb": 1330.3, "cpu_pct": 20.0, "procs": 14}, {"t": 541.3, "rss_mb": 857.7, "cpu_pct": 21.5, "procs": 10}, {"t": 543.3, "rss_mb": 1216.3, "cpu_pct": 20.0, "procs": 13}, {"t": 545.3, "rss_mb": 1100.7, "cpu_pct": 23.0, "procs": 13}, {"t": 547.3, "rss_mb": 1107.3, "cpu_pct": 20.5, "procs": 12}, {"t": 549.3, "rss_mb": 253.8, "cpu_pct": 20.5, "procs": 4}, {"t": 551.3, "rss_mb": 227.3, "cpu_pct": 20.0, "procs": 2}, {"t": 553.3, "rss_mb": 291.9, "cpu_pct": 23.5, "procs": 4}, {"t": 555.3, "rss_mb": 404.0, "cpu_pct": 20.5, "procs": 5}, {"t": 557.3, "rss_mb": 402.4, "cpu_pct": 22.0, "procs": 5}, {"t": 559.3, "rss_mb": 1118.8, "cpu_pct": 26.0, "procs": 12}, {"t": 561.3, "rss_mb": 1130.2, "cpu_pct": 19.0, "procs": 12}, {"t": 563.3, "rss_mb": 561.9, "cpu_pct": 20.0, "procs": 7}, {"t": 565.3, "rss_mb": 604.5, "cpu_pct": 20.0, "procs": 8}, {"t": 567.3, "rss_mb": 714.3, "cpu_pct": 20.0, "procs": 9}, {"t": 569.3, "rss_mb": 1080.8, "cpu_pct": 15.5, "procs": 12}, {"t": 571.3, "rss_mb": 1238.3, "cpu_pct": 20.0, "procs": 14}, {"t": 573.3, "rss_mb": 1299.3, "cpu_pct": 23.5, "procs": 14}, {"t": 575.3, "rss_mb": 1342.2, "cpu_pct": 19.5, "procs": 14}, {"t": 577.3, "rss_mb": 1330.8, "cpu_pct": 20.0, "procs": 14}, {"t": 579.3, "rss_mb": 1233.6, "cpu_pct": 19.0, "procs": 14}, {"t": 581.3, "rss_mb": 402.9, "cpu_pct": 24.5, "procs": 5}, {"t": 583.3, "rss_mb": 1338.7, "cpu_pct": 18.0, "procs": 14}, {"t": 585.3, "rss_mb": 1151.4, "cpu_pct": 22.0, "procs": 14}, {"t": 587.3, "rss_mb": 1210.4, "cpu_pct": 22.5, "procs": 13}, {"t": 589.3, "rss_mb": 937.8, "cpu_pct": 17.0, "procs": 11}, {"t": 591.3, "rss_mb": 1193.2, "cpu_pct": 22.0, "procs": 13}, {"t": 593.4, "rss_mb": 719.6, "cpu_pct": 18.0, "procs": 8}, {"t": 595.4, "rss_mb": 818.6, "cpu_pct": 18.5, "procs": 9}, {"t": 597.4, "rss_mb": 1084.8, "cpu_pct": 17.0, "procs": 12}, {"t": 599.4, "rss_mb": 1254.0, "cpu_pct": 20.0, "procs": 14}, {"t": 601.4, "rss_mb": 1300.9, "cpu_pct": 22.0, "procs": 14}, {"t": 603.4, "rss_mb": 1332.3, "cpu_pct": 24.4, "procs": 14}, {"t": 605.4, "rss_mb": 1346.5, "cpu_pct": 19.0, "procs": 14}, {"t": 607.4, "rss_mb": 1332.5, "cpu_pct": 20.0, "procs": 14}, {"t": 609.4, "rss_mb": 826.7, "cpu_pct": 20.0, "procs": 10}, {"t": 611.4, "rss_mb": 717.5, "cpu_pct": 23.5, "procs": 8}, {"t": 613.4, "rss_mb": 723.5, "cpu_pct": 19.0, "procs": 8}, {"t": 615.4, "rss_mb": 721.4, "cpu_pct": 19.0, "procs": 8}, {"t": 617.4, "rss_mb": 1251.8, "cpu_pct": 17.5, "procs": 14}, {"t": 619.4, "rss_mb": 1286.8, "cpu_pct": 19.0, "procs": 14}, {"t": 621.4, "rss_mb": 624.4, "cpu_pct": 18.5, "procs": 8}, {"t": 623.4, "rss_mb": 618.7, "cpu_pct": 19.5, "procs": 7}, {"t": 625.4, "rss_mb": 206.3, "cpu_pct": 19.5, "procs": 1}, {"t": 627.4, "rss_mb": 292.4, "cpu_pct": 19.5, "procs": 4}, {"t": 629.4, "rss_mb": 1333.5, "cpu_pct": 21.5, "procs": 14}, {"t": 631.4, "rss_mb": 1032.6, "cpu_pct": 19.5, "procs": 11}, {"t": 633.4, "rss_mb": 929.8, "cpu_pct": 21.5, "procs": 10}, {"t": 635.4, "rss_mb": 922.5, "cpu_pct": 20.0, "procs": 11}, {"t": 637.4, "rss_mb": 933.7, "cpu_pct": 22.9, "procs": 10}, {"t": 639.4, "rss_mb": 920.6, "cpu_pct": 20.0, "procs": 10}, {"t": 641.4, "rss_mb": 929.6, "cpu_pct": 20.0, "procs": 10}, {"t": 643.4, "rss_mb": 933.2, "cpu_pct": 19.5, "procs": 10}, {"t": 645.4, "rss_mb": 824.7, "cpu_pct": 23.0, "procs": 9}, {"t": 647.4, "rss_mb": 721.4, "cpu_pct": 19.0, "procs": 8}, {"t": 649.4, "rss_mb": 614.0, "cpu_pct": 19.5, "procs": 7}, {"t": 651.4, "rss_mb": 206.6, "cpu_pct": 20.0, "procs": 2}, {"t": 653.5, "rss_mb": 1208.7, "cpu_pct": 17.5, "procs": 13}, {"t": 655.5, "rss_mb": 1136.3, "cpu_pct": 22.5, "procs": 13}, {"t": 657.5, "rss_mb": 1030.8, "cpu_pct": 19.0, "procs": 11}, {"t": 659.5, "rss_mb": 927.0, "cpu_pct": 20.0, "procs": 10}, {"t": 661.5, "rss_mb": 932.3, "cpu_pct": 19.5, "procs": 10}, {"t": 663.5, "rss_mb": 869.0, "cpu_pct": 19.5, "procs": 10}, {"t": 665.5, "rss_mb": 1248.8, "cpu_pct": 19.5, "procs": 14}, {"t": 667.5, "rss_mb": 1309.3, "cpu_pct": 23.0, "procs": 14}, {"t": 669.5, "rss_mb": 1113.8, "cpu_pct": 19.5, "procs": 12}, {"t": 671.5, "rss_mb": 1217.0, "cpu_pct": 20.0, "procs": 13}, {"t": 673.5, "rss_mb": 1171.7, "cpu_pct": 20.0, "procs": 13}, {"t": 675.6, "rss_mb": 1311.4, "cpu_pct": 19.0, "procs": 14}, {"t": 677.6, "rss_mb": 585.5, "cpu_pct": 20.5, "procs": 7}, {"t": 679.6, "rss_mb": 667.3, "cpu_pct": 19.0, "procs": 8}, {"t": 681.6, "rss_mb": 731.9, "cpu_pct": 20.0, "procs": 9}, {"t": 683.6, "rss_mb": 1221.3, "cpu_pct": 26.4, "procs": 14}, {"t": 685.6, "rss_mb": 821.2, "cpu_pct": 18.5, "procs": 9}, {"t": 687.6, "rss_mb": 723.4, "cpu_pct": 22.5, "procs": 9}, {"t": 689.6, "rss_mb": 720.3, "cpu_pct": 19.0, "procs": 8}, {"t": 691.6, "rss_mb": 619.3, "cpu_pct": 19.5, "procs": 7}, {"t": 693.6, "rss_mb": 1328.3, "cpu_pct": 21.5, "procs": 14}, {"t": 695.6, "rss_mb": 410.6, "cpu_pct": 23.5, "procs": 5}, {"t": 697.6, "rss_mb": 513.3, "cpu_pct": 20.0, "procs": 7}, {"t": 699.6, "rss_mb": 1174.1, "cpu_pct": 23.0, "procs": 13}, {"t": 701.6, "rss_mb": 1314.3, "cpu_pct": 19.0, "procs": 14}, {"t": 703.6, "rss_mb": 1306.8, "cpu_pct": 22.5, "procs": 14}, {"t": 705.6, "rss_mb": 1330.8, "cpu_pct": 23.4, "procs": 14}, {"t": 707.6, "rss_mb": 1334.4, "cpu_pct": 19.5, "procs": 14}, {"t": 709.6, "rss_mb": 1332.3, "cpu_pct": 19.0, "procs": 14}, {"t": 711.7, "rss_mb": 1283.4, "cpu_pct": 19.0, "procs": 14}, {"t": 713.7, "rss_mb": 1207.0, "cpu_pct": 19.5, "procs": 13}, {"t": 715.7, "rss_mb": 206.6, "cpu_pct": 19.5, "procs": 2}, {"t": 717.7, "rss_mb": 206.6, "cpu_pct": 20.0, "procs": 2}, {"t": 719.7, "rss_mb": 213.3, "cpu_pct": 19.0, "procs": 2}, {"t": 721.7, "rss_mb": 269.6, "cpu_pct": 19.5, "procs": 4}, {"t": 723.7, "rss_mb": 629.5, "cpu_pct": 22.5, "procs": 8}, {"t": 725.7, "rss_mb": 716.6, "cpu_pct": 20.5, "procs": 9}, {"t": 727.7, "rss_mb": 1305.3, "cpu_pct": 18.5, "procs": 14}, {"t": 729.7, "rss_mb": 841.7, "cpu_pct": 20.5, "procs": 10}, {"t": 731.7, "rss_mb": 878.8, "cpu_pct": 19.0, "procs": 10}, {"t": 733.7, "rss_mb": 929.9, "cpu_pct": 22.5, "procs": 11}, {"t": 735.7, "rss_mb": 978.3, "cpu_pct": 20.5, "procs": 11}, {"t": 737.7, "rss_mb": 1069.4, "cpu_pct": 18.9, "procs": 12}, {"t": 739.7, "rss_mb": 1191.5, "cpu_pct": 19.5, "procs": 13}, {"t": 741.7, "rss_mb": 209.1, "cpu_pct": 24.0, "procs": 2}, {"t": 743.7, "rss_mb": 342.9, "cpu_pct": 22.5, "procs": 4}, {"t": 745.7, "rss_mb": 383.6, "cpu_pct": 19.0, "procs": 5}, {"t": 747.7, "rss_mb": 1203.8, "cpu_pct": 22.0, "procs": 13}, {"t": 749.7, "rss_mb": 1131.4, "cpu_pct": 19.4, "procs": 12}, {"t": 751.7, "rss_mb": 1021.7, "cpu_pct": 19.0, "procs": 11}, {"t": 753.7, "rss_mb": 1033.8, "cpu_pct": 19.0, "procs": 11}, {"t": 755.7, "rss_mb": 923.4, "cpu_pct": 22.0, "procs": 10}, {"t": 757.7, "rss_mb": 839.1, "cpu_pct": 15.5, "procs": 10}, {"t": 759.7, "rss_mb": 870.8, "cpu_pct": 23.5, "procs": 10}, {"t": 761.7, "rss_mb": 993.7, "cpu_pct": 19.5, "procs": 11}, {"t": 763.7, "rss_mb": 1264.6, "cpu_pct": 18.5, "procs": 14}, {"t": 765.7, "rss_mb": 1266.8, "cpu_pct": 20.0, "procs": 14}, {"t": 767.7, "rss_mb": 1316.2, "cpu_pct": 23.0, "procs": 14}, {"t": 769.7, "rss_mb": 1336.9, "cpu_pct": 20.0, "procs": 14}, {"t": 771.8, "rss_mb": 1234.9, "cpu_pct": 21.5, "procs": 14}, {"t": 773.8, "rss_mb": 1341.6, "cpu_pct": 15.4, "procs": 14}, {"t": 775.8, "rss_mb": 1205.5, "cpu_pct": 22.0, "procs": 13}, {"t": 777.8, "rss_mb": 1279.8, "cpu_pct": 20.0, "procs": 14}, {"t": 779.8, "rss_mb": 1283.8, "cpu_pct": 21.0, "procs": 14}, {"t": 781.8, "rss_mb": 1108.5, "cpu_pct": 20.4, "procs": 12}, {"t": 783.8, "rss_mb": 1217.4, "cpu_pct": 23.0, "procs": 13}, {"t": 785.8, "rss_mb": 1290.6, "cpu_pct": 19.9, "procs": 14}, {"t": 787.8, "rss_mb": 1173.5, "cpu_pct": 20.0, "procs": 13}, {"t": 789.8, "rss_mb": 1215.0, "cpu_pct": 19.5, "procs": 13}, {"t": 791.8, "rss_mb": 1157.9, "cpu_pct": 23.0, "procs": 13}, {"t": 793.8, "rss_mb": 1299.5, "cpu_pct": 19.5, "procs": 14}, {"t": 795.8, "rss_mb": 1322.9, "cpu_pct": 19.5, "procs": 14}, {"t": 797.8, "rss_mb": 1322.9, "cpu_pct": 20.0, "procs": 14}, {"t": 799.9, "rss_mb": 1194.5, "cpu_pct": 16.0, "procs": 13}, {"t": 801.9, "rss_mb": 729.8, "cpu_pct": 23.5, "procs": 9}, {"t": 804.0, "rss_mb": 846.0, "cpu_pct": 19.0, "procs": 10}, {"t": 806.0, "rss_mb": 1145.5, "cpu_pct": 22.0, "procs": 13}, {"t": 808.0, "rss_mb": 723.6, "cpu_pct": 17.0, "procs": 8}, {"t": 810.0, "rss_mb": 760.8, "cpu_pct": 17.0, "procs": 9}, {"t": 812.0, "rss_mb": 945.0, "cpu_pct": 19.0, "procs": 11}, {"t": 814.0, "rss_mb": 1178.1, "cpu_pct": 21.0, "procs": 13}, {"t": 816.0, "rss_mb": 1298.8, "cpu_pct": 19.5, "procs": 14}, {"t": 818.0, "rss_mb": 1323.0, "cpu_pct": 22.0, "procs": 14}, {"t": 820.0, "rss_mb": 1241.7, "cpu_pct": 19.5, "procs": 14}, {"t": 822.0, "rss_mb": 1306.3, "cpu_pct": 19.5, "procs": 14}, {"t": 824.0, "rss_mb": 1270.6, "cpu_pct": 19.0, "procs": 14}, {"t": 826.0, "rss_mb": 1321.2, "cpu_pct": 22.5, "procs": 14}, {"t": 828.0, "rss_mb": 1335.6, "cpu_pct": 15.5, "procs": 14}, {"t": 830.0, "rss_mb": 1279.8, "cpu_pct": 22.0, "procs": 14}, {"t": 832.0, "rss_mb": 1222.1, "cpu_pct": 20.0, "procs": 14}, {"t": 834.0, "rss_mb": 400.7, "cpu_pct": 15.5, "procs": 5}, {"t": 836.0, "rss_mb": 402.7, "cpu_pct": 19.5, "procs": 5}, {"t": 838.0, "rss_mb": 576.9, "cpu_pct": 22.5, "procs": 7}, {"t": 840.0, "rss_mb": 579.0, "cpu_pct": 19.5, "procs": 7}, {"t": 842.0, "rss_mb": 582.8, "cpu_pct": 23.5, "procs": 7}, {"t": 844.0, "rss_mb": 668.8, "cpu_pct": 20.0, "procs": 8}, {"t": 846.0, "rss_mb": 746.0, "cpu_pct": 19.5, "procs": 9}, {"t": 848.0, "rss_mb": 876.9, "cpu_pct": 19.5, "procs": 10}, {"t": 850.0, "rss_mb": 961.8, "cpu_pct": 23.0, "procs": 11}, {"t": 852.0, "rss_mb": 1043.7, "cpu_pct": 20.0, "procs": 12}, {"t": 854.0, "rss_mb": 1049.6, "cpu_pct": 22.5, "procs": 12}, {"t": 856.0, "rss_mb": 620.6, "cpu_pct": 20.5, "procs": 7}, {"t": 858.0, "rss_mb": 448.1, "cpu_pct": 19.0, "procs": 6}, {"t": 860.0, "rss_mb": 292.2, "cpu_pct": 20.0, "procs": 5}, {"t": 862.0, "rss_mb": 241.7, "cpu_pct": 20.0, "procs": 2}, {"t": 864.1, "rss_mb": 1334.9, "cpu_pct": 18.0, "procs": 14}, {"t": 866.1, "rss_mb": 1336.5, "cpu_pct": 21.4, "procs": 14}, {"t": 868.1, "rss_mb": 1183.3, "cpu_pct": 21.9, "procs": 13}, {"t": 870.1, "rss_mb": 1263.2, "cpu_pct": 19.0, "procs": 14}, {"t": 872.1, "rss_mb": 1217.1, "cpu_pct": 20.0, "procs": 13}, {"t": 874.1, "rss_mb": 1134.1, "cpu_pct": 19.0, "procs": 12}, {"t": 876.1, "rss_mb": 1027.6, "cpu_pct": 19.5, "procs": 11}, {"t": 878.1, "rss_mb": 924.3, "cpu_pct": 22.0, "procs": 10}, {"t": 880.1, "rss_mb": 923.6, "cpu_pct": 22.0, "procs": 10}, {"t": 882.1, "rss_mb": 932.0, "cpu_pct": 18.5, "procs": 10}, {"t": 884.1, "rss_mb": 922.7, "cpu_pct": 22.5, "procs": 10}, {"t": 886.1, "rss_mb": 1090.7, "cpu_pct": 16.5, "procs": 12}, {"t": 888.1, "rss_mb": 1170.7, "cpu_pct": 19.5, "procs": 13}, {"t": 890.1, "rss_mb": 1189.2, "cpu_pct": 20.0, "procs": 13}, {"t": 892.1, "rss_mb": 1296.3, "cpu_pct": 22.5, "procs": 14}, {"t": 894.1, "rss_mb": 1292.8, "cpu_pct": 19.0, "procs": 14}, {"t": 896.1, "rss_mb": 1314.5, "cpu_pct": 23.0, "procs": 14}, {"t": 898.1, "rss_mb": 1296.7, "cpu_pct": 18.5, "procs": 14}, {"t": 900.1, "rss_mb": 1265.4, "cpu_pct": 20.0, "procs": 14}]}
+{
+ "tool": "benchmarks/p5-browser/load.py",
+ "machine": "9a6c43ca05a5",
+ "cpu_count": 16,
+ "git": "",
+ "config": {
+  "duration_s": 900.0,
+  "concurrency": 8,
+  "contexts": 4,
+  "pages_per_context": 2,
+  "recycle_pages": 25,
+  "click_discovery": true,
+  "browser_rss_limit_mb": 1200,
+  "egress_guard": true
+ },
+ "fetches": 18499,
+ "ok": 18491,
+ "outcomes": {
+  "ok": 18491,
+  "fetcher_crash": 8
+ },
+ "throughput_per_s": 20.55,
+ "latency_s": {
+  "p50": 0.274,
+  "p95": 0.638,
+  "max": 0.971,
+  "mean": 0.389
+ },
+ "rss_mb": {
+  "min": 194.2,
+  "max": 1346.5,
+  "first_half_max": 1338.7,
+  "second_half_max": 1346.5
+ },
+ "cpu_pct_tree": {
+  "mean": 22.1,
+  "max": 160.8
+ },
+ "pool": {
+  "browser_launches": 859,
+  "browser_restarts": 1,
+  "browser_recycles": 857,
+  "contexts_created": 3437,
+  "contexts_closed": 3437,
+  "pages_opened": 18499,
+  "pages_closed": 18499
+ },
+ "crash": {
+  "killed_pid": 164927,
+  "killed_at_s": 540.1,
+  "failed_fetches_after_kill": 6,
+  "first_success_after_kill_s": 0.01,
+  "last_failure_after_kill_s": 0.01
+ },
+ "shutdown": {
+  "close_s": 0.47,
+  "chromium_or_driver_procs_before": 10,
+  "left_after": 0
+ },
+ "cgroup": {
+  "memory.peak": [
+   "574140416"
+  ],
+  "memory.max": [
+   "1610612736"
+  ],
+  "memory.current": [
+   "190488576"
+  ],
+  "memory.events": [
+   "low",
+   "0",
+   "high",
+   "0",
+   "max",
+   "0",
+   "oom",
+   "0",
+   "oom_kill",
+   "0",
+   "oom_group_kill",
+   "0",
+   "sock_throttled",
+   "0"
+  ],
+  "tmp_used_mb": 0.8
+ }
+}
