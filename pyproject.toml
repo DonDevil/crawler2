@@ -82,6 +82,7 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "N", "S", "BLE", "PT"]
 "benchmarks/p4-fetch/filmhub_campaign.py" = ["S101", "PT018", "N805", "E741", "B007", "SIM115"]
 "benchmarks/p4-fetch/xhost_nav_check.py" = ["E741", "BLE001"]
 "benchmarks/p4-fetch/phase4_browser_bench.py" = ["S101"]
+"benchmarks/p5-security/rebind_spike.py" = ["S101", "S104", "S110", "S113", "B007", "BLE001", "E501", "E701", "E702", "E741", "N801", "N805", "N812", "RUF006", "SIM105", "SIM117", "ASYNC"]
 # exit-gate benchmark: fixed ffmpeg calls, plain asserts, catalog query on its own keyspace
 "benchmarks/p8-media/**" = ["S101", "S603", "S607", "S608"]
 

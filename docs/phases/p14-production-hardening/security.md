@@ -41,6 +41,76 @@ internal to Chromium); mitigation is network-level (§4), not code. **R-2** ungu
 clients. **R-3** Tor: exit-side resolution. **R-4** HTTP/2 is not enabled, so no connection coalescing
 across hostnames; if it is ever enabled the pinned pool must be re-reviewed.
 
+### 1.1 Phase 5 design: closing R-1 (browser TOCTOU) — DESIGN ONLY, not implemented
+
+Status 2026-12-01, Dhanush-Ubuntu. No production code has changed. Reproduce the evidence with
+`python -I benchmarks/p5-security/rebind_spike.py` (throwaway prototype).
+
+**What was measured.** The direct HTTP path (`PinnedTransport`) and the media probe/hash path (same
+`netguard`) are already pinned: they validate every resolved answer and connect to that validated address,
+so they are not affected. The browser path is. In `BrowserFetcher` the route handler calls
+`destination_ok` (resolve + check) and then `route.fetch(...)`, which Playwright performs outside Chromium's resolver (inferred: a Chromium `--host-resolver-rules`
+mapping did not affect a routed request in the spike, which instead failed with a network error) and which
+resolves the name again.
+Neither lookup is tied to the other. Spike case A: with a name the app's resolver approves as a public
+address but that really resolves to loopback (`localhost`, nothing internal approved), the browser fetched
+the loopback server and returned its body (`outcome=ok`, 1 request seen by the server). So R-1 is a real,
+reproducible gap in the current browser path, and it covers redirects, sub-resources and popups alike
+because they all go through the same route handler. (A hostile DNS server is not needed to show it; this is
+the same check-versus-connect divergence with the DNS server replaced by the system resolver.)
+Spike run without a real rebinding DNS server: a root-free harness could not be built here (user namespaces
+are blocked by AppArmor on this host), so the browser negative control uses the check-vs-connect divergence
+above, not a DNS server that flips its answers.
+
+**Options considered.**
+
+| Option | Guarantee | Verdict |
+|---|---|---|
+| A. Re-resolve in the app and rewrite the URL to the validated IP | Breaks TLS SNI/cert name, `Host`, cookies, CORS | Rejected |
+| B. Chromium `--host-resolver-rules` | Launch-time static mapping only; cannot follow per-navigation answers; does not govern the driver's `route.fetch` | Rejected |
+| C. **Validating egress proxy** for the browser (and its driver) | One component resolves, validates **every** answer and connects to a validated address (the same rule as `PinnedNetworkBackend`); the browser never makes its own connection | **Recommended** |
+| D. OS/container egress deny (nftables, Docker `DOCKER-USER`, systemd `IPAddressDeny`) | Kernel enforces "no private/loopback/link-local destinations" regardless of the app | Defence in depth; needs privileges; see §4. Not applied without an access/rollback plan |
+| E. Tor/SOCKS path | The exit resolves the name | Out of scope (R-3), documented |
+
+**Recommended design (option C).**
+
+* A small in-process asyncio HTTP/CONNECT proxy owned by the browser pool, bound to `127.0.0.1` on an ephemeral
+  port with a per-launch random credential. Chromium is launched with `proxy=…`.
+* For each request it resolves via `netguard.validate_destination` (same address rules and the same
+  `ssrf_allowed_networks` exemption as everywhere else, so FilmHub keeps working) and connects to the
+  validated address; CONNECT tunnels are spliced after that connect. TLS still terminates in Chromium against the
+  hostname, so certificate and SNI behaviour are unchanged.
+* **Guarantee statement:** the socket that carries a browser or driver request is opened by the proxy to an
+  address it validated in the same step; there is no second, independent resolution after validation. The app's
+  existing route-time check stays as a first layer (and keeps strict-mode policy decisions), but the proxy is
+  authoritative.
+* `BrowserFetcher` currently treats any configured proxy as "the proxy resolves names → literals only"
+  (`_proxied`). That branch must distinguish an external proxy (Tor, unchanged) from the validating egress guard.
+* Chromium specifics that must be handled and tested, not assumed: implicit proxy bypass for loopback
+  (`--proxy-bypass-list=<-loopback>`), QUIC (`--disable-quic`), WebRTC UDP
+  (`--force-webrtc-ip-handling-policy=disable_non_proxied_udp`), DNS prefetch (`--dns-prefetch-disable`), WebSockets,
+  downloads, popups/new tabs, service workers, and `route.fetch` (in the spike a proxied request reached the proxy as
+  `CONNECT`; which component issued it, Chromium or the driver, was not separately established and must be proven by
+  the regression tests).
+* Cost to measure before adoption: one extra local hop per request (Phase 4 baseline: non-strict median 249 ms,
+  strict 253 ms, 5 requests per fetch, Chromium RSS ≈ 540 MB).
+
+**Acceptance tests to build with the implementation.**
+
+1. Proxy unit tests with an injected resolver that alternates (approved, then internal): the connected address
+   equals the validated address; an unsafe answer is refused and never connected; CONNECT and plain HTTP; IPv6;
+   mapped/legacy literals.
+2. Real-Chromium regression tests, receiving server request log must be empty for a rejected destination, over
+   each path: main frame, redirect hop, sub-resource, popup/new tab, download, JS `fetch()`, WebSocket.
+3. The spike's case A flipped: same setup, `evil_hits == 0`.
+4. Approved FilmHub access (exempt `/32`) still succeeds in strict and non-strict mode.
+5. Optional upgrade: a real rebinding DNS server (needs either `sudo` to bind port 53 or enabling unprivileged user
+   namespaces) to replace the check-vs-connect simulation.
+
+**Not claimed.** Until option C is built and these tests pass, R-1 stays open. This design does not cover Tor
+exit-side resolution (R-3), operator-configured clients (R-2) or a compromised host. Option D is complementary
+and recommended for the production deployment, but is a privileged, potentially locking change.
+
 ## 2. Secrets, authentication, least privilege
 
 | Item | State | How verified |
