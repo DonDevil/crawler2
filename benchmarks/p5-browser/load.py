@@ -47,6 +47,34 @@ BODY = (
 )
 
 
+def git_rev() -> str:
+    try:
+        return subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            capture_output=True,
+            text=True,
+            cwd=ROOT,
+            check=False,
+        ).stdout.strip()
+    except OSError:
+        return os.environ.get("GIT_REVISION", "")  # inside the image: see the image label
+
+
+def cgroup() -> dict[str, object]:
+    out: dict[str, object] = {}
+    for name in ("memory.peak", "memory.max", "memory.current", "memory.events"):
+        try:
+            out[name] = Path("/sys/fs/cgroup", name).read_text().split()
+        except OSError:
+            pass
+    try:
+        st = os.statvfs("/tmp")
+        out["tmp_used_mb"] = round((st.f_blocks - st.f_bfree) * st.f_frsize / 2**20, 1)
+    except OSError:
+        pass
+    return out
+
+
 def pct(xs: list[float], p: float) -> float:
     xs = sorted(xs)
     return round(xs[min(len(xs) - 1, int(len(xs) * p))], 3) if xs else 0.0
@@ -202,9 +230,7 @@ async def _main() -> None:
             "tool": "benchmarks/p5-browser/load.py",
             "machine": platform.node(),
             "cpu_count": os.cpu_count(),
-            "git": subprocess.run(
-                ["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=ROOT
-            ).stdout.strip(),
+            "git": git_rev(),
             "config": {
                 "duration_s": a.duration,
                 "concurrency": a.concurrency,
@@ -250,9 +276,11 @@ async def _main() -> None:
                 "chromium_or_driver_procs_before": before,
                 "left_after": leftover,
             },
+            "cgroup": cgroup(),
             "samples": samples,
         }
         Path(a.out).write_text(json.dumps(result, indent=1) + "\n")
+        print("RESULT_JSON:" + json.dumps(result), flush=True)
         print(json.dumps({k: v for k, v in result.items() if k != "samples"}, indent=1))
 
 
