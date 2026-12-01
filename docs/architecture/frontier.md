@@ -134,8 +134,8 @@ server that holds each response 14 s, so the leases are live when Redis is stopp
 
 **Repeats (NitKit, 4 independent runs of the same script):** A identical every time (3 claimed, 3 completed, 0 duplicates). B was
 **timing-dependent**: 3 of 4 runs finished clean with **no** duplicate (claimed 3, completed 3, 4 `heartbeat_unavailable` lines, no lease
-lost), 1 of 4 matched my run (claimed 4, one duplicate fetch). So a duplicate fetch in B **can occur** (1 of 4 of NitKit's runs, 1 of
-1 of mine); it is a minority outcome, not the expected one. Safety held in all 8 scenario runs: nothing lost, no double completion,
+lost), 1 of 4 matched my run (claimed 4, one duplicate fetch). So a duplicate fetch in B **can occur** (1 of 4 of NitKit's runs, 2 of
+2 of mine: the original run and a re-run after the script fix, whose worker report also shows `complete:stale` 1, the rejected late completion); it is a minority outcome, not the expected one. Safety held in all 8 scenario runs: nothing lost, no double completion,
 nothing left leased, 0 dead letters.
 
 Reading it: while Redis is down the worker keeps running and retries its reports and heartbeats; after the outage no task is lost
