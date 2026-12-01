@@ -22,8 +22,8 @@ RP=$(head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 24)
 grep -v '^[[:space:]]*#' deploy/secure/redis.acl.template | grep '^user \(default\|crawler2\) ' \
   | sed -e "s|@NAMESPACE@|crawler2|g" -e "s|@EVENTS_PREFIX@|events:|g" -e "s|@REDIS_APP_PASSWORD@|$RP|g" > "$TMP/users.acl"
 chmod 644 "$TMP/users.acl"
-docker run -d --name "$RNAME" --network "$NET" -p "127.0.0.1:$PORT:6379" -v "$TMP/users.acl:/data/users.acl:ro" \
-  docker.io/library/redis:7.4.2-alpine redis-server --aclfile /data/users.acl --appendonly no >/dev/null
+docker run -d --name "$RNAME" --network "$NET" -p "127.0.0.1:$PORT:6379" -v "$TMP/users.acl:/etc/redis-acl/users.acl:ro" \
+  docker.io/library/redis:7.4.2-alpine redis-server --aclfile /etc/redis-acl/users.acl --appendonly no >/dev/null
 sleep 1
 cat > "$TMP/worker.env" <<EOF
 CRAWLER2_REDIS__HOST=$RNAME
