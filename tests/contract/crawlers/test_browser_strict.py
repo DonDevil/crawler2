@@ -82,6 +82,42 @@ ROUTES: dict[str, Any] = {
     "/e4": redirect(ext(5)),
     "/e5": html("<html>end</html>"),
     "/js": html("<html><script>location.href='http://ext1.localhost:{P}/ext-js'</script></html>"),
+    "/js-replace": html(
+        "<html><script>location.replace('http://ext1.localhost:{P}/ext-replace')</script></html>"
+    ),
+    "/js-assign": html(
+        "<html><script>location.assign('http://ext1.localhost:{P}/ext-assign')</script></html>"
+    ),
+    "/js-delayed": html(
+        "<html><script>setTimeout(()=>{location.href='http://ext1.localhost:{P}/ext-delayed'},200)</script>wait</html>"
+    ),
+    "/form-post": html(
+        '<html><form id="f" method="post" action="http://ext1.localhost:{P}/ext-form"><input name="a" value="1"></form>'  # noqa: E501
+        '<script>document.getElementById("f").submit()</script></html>'
+    ),
+    "/form-blank": html(
+        '<html><form id="f" method="post" target="_blank" action="http://ext1.localhost:{P}/ext-form-blank">'
+        '<input name="a" value="1"></form><script>document.getElementById("f").submit()</script></html>'  # noqa: E501
+    ),
+    "/anchor-click": html(
+        '<html><a id="a" href="http://ext1.localhost:{P}/ext-anchor">x</a>'
+        '<script>document.getElementById("a").click()</script></html>'
+    ),
+    "/link-preload": html(
+        '<html><link rel="preload" as="script" href="http://ext1.localhost:{P}/ext-preload.js">'
+        '<link rel="prefetch" href="http://ext1.localhost:{P}/ext-prefetch">x</html>'
+    ),
+    "/css-import": html(
+        '<html><style>@import url("http://ext1.localhost:{P}/ext-import.css");</style>x</html>'
+    ),
+    "/object-embed": html(
+        '<html><object data="http://ext1.localhost:{P}/ext-object"></object>'
+        '<embed src="http://ext1.localhost:{P}/ext-embed">x</html>'
+    ),
+    "/base-href": html(
+        '<html><head><base href="http://ext1.localhost:{P}/"></head><body>'
+        '<script src="rel-base.js"></script>x</body></html>'
+    ),
     "/meta": html(
         '<html><meta http-equiv="refresh" content="0;url=http://ext1.localhost:{P}/ext-meta"></html>'
     ),
@@ -189,7 +225,17 @@ def test_internal_strict_blocks_external_http_redirect_before_sending(site: Fixt
 
 @pytest.mark.parametrize(
     ("path", "target"),
-    [("/js", "/ext-js"), ("/meta", "/ext-meta"), ("/iframe", "/ext-frame")],
+    [
+        ("/js", "/ext-js"),
+        ("/meta", "/ext-meta"),
+        ("/iframe", "/ext-frame"),
+        ("/js-replace", "/ext-replace"),
+        ("/js-assign", "/ext-assign"),
+        ("/js-delayed", "/ext-delayed"),
+        ("/form-post", "/ext-form"),
+        ("/form-blank", "/ext-form-blank"),
+        ("/anchor-click", "/ext-anchor"),
+    ],
 )
 def test_js_meta_refresh_and_iframe_navigation_never_reach_the_server(
     site: FixtureSite, path: str, target: str
@@ -314,3 +360,21 @@ def test_external_destination_page_cannot_expand_beyond_its_own_host(site: Fixtu
     assert seen(site, "/e-link") == 0  # links on the page are never followed
     assert r2.navigation is not None
     assert r2.navigation.external_hops_consumed == 1
+
+
+@pytest.mark.parametrize(
+    ("path", "targets"),
+    [
+        ("/link-preload", ["/ext-preload.js", "/ext-prefetch"]),
+        ("/css-import", ["/ext-import.css"]),
+        ("/object-embed", ["/ext-object", "/ext-embed"]),
+        ("/base-href", ["/rel-base.js"]),
+    ],
+)
+def test_markup_and_css_loaded_externals_never_reach_the_server(
+    site: FixtureSite, path: str, targets: list[str]
+) -> None:
+    """Preload/prefetch, CSS @import, object/embed and a hostile <base> must not reach an external host."""  # noqa: E501
+    fetch(INT, at(site, SITE, path))
+    for target in targets:
+        assert seen(site, target) == 0, (path, target)
