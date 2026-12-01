@@ -13,6 +13,7 @@ x-app: &app
   build:
     context: .
     dockerfile: docker/app/Dockerfile
+    target: runtime  # the Dockerfile's last stage is `browser`; app services stay browserless
     args:
       GIT_REVISION: ${GIT_REVISION:-unknown}
   image: localhost/crawler2-app:dev
@@ -163,11 +164,38 @@ services:
     volumes:
       - scratch-host-2:/var/lib/crawler2/scratch
 
+  # --- profile "browser": a browser worker in a container ------------------------------------
+  # `docker compose --profile browser up -d worker-browser`. Needs the browser image (Chromium + OS libraries,
+  # Dockerfile target `browser`); Chromium writes its profile under /tmp, hence the larger tmpfs.
+  worker-browser:
+    <<: *app
+    profiles: [browser]
+    image: localhost/crawler2-browser:dev
+    build:
+      context: .
+      dockerfile: docker/app/Dockerfile
+      target: browser
+      args:
+        GIT_REVISION: ${GIT_REVISION:-unknown}
+        REQUIREMENTS: requirements.txt
+    hostname: browser-1
+    command: ["crawler2-worker", "--pool", "browser"]
+    tmpfs:
+      - /tmp:size=512m
+    mem_limit: 1536m
+    environment:
+      <<: *app-env
+      CRAWLER2_HOST_ID: browser-1
+      CRAWLER2_ROLES: browser
+    volumes:
+      - scratch-browser-1:/var/lib/crawler2/scratch
+
 networks:
   backend:
     driver: bridge
 
 volumes:
+  scratch-browser-1:
   redis-data:
   scylla-data:
   minio-data:

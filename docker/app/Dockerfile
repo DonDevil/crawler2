@@ -44,3 +44,19 @@ USER crawler2
 
 HEALTHCHECK --interval=30s --timeout=20s --start-period=30s --retries=3 CMD ["crawler2-check"]
 CMD ["sh", "-c", "crawler2-check --wait 180 && exec sleep infinity"]
+
+# ---------------------------------------------------------------------------------------------
+# Browser worker image (`--target browser`): the runtime image plus Chromium and its OS libraries,
+# so `crawler2-worker --pool browser` runs in a container. The base `runtime` stage deliberately has
+# no browser. Chromium's revision is fixed by the pinned Playwright version (1.62.0 -> rev 1234).
+# Playwright starts Chromium with its own sandbox off (chromiumSandbox=false): the container (non-root
+# user, read-only root, cap_drop ALL, no-new-privileges) is the isolation boundary, and all browser traffic
+# goes through the in-process egress proxy. The browser writes its profile under /tmp: give the service a
+# tmpfs of at least 512 MB (see docker-compose.yml, service worker-browser).
+FROM runtime AS browser
+USER root
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
+RUN playwright install --with-deps chromium \
+ && rm -rf /var/lib/apt/lists/* \
+ && chmod -R a+rX /opt/ms-playwright
+USER crawler2
