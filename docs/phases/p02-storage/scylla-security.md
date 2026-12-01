@@ -380,3 +380,26 @@ which is the "TLS service did not restart after shutdown" symptom. This is delib
 policy would loop on a stale address. `deploy/ops/post-boot-check.sh` reports it (exit 1) and `--fix` renews the certificate if the address changed
 and recreates only the container (the data volume is never removed; it refuses if the volume is missing). Tested 2026-12-01 by stopping the node:
 flagged, recreated and serving in 4 s, and the data was unchanged (307 navigation rows, 5 review candidates).
+
+## Backup and restore — Current Phase 5 results (NitKit, 2026-12-01)
+
+Isolated TLS+auth node plus the dev MinIO, same host, throwaway targets only; the live node and real evidence buckets were not touched. Raw numbers:
+`benchmarks/p2-storage/results/backup-restore-2026-12-01-nitkit.json`; index row in [benchmarks.md](../../benchmarks.md).
+
+| Check | Result |
+|---|---|
+| Scaled drill: 3000 rows + 202 objects (209.7 MB random data, 200 × 1 MiB), `scripts/backup/rehearsal.py` with `DRILL_ROWS/OBJECTS/OBJECT_BYTES` | backup 1.9 s, restore 3.7 s; rows and objects identical; a flipped byte was caught by `verify` before restore and the set verified again after repair; a second restore into the populated targets was refused |
+| Real `c2_xhost` (71 tables, 291 files, 2.3 MB) restored into a new keyspace | backup 1.9 s; restore **27.6 s and 39.1 s** in two runs; row counts equal the source (307 / 307 / 5 / 5 / 11) |
+| **Application access after restore** | `crawler2_app` (SELECT+MODIFY granted on the restored keyspace) read the restored rows over verified TLS, wrote and read back a new review candidate, and `CREATE TABLE` was `Unauthorized` |
+| Earlier rehearsal (migration procedure) | full-table checksums of six data tables identical before and after restore, after enabling auth + TLS, and after rollback |
+
+**Restore time is not data-bound at this size.** The 28–39 s for the real keyspace is mostly creating 71 tables from the schema; the 210 MB of objects restored in
+3.7 s. Treat the figure as a lower bound that will grow with data and with the commit log, and note the 11 s spread between two identical runs. No recovery-time
+objective was set or checked.
+
+**Reporting defect fixed.** The per-table number `crawler2-backup restore` printed (e.g. `20`) is the count of **SSTable component files** loaded, not rows; it read
+like a row count. The CLI now labels it `sstable_files_loaded` and the function documents the unit. Verify a restore by row counts or checksums, never by that number.
+
+**Not verified:** restore of the live node or of the real evidence buckets; recovery with multiple nodes or RF > 1; Redis backup/restore; a recovery-time target; restore
+onto the *same* keyspace name (the tool refuses it by design, so a disaster-recovery restore means a new name or a fresh node, as in the migration rehearsal);
+a production object store (MinIO here is the development instance).
