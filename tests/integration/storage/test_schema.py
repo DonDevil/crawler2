@@ -14,7 +14,7 @@ from tests.unit.storage.test_migrations import EXPECTED_TABLES
 
 pytestmark = pytest.mark.integration
 
-TTL_90D, TTL_30D, TTL_14D = 7_776_000, 2_592_000, 1_209_600
+TTL_180D, TTL_90D, TTL_30D, TTL_14D = 15_552_000, 7_776_000, 2_592_000, 1_209_600
 EXPECTED_TTL = {
     "fetch_attempts_by_domain_day": TTL_30D,
     "fetch_attempts_by_url": TTL_30D,
@@ -27,6 +27,7 @@ EXPECTED_TTL = {
     "feedback_sources": TTL_90D,
     "navigation_blocked_by_domain": TTL_90D,
     "navigation_blocked_by_domain_v2": TTL_90D,
+    "review_candidate_sightings": TTL_180D,
 }
 # One row per key, overwritten in place; the TTL only expires abandoned keys. TWCS
 # would keep the overwritten cells of every window, so these stay size-tiered.

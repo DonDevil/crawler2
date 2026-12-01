@@ -35,6 +35,8 @@ EXPECTED_TABLES = {
     "navigation_by_source_page_v2": "N2 (V010)",
     "navigation_by_domain_v2": "N3 (V010)",
     "navigation_blocked_by_domain_v2": "N4 (V010)",
+    "review_candidates": "R1 (V011, durable review leads)",
+    "review_candidate_sightings": "R2 (V011, sighting history, 180-day TTL)",
     "targets": "P2",
     "matches_by_content": "P3",
     "matches_by_target": "P4",

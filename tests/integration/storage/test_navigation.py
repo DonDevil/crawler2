@@ -290,7 +290,7 @@ def test_upgrade_path_keeps_legacy_rows_and_adds_attempt_tables(settings: Settin
     session = ScyllaSession.connect(settings.scylla, keyspace=ks)
     try:
         full = Migrator(session, settings.scylla, applied_by="it:up")
-        assert [m.version for m in full.migrations][-3:] == [8, 9, 10]
+        assert [m.version for m in full.migrations][7:10] == [8, 9, 10]  # later versions may follow
         v8 = Migrator(session, settings.scylla, applied_by="it:up", migrations=full.migrations[:8])
         assert v8.migrate() == tuple(range(1, 9))
         session.execute_raw(
@@ -299,8 +299,9 @@ def test_upgrade_path_keeps_legacy_rows_and_adds_attempt_tables(settings: Settin
         )
         v9 = Migrator(session, settings.scylla, applied_by="it:up", migrations=full.migrations[:9])
         assert v9.migrate() == (9,)  # V008 -> V009
-        assert [m.version for m in full.status().pending] == [10]
-        assert full.migrate() == (10,)  # V009 -> V010
+        after_v9 = tuple(m.version for m in full.migrations[9:])  # V010 and anything later
+        assert tuple(m.version for m in full.status().pending) == after_v9
+        assert full.migrate() == after_v9  # V009 -> latest
         assert full.status().up_to_date
         repo = ScyllaNavigationRepository(session)
         legacy = repo.latest("legacy")
@@ -319,6 +320,7 @@ def test_upgrade_path_keeps_legacy_rows_and_adds_attempt_tables(settings: Settin
             )
         }
         assert {"navigation_by_link", "navigation_by_link_v2"} <= tables  # nothing dropped
+        assert {"review_candidates", "review_candidate_sightings"} <= tables  # V011 added
     finally:
         session.execute_raw(f"DROP KEYSPACE IF EXISTS {ks}")
         session.close()

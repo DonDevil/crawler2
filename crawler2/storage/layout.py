@@ -36,6 +36,9 @@ OUTBOX_BUCKET_SECONDS: Final = 60
 NAVIGATION_SHARDS: Final = 16
 """navigation_by_domain (N3), navigation_blocked_by_domain (N4): shard = hash(link_id)."""
 
+REVIEW_CANDIDATE_SHARDS: Final = 16
+"""review_candidates (R1, V011): shard = hash(candidate_id), partition (origin_domain, shard)."""
+
 TARGETS_BUCKET: Final = 0
 """targets (P2): 10^2-10^4 rows in total fit one listing partition."""
 
