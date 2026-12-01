@@ -114,7 +114,7 @@ silently evicted. Volume persistence across container replacement was demonstrat
 byte-identical, including the 2026-12-01 migration rehearsal).
 
 **Gaps found:**
-1. **The running app image is stale and unidentifiable.** `localhost/crawler2-app:dev` was built 2026-10-24 and carries no revision label (only Compose's
+1. **The running app image on NitKit is stale and unidentifiable** (host-specific: the crawler host's image was a different build, see its audit below). `localhost/crawler2-app:dev` on NitKit was built 2026-10-24 and carries no revision label (only Compose's
    own labels), so nothing says which commit is running. It lacks the newer tests and code (storage integration tests had to be run by overlaying the
    repo). Recommend tagging with the commit and adding `org.opencontainers.image.revision`, and rebuilding as part of deployment.
 2. **Build is only partly reproducible.** Dependencies are pinned with `==` (32 of 33 lines) but without hashes (`--require-hashes` unused), `uv.lock`

@@ -18,6 +18,7 @@ required*, *not tested*. An unqualified "passed" is a bug in the docs.
 | back up, restore, rebuild | […/recovery.md](phases/p14-production-hardening/recovery.md) |
 | understand the security model and its limits | […/security.md](phases/p14-production-hardening/security.md) |
 | run the 7-day soak | […/soak.md](phases/p14-production-hardening/soak.md) |
+| see the Current Phase 5 (crawler + Scylla readiness) report | [phases/current-phase-5-crawler-scylla-readiness/](phases/current-phase-5-crawler-scylla-readiness/README.md) |
 | see what is still open for production | [phases/p14-production-hardening/exit.md](phases/p14-production-hardening/exit.md) and `../to_complete.md` (audit register, 2026-10-22) |
 | compare against V1 / see benchmark numbers | [benchmarks.md](benchmarks.md) (superseded rows are marked), [version2-comaprison.md](version2-comaprison.md) |
 

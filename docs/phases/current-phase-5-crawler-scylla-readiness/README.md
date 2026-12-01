@@ -1,0 +1,136 @@
+# Current Phase 5 — Crawler and Scylla Production Readiness & Durable Knowledge
+
+> **Naming.** This is the engineering milestone after the Phase 4 qualification. It is **not** the original roadmap's Phase 5 (Control Center) and it does not
+> renumber or replace anything in [v2-phase-plan.md](../../v2-phase-plan.md); the repository's own `p05-extraction-page-intelligence` is a different, earlier phase.
+> Status words follow [../../README.md](../../README.md). Report of 2026-12-01 by the NitKit session, updated after Dhanush-Ubuntu's strict-mode and Docker audits; **status: in progress, not closed** (§4).
+
+## 1. Objective
+A secure, reliable, maintainable crawler/Scylla foundation that can continuously discover, fetch, extract, classify and **durably** store piracy-site intelligence,
+without touching the live Scylla node (any live change needs the user's explicit approval).
+
+## 2. Scope and status by work package
+
+| WP | Subject | Status |
+|---|---|---|
+| 5A | Operational security and deployment foundation | Scylla roles, Redis ACL, certificate lifecycle, migration rehearsal, firewall audit and Docker audit **done to the stated levels**; live migration **prepared, not executed**; host firewall **prepared, not applied**; fingerprinter Redis ACL **not done**; crawler-side Docker audit **done**, with the browser-in-container gap **open** |
+| 5B | Durable knowledge and Scylla persistence | Review candidates **implemented and physical multi-host validated**; page/domain/media persistence **not re-verified** this phase |
+| 5C | Crawler security and reliability | DNS-rebinding mitigation (egress proxy) **implemented and validated with real Chromium**; strict-mode re-audit **done** (real Chromium, 26 strict browser tests); mypy debt cleared; worker/Redis-outage re-verification **partly done** |
+| 5D | FilmHub qualification | Pre-campaign checks **done without ground truth**; campaign, ground truth, precision/recall **not done / blocked** |
+| 5E | Operational contracts and documentation | This report and the per-topic docs **done**; the Control Center API-contract audit **not done** |
+
+## 3. Work completed (traceable)
+
+| Item | Evidence | Commit |
+|---|---|---|
+| **V011** `review_candidates` + `review_candidate_sightings`, `ScyllaReviewCandidateRepository` (idempotent, convergent timestamps, no LWT, no outbox) | [review-candidates.md](../p02-storage/review-candidates.md); unit 21 + real-Scylla 47 (incl. schema/navigation) passed on the isolated TLS node | `7c96761`, `6b132ed` |
+| Crawler writes strict-mode leads durably; outage propagates, replay is idempotent | cross-machine run over verified TLS (Dhanush-Ubuntu → NitKit); rows **independently re-read on NitKit** (1 state row + 1 sighting each; `by_domain` listed both) | `d627470` |
+| Migrator no longer needs a superuser (skips `CREATE KEYSPACE` when it exists) | limited `migrator` role applied V001–V011 on the isolated node; unit regression test | `dca6984` |
+| Least-privilege Scylla roles: `admin`, `migrator`, `app`, `reader` (script, drilled twice, no secret in output) | login matrix per role on the isolated node | `235e8e0`, `b9aaeee` |
+| Redis ACL: explicit command allowlist + key namespaces, zero-denial runs | throwaway Redis: HTTP pool + relay + extract + admit (12 claims, ~80 s) and browser pool (4 claims, ~90 s, real Chromium): **0 ACL denials** | `fa24ec8`, `7e16238` |
+| Validating egress proxy for the browser (closes R-1 on the browser path) | 10 unit + 15 real-Chromium tests; NitKit negative control (guard off → 13/15 fail); NitKit adversarial probe (30 crafted forms refused, 0 connections) | `c02c92e`, `a694bf1`; review `d489f41` |
+| Live Scylla migration (auth → roles → retire default role → TLS) **rehearsed end to end** on a throwaway node, incl. rollback | six data tables byte-identical before/after; two defects found and fixed | `eff88c4`, `b9aaeee` |
+| Certificate lifecycle tools (check, renew under the existing CA) | tested on the real cert (read-only) and a scratch CA | `bf9a948` |
+| Post-boot check/repair for the isolated node | node stopped on purpose: flagged, recreated in 4 s, data unchanged | `3e2a7fa` |
+| Backup/restore drill scaled up, with MinIO objects; app access after restore | §10 | `2952624`, `07d87d9` |
+| mypy: 51 legacy errors cleared (typing only) | independent run: 0 errors in 357 files | `d358ed5` |
+| FilmHub pre-campaign checks; revision-rule remeasure (synthetic edits); Redis-outage re-verification | [strict-navigation.md](../../architecture/strict-navigation.md), [extraction.md](../../architecture/extraction.md), [frontier.md](../../architecture/frontier.md) | `0e7ac53`, `6a66828`, `b32c37e` |
+| Strict-mode re-audit: every checklist item mapped to named tests; 13 new real-Chromium navigation forms (replace/assign/timer/form POST/`_blank` form/anchor/preload/`@import`/object/`<base>`) reach the external host 0 times under strict, with the proxy on; implementer's guard-off control: 13 of 13 reach it (**not re-run by NitKit**) | `6b87031`, `16b41db` |
+| Crawler-side Docker audit: image revision label, `cap_drop: ALL` + `no-new-privileges` on the app service; restart/persistence of Redis (6 s, marker key intact) and Scylla (17 s, same row count) on the dev stack (reported by Dhanush-Ubuntu) | [deployment.md](../p14-production-hardening/deployment.md) | `b0062d8`, `0474053` |
+| Host firewall audit + prepared allowlist; Docker/storage audit | [deployment.md](../p14-production-hardening/deployment.md) | `ee6d198`, `a5b231a`, `76937ee` |
+
+## 4. Not completed — so Phase 5 is **not closed**
+* **FilmHub campaign** (5D): interrupted streams, failed/expired/rate-limited mirrors, session dependence, shorteners/popups end to end, page-modification campaign,
+  media-discovery persistence. **Ground truth is blocked** (the project's own credentials are rejected with HTTP 401), so **no precision/recall exists**.
+* **Page/domain/media persistence** verification against the real schema (5B.1/5B.3 beyond review candidates) and the page-revision *real-world* precision (the old
+  1/23 stands; the remeasure used synthetic edits only).
+* **Worker endurance**: heartbeat endurance, outage *while a task is leased*, outage longer than the lease TTL, process-level Scylla outage, shared two-machine Redis,
+  Tor, stream trimming under backpressure.
+* **Fingerprinter Redis access**: needs its own ACL user from a capture; enabling the Redis ACL overlay would break it today.
+* **Control Center API-contract audit** (5E) and the correlation/causation tracing check across retries.
+* **Browser pool in a container is impossible today**: the app image has the Playwright package but no Chromium or OS libraries, so a dedicated browser-worker image is needed; workers are not Compose services; a worker in a container against the remote TLS Scylla was not tested. Hash-pinned requirements and a runtime-only image are measured but not made the default (the default image still carries pytest/ruff/mypy, 730 MB vs 578 MB).
+
+## 5. Architecture changes
+* **Durable review candidates** (storage-owned `ReviewCandidate`; the crawler maps its lead onto it in `discovery/admission.py`). A lead is persisted after frontier admission;
+  `InvalidRecordError` is dropped and logged, `StorageUnavailableError` propagates so the event is redelivered. Delivery is **at-least-once with idempotent writes**; a crash
+  between discovery and a successful write loses the lead unless the page is re-crawled (no outbox, deliberately deferred).
+* **Browser egress guard**: an in-process validating proxy (`crawler2/core/egress_proxy.py`) on by default; the browser makes no connection of its own. Off automatically
+  when an external proxy/Tor is configured (R-3).
+* **Service-role model** and the **Redis ACL** (§7); **certificate lifecycle** for the IP-SAN model; **post-boot repair** of the isolated node.
+
+## 6. Schema and migration changes
+Only **V011** (additive; V001–V010 untouched). `review_candidates` is partitioned `(origin_domain, shard)` with 16 shards of `sha256(candidate_id)`; `candidate_id = uuid5(link_id)`;
+`first_seen`/`last_seen`/`review_status` converge through `earliest_wins`/`latest_wins`/timestamp-1 writes. `review_candidate_sightings`: 180-day TTL, time-window compaction.
+Applied to the **isolated** node's `c2_xhost` and to throwaway keyspaces only. **Not applied to the live node's `crawler2` keyspace.**
+
+## 7. Security changes and their status
+
+| Control | Status |
+|---|---|
+| Scylla auth + TLS + least-privilege role on the isolated node; wrong/missing credentials and plaintext refused | **physical multi-host validated** (Dhanush-Ubuntu ↔ NitKit, verified CA + IP SAN) |
+| Role model (`admin`/`migrator`/`app`/`reader`) | **validated on a single host** (isolated node); fingerprinter and Control Center roles **not rehearsed** |
+| Live node auth/TLS | **prepared, not executed** — owner decision required |
+| `TRUNCATE` follows `MODIFY` in Scylla, so `app` can truncate its tables | **accepted limitation** (cannot be withheld by role design) |
+| Redis ACL (explicit allowlist, key namespaces) | **validated on a throwaway Redis** for the HTTP and browser pools; endurance/Tor/shared Redis **not tested**; **not deployed** |
+| Browser DNS-rebinding (R-1) | **mitigated on the browser path**; Tor/external-proxy path (R-3), a real flipping DNS server and a compromised host are **not covered** |
+| Certificate vs. changing LAN IP | tools **tested**; a stable address is **not possible** (user works across networks), so renewal on change is the standing procedure |
+| Host firewall | NitKit has **no inbound filtering** (ufw inactive); allowlist **prepared, not applied**; SSH and mDNS to stay open, KDE Connect not needed; connectivity test and `sshd` hardening check **open** |
+| Secrets | none committed; passwords never passed in argv or printed in the runs reported here |
+
+## 8. Test results (each with its environment)
+
+| Tier | Command / place | Result |
+|---|---|---|
+| Static | `ruff check .`, `ruff format --check .`, `mypy` (NitKit, 07d87d9) | clean; mypy **0 errors in 357 files** (was 51) |
+| Default suite | `pytest -q` (NitKit host, 0474053) | **1318 passed, 287 skipped** (skips need the stack or browser flags) |
+| Unit: storage | `tests/unit/storage` | 77 passed (before the egress work; storage unchanged since) |
+| Real Scylla (isolated TLS node, admin role, throwaway keyspaces) | review candidates + schema + navigation integration | **47 passed, 1 skipped** (tablet-keyspace premise absent on that node) |
+| Egress proxy | unit | 11 passed; real Chromium 151 (rev 1234): 15 passed; guard-off control 13 failed / 2 passed |
+| Strict-mode browser contract | `tests/contract/crawlers/test_browser_strict.py`, real Chromium | **26 passed** (was 14) |
+| Crawler tier, real Chromium | `scripts/test-crawlers.sh` (0474053) | **159 passed, 23 skipped** ("not applicable" parametrisations + the opt-in cross-machine test) |
+| Compose-network integration (before the egress work) | whole `tests/integration` in the compose network | 198 passed, 6 skipped (Chromium ×4 covered above, fingerprinter repo, a test that pauses the dev Scylla and was **not** run) |
+Counts of different tiers overlap and are **not** summed.
+
+## 9. FilmHub results
+Pre-campaign (Dhanush-Ubuntu, no ground truth, ≈218 plain HTTP requests, outside any crawl): sitemap 200 with 100 distinct movie URLs; **all 100 movie pages 200**; Range 206 with
+`Content-Range` and 416 for an out-of-range start; mirror entries and a shortlink behave per host. Strict-mode probes and the earlier bounded run (10 pages, 96 requests: no ad, tracker or
+shortener became a candidate) are in `strict-navigation.md`. **Not done:** interrupted streams, expired/rate-limited mirrors, the campaign, the read-only media mount inspection, and any
+precision/recall (**ground truth unavailable**). False positives/negatives are therefore **not measured**.
+
+## 10. Backup and restore
+Isolated TLS node + dev MinIO: scaled drill (3000 rows, 202 objects, 209.7 MB) backup 1.9 s / restore 3.7 s, identical, tamper caught, second restore refused; real `c2_xhost` (71 tables)
+backup 1.9 s / restore 27.6 s and 39.1 s (schema-dominated, two runs); counts match; **the app role read, wrote and was denied DDL on the restored keyspace**. Full-table checksums were also
+identical across the migration rehearsal. **Not verified:** the live node, real evidence buckets, RF>1, Redis, any recovery-time target. Details: [scylla-security.md](../p02-storage/scylla-security.md).
+AIO limit: runtime 1048576 = persisted; **reboot persistence verified indirectly by the 2026-12-01 15:10 boot** (config older than the boot, `systemd-sysctl` ran, no later `sysctl`); no deliberate reboot was done.
+
+## 11. Performance (scopes are different measurements; do not compare across them)
+Navigation `record`/`latest` over TLS+auth: **same host** (NitKit) write median 0.57 ms / p95 0.78, read 0.91 / 1.24 (n=200); **cross-machine** Wi-Fi LAN (Dhanush-Ubuntu, n=30) write 3.0 / 8.3, read 5.3 / 20.0.
+Egress proxy cost (implementer's single run, **not re-measured by NitKit**): median +1.2 %, p95 within ~3 ms, RSS unchanged. Backup/restore timings §10. Redis, browser and worker figures: [benchmarks.md](../../benchmarks.md).
+
+## 12. Git
+`crawler2` main `0474053` when this was written (32 Phase 5 commits since `e5c5ebe`: NitKit 17, Dhanush-Ubuntu 15), plus the commit adding this report; clean and equal to `origin/main` at each check. `workspace` main `92a6768`, unchanged this milestone, clean. Commit list: `git log e5c5ebe..07d87d9`.
+
+## 13. Machines
+**NitKit** — ASUS TUF F15 FX506HF, i5-11400H, RTX 2050, ~15 GiB; Scylla-side; LAN IP is DHCP and **changes with the network** (192.168.29.226 on 2026-12-01). **Dhanush-Ubuntu** — ASUS TUF A15 FA506NCR, Ryzen 7 7435HS, RTX 3050 Laptop, ~15 GiB; crawler-side. Phase 1–3 execution host was not recorded in the reports; session evidence indicates Dhanush-Ubuntu.
+
+## 14. Known limitations
+Single-node, RF 1, developer-mode Scylla everywhere; live node plaintext with the default superuser; no inbound firewall on NitKit; the browser pool cannot run in a container (no Chromium in the image); fingerprinter/Control Center not covered by the new roles or ACL (Control Center cannot authenticate to a secured node yet);
+review candidates can be lost on a crash before write; no outbox; browser guard bypassed by Tor/external proxy; page-revision precision on real sites unknown; app image identity depends on the host (NitKit's was built 2026-10-24 with no revision label; Dhanush-Ubuntu's was rebuilt and labelled from `0474053`), so check `org.opencontainers.image.revision` before trusting a running image; MinIO is the development instance.
+
+## 15. Deferred (unchanged, by decision)
+Transactional outbox; shortener/popup traversal expansion; real RF=3 / node-loss qualification (needs three independent nodes); full fingerprinter qualification; evidence/client/reporting; the full deployment handover bundle.
+
+## 16. Production-readiness assessment
+
+| Level | Assessment |
+|---|---|
+| Development readiness | **Good**: static checks clean, 1318 default tests pass, real-Chromium tier passes |
+| Isolated integration readiness | **Good for the review-candidate path**: authenticated TLS, least privilege and cross-machine write/readback validated; backup/restore validated at small scale |
+| Operational readiness | **Partial**: procedures and scripts exist and were rehearsed; firewall, fingerprinter ACL, long-run worker behaviour, crash-restart and a rebuild are **not** done |
+| **Live production readiness** | **Not ready**: the live node is unauthenticated and unencrypted, the migration is unexecuted (needs approval), and §4 is open |
+No unsupported production claim is made.
+
+## 17. Recommended next steps (supported by the results above)
+1. **Owner decisions**: approve (or schedule) the live Scylla migration window; decide the firewall rollout; supply correct FilmHub ground-truth credentials.
+2. Finish the remaining crawler-side items in §4 (FilmHub campaign + ground-truth comparison, worker endurance, a browser-worker image) and then close Phase 5 with a combined sign-off.
+3. Give the fingerprinter and Control Center their own Scylla roles / Redis ACL user (capture first, then restrict) before enabling either security overlay on a shared node.
+4. A longer worker endurance run under the restricted Redis user and the egress proxy, including an outage while a task is leased.
