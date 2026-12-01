@@ -58,7 +58,7 @@ client_encryption_options:
   require_client_auth: false
   priority_string: "SECURE128:-VERS-SSL3.0:-VERS-TLS1.0:-VERS-TLS1.1"
 YAML
-    docker run -d --name "$NAME" --network host --memory "${MEM:-2g}" --restart no \
+    docker run -d --name "$NAME" --network "${NETWORK:-host}" ${NET_IP:+--ip $NET_IP} --memory "${MEM:-2g}" --restart no \
       -v "$DATA_DIR/data:/var/lib/scylla" -v "$DATA_DIR/conf/p5.yaml:/etc/scylla/p5.yaml:ro" \
       -v "$DATA_DIR/conf/cassandra-rackdc.properties:/etc/scylla/cassandra-rackdc.properties:ro" \
       -v "$TLS_DIR:/etc/scylla/p5tls:ro" "$IMG" --smp "${SMP:-1}" --memory "${MEM_SCYLLA:-1536M}" \

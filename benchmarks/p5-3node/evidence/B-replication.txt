@@ -1,0 +1,32 @@
+2026-12-02T02:16:25+05:30
+Cluster Information:
+	Name: p5-three-node-qual
+	Snitch: org.apache.cassandra.locator.GossipingPropertyFileSnitch
+	DynamicEndPointSnitch: disabled
+	Partitioner: org.apache.cassandra.dht.Murmur3Partitioner
+	Schema versions:
+		3f96107a-edc8-11f1-347e-3cbe6d4e46c0: [172.30.50.11, 172.30.50.12, 172.30.50.13]
+
+Datacenter: dc1
+===============
+Status=Up/Down
+|/ State=Normal/Leaving/Joining/Moving
+-- Address      Load      Tokens Owns Host ID                              Rack
+UN 172.30.50.11 151.94 KB 1      ?    7d2fd500-6aa9-4be1-b9e1-be0a16d5a93f r1  
+UN 172.30.50.12 181.47 KB 1      ?    0b8a568a-6904-4e68-a848-7040ec636e12 r2  
+UN 172.30.50.13 214.86 KB 1      ?    efebfc9e-60c5-4767-aeca-5f081dfc698b r3  
+
+Note: Non-system keyspaces don't have the same replication settings, effective ownership information is meaningless
+{"op": "write", "cl": "QUORUM", "attempted": 3000, "ok": 3000, "failed": 0, "fail_types": [], "lat_ms_p50": 0.2, "lat_ms_p95": 0.3}
+{"op": "read", "cl": "QUORUM", "expected": 3000, "found": 3000, "missing": 0, "errors": 0, "err_types": [], "corrupt": 0, "sha256": "8f2f55261d187488", "sha256_expected_of_found": "8f2f55261d187488", "lat_ms_p50": 0.3}
+per-node CL=ONE via 172.30.50.11
+{"op": "read", "cl": "ONE", "expected": 3000, "found": 3000, "missing": 0, "errors": 0, "err_types": [], "corrupt": 0, "sha256": "8f2f55261d187488", "sha256_expected_of_found": "8f2f55261d187488", "lat_ms_p50": 0.2}
+per-node CL=ONE via 172.30.50.12
+{"op": "read", "cl": "ONE", "expected": 3000, "found": 3000, "missing": 0, "errors": 0, "err_types": [], "corrupt": 0, "sha256": "8f2f55261d187488", "sha256_expected_of_found": "8f2f55261d187488", "lat_ms_p50": 0.2}
+per-node CL=ONE via 172.30.50.13
+{"op": "read", "cl": "ONE", "expected": 3000, "found": 3000, "missing": 0, "errors": 0, "err_types": [], "corrupt": 0, "sha256": "8f2f55261d187488", "sha256_expected_of_found": "8f2f55261d187488", "lat_ms_p50": 0.2}
+ALL (CL=ALL)
+{"op": "read", "cl": "ALL", "expected": 3000, "found": 3000, "missing": 0, "errors": 0, "err_types": [], "corrupt": 0, "sha256": "8f2f55261d187488", "sha256_expected_of_found": "8f2f55261d187488", "lat_ms_p50": 0.3}
+172.30.50.11
+172.30.50.13
+172.30.50.12
