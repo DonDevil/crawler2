@@ -1,0 +1,252 @@
+{
+ "tasks_admitted": 1500,
+ "workers": 4,
+ "server_delay_s": 8.0,
+ "lease_ttl_s": 30.0,
+ "drained": true,
+ "drain_time_s": 797.1,
+ "elapsed_s": 797.3,
+ "counters": {
+  "admitted": 1500,
+  "claimed": 1504,
+  "completed": 1500,
+  "recovered": 4
+ },
+ "completed": 1500,
+ "dead_letters": 0,
+ "leased_after": 0,
+ "lost_tasks": 0,
+ "urls_never_fetched": 0,
+ "server_total_hits": 1504,
+ "duplicate_executions": 4,
+ "urls_fetched_more_than_once": 4,
+ "audit_problems": [],
+ "events": [
+  {
+   "t": 0.0,
+   "event": "worker_start",
+   "name": "w0",
+   "pid": 1370115
+  },
+  {
+   "t": 0.0,
+   "event": "worker_start",
+   "name": "w1",
+   "pid": 1370116
+  },
+  {
+   "t": 0.0,
+   "event": "worker_start",
+   "name": "w2",
+   "pid": 1370117
+  },
+  {
+   "t": 0.0,
+   "event": "worker_start",
+   "name": "w3",
+   "pid": 1370118
+  },
+  {
+   "t": 120.4,
+   "event": "sigkill",
+   "name": "w0",
+   "pid": 1370115,
+   "leased_before": 16,
+   "server_inflight": 16
+  },
+  {
+   "t": 120.4,
+   "event": "worker_start",
+   "name": "w0r",
+   "pid": 1372043
+  },
+  {
+   "t": 360.3,
+   "event": "redis_stop",
+   "server_inflight": 16
+  },
+  {
+   "t": 370.7,
+   "event": "redis_start"
+  },
+  {
+   "t": 600.5,
+   "event": "sigterm",
+   "name": "w0r",
+   "pid": 1372043,
+   "leased_before": 16,
+   "server_inflight": 16
+  },
+  {
+   "t": 607.4,
+   "event": "term_exited",
+   "name": "w0r",
+   "rc": 0,
+   "shutdown_s": 6.9
+  },
+  {
+   "t": 607.4,
+   "event": "worker_start",
+   "name": "w0rr",
+   "pid": 1379635
+  }
+ ],
+ "samples_every_30s": [
+  {
+   "t": 0,
+   "completed": 0,
+   "leased": 0,
+   "dead": 0
+  },
+  {
+   "t": 30,
+   "completed": 48,
+   "leased": 16,
+   "dead": 0
+  },
+  {
+   "t": 60,
+   "completed": 104,
+   "leased": 16,
+   "dead": 0
+  },
+  {
+   "t": 90,
+   "completed": 160,
+   "leased": 16,
+   "dead": 0
+  },
+  {
+   "t": 120,
+   "completed": 224,
+   "leased": 16,
+   "dead": 0
+  },
+  {
+   "t": 151,
+   "completed": 260,
+   "leased": 16,
+   "dead": 0
+  },
+  {
+   "t": 181,
+   "completed": 320,
+   "leased": 16,
+   "dead": 0
+  },
+  {
+   "t": 211,
+   "completed": 384,
+   "leased": 8,
+   "dead": 0
+  },
+  {
+   "t": 241,
+   "completed": 432,
+   "leased": 16,
+   "dead": 0
+  },
+  {
+   "t": 271,
+   "completed": 496,
+   "leased": 16,
+   "dead": 0
+  },
+  {
+   "t": 301,
+   "completed": 552,
+   "leased": 16,
+   "dead": 0
+  },
+  {
+   "t": 331,
+   "completed": 608,
+   "leased": 16,
+   "dead": 0
+  },
+  {
+   "t": 372,
+   "completed": 688,
+   "leased": 8,
+   "dead": 0
+  },
+  {
+   "t": 402,
+   "completed": 736,
+   "leased": 16,
+   "dead": 0
+  },
+  {
+   "t": 432,
+   "completed": 800,
+   "leased": 16,
+   "dead": 0
+  },
+  {
+   "t": 462,
+   "completed": 864,
+   "leased": 8,
+   "dead": 0
+  },
+  {
+   "t": 492,
+   "completed": 912,
+   "leased": 16,
+   "dead": 0
+  },
+  {
+   "t": 522,
+   "completed": 976,
+   "leased": 16,
+   "dead": 0
+  },
+  {
+   "t": 552,
+   "completed": 1040,
+   "leased": 16,
+   "dead": 0
+  },
+  {
+   "t": 582,
+   "completed": 1088,
+   "leased": 16,
+   "dead": 0
+  },
+  {
+   "t": 619,
+   "completed": 1168,
+   "leased": 16,
+   "dead": 0
+  },
+  {
+   "t": 650,
+   "completed": 1232,
+   "leased": 8,
+   "dead": 0
+  },
+  {
+   "t": 680,
+   "completed": 1280,
+   "leased": 16,
+   "dead": 0
+  },
+  {
+   "t": 710,
+   "completed": 1344,
+   "leased": 16,
+   "dead": 0
+  },
+  {
+   "t": 740,
+   "completed": 1408,
+   "leased": 16,
+   "dead": 0
+  },
+  {
+   "t": 770,
+   "completed": 1456,
+   "leased": 16,
+   "dead": 0
+  }
+ ]
+}
