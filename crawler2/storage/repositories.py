@@ -35,6 +35,7 @@ from antipiracy_contracts.events.web import (
 )
 from antipiracy_contracts.ids import (
     ContentId,
+    CorrelationId,
     DomainId,
     EventId,
     EvidenceId,
@@ -64,6 +65,18 @@ from antipiracy_contracts.models.web import (
 )
 
 # --- read models ------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class AttemptByCorrelation:
+    """A1 row (V012): one fetch attempt of the task a correlation id identifies."""
+
+    fetch_attempt_id: FetchAttemptId
+    url_id: UrlId
+    started_at: datetime
+    finished_at: datetime
+    attempt_number: int | None
+    outcome: FetchOutcome
 
 
 @dataclass(frozen=True, slots=True)
@@ -351,10 +364,24 @@ class FetchAttemptRepository(Protocol):
     """W1-W3."""
 
     def record(
-        self, attempt: FetchAttempt, *, event: EventEnvelope[FetchCompleted] | None = None
-    ) -> None: ...
+        self,
+        attempt: FetchAttempt,
+        *,
+        event: EventEnvelope[FetchCompleted] | None = None,
+        correlation_id: CorrelationId | None = None,
+        attempt_number: int | None = None,
+    ) -> None:
+        """``correlation_id``/``attempt_number`` (V012) are optional: without a correlation id the
+        attempt is stored as before and is not indexed by task."""
+        ...
 
     def get(self, fetch_attempt_id: FetchAttemptId) -> FetchAttempt | None: ...
+
+    def for_correlation(
+        self, correlation_id: CorrelationId, *, limit: int = 50
+    ) -> list[AttemptByCorrelation]:
+        """STRONG. Attempts of one task, newest first; bounded by the 30-day TTL (V012)."""
+        ...
 
     def recent_for_url(self, url_id: UrlId, *, limit: int = 20) -> list[FetchAttemptSummary]:
         """EC. Newest first; bounded by the 30-day TTL."""

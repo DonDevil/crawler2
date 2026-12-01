@@ -58,7 +58,8 @@ _STATE_KEY = "origin_domain, shard, candidate_id"
 _LATEST_COLS = (
     "link_id, candidate_url, origin_page_url, candidate_domain, link_kind, strict_mode, "
     "classification_confidence, classification_reasons, anchor_text, source_url_id, "
-    "page_observation_id, page_version_id, correlation_id, causation_id, last_seen"
+    "page_observation_id, page_version_id, correlation_id, causation_id, last_seen, "
+    "attempt_id, attempt_number"
 )
 _PUT_LATEST = (
     f"INSERT INTO {{ks}}.review_candidates ({_STATE_KEY}, {_LATEST_COLS}) "
@@ -75,7 +76,7 @@ _PUT_STATUS = (
 _SIGHTING_COLS = (
     "candidate_id, seen_at, sighting_id, origin_domain, link_id, strict_mode, "
     "classification_confidence, classification_reasons, source_url_id, page_observation_id, "
-    "page_version_id, correlation_id, causation_id"
+    "page_version_id, correlation_id, causation_id, attempt_id, attempt_number"
 )
 _PUT_SIGHTING = (
     f"INSERT INTO {{ks}}.review_candidate_sightings ({_SIGHTING_COLS}) "
@@ -106,6 +107,8 @@ class ReviewCandidate:
     page_version_id: uuid.UUID | None = None
     correlation_id: str | None = None
     causation_id: str | None = None
+    attempt_id: uuid.UUID | None = None
+    attempt_number: int | None = None
 
     @property
     def candidate_id(self) -> uuid.UUID:
@@ -173,6 +176,8 @@ def validate(candidate: ReviewCandidate, observed_at: datetime) -> None:
     for reason in reasons:
         if not reason or not reason.strip() or len(reason) > MAX_REASON_CHARS:
             raise InvalidRecordError("classification_reasons has an empty or oversized entry")
+    if candidate.attempt_number is not None and candidate.attempt_number < 1:
+        raise InvalidRecordError(f"attempt_number must be >= 1: {candidate.attempt_number}")
     if observed_at.tzinfo is None:
         raise InvalidRecordError("observed_at must be timezone-aware")
     try:
@@ -202,6 +207,8 @@ class ReviewCandidateRow:
     review_status: str | None
     first_seen: datetime | None
     last_seen: datetime | None
+    attempt_id: uuid.UUID | None = None
+    attempt_number: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -218,6 +225,8 @@ class SightingRow:
     page_version_id: uuid.UUID | None
     correlation_id: str | None
     causation_id: str | None
+    attempt_id: uuid.UUID | None = None
+    attempt_number: int | None = None
 
 
 def _state_row(r: Any) -> ReviewCandidateRow:
@@ -241,6 +250,8 @@ def _state_row(r: Any) -> ReviewCandidateRow:
         review_status=r.review_status,
         first_seen=utc(r.first_seen) if r.first_seen else None,
         last_seen=utc(r.last_seen) if r.last_seen else None,
+        attempt_id=r.attempt_id,
+        attempt_number=r.attempt_number,
     )
 
 
@@ -258,6 +269,8 @@ def _sighting_row(r: Any) -> SightingRow:
         page_version_id=r.page_version_id,
         correlation_id=r.correlation_id,
         causation_id=r.causation_id,
+        attempt_id=r.attempt_id,
+        attempt_number=r.attempt_number,
     )
 
 
@@ -299,6 +312,8 @@ class ScyllaReviewCandidateRepository:
             candidate.correlation_id,
             candidate.causation_id,
             seen,
+            candidate.attempt_id,
+            candidate.attempt_number,
         )
         statements = [
             s.bind(_PUT_LATEST, AUTH, (*key, *latest, latest_wins(seen))),
@@ -321,6 +336,8 @@ class ScyllaReviewCandidateRepository:
                     candidate.page_version_id,
                     candidate.correlation_id,
                     candidate.causation_id,
+                    candidate.attempt_id,
+                    candidate.attempt_number,
                 ),
             ),
         ]

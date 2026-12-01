@@ -19,6 +19,7 @@ from antipiracy_contracts.digests import ContentDigest
 from antipiracy_contracts.events import EventEnvelope, EventPayload
 from antipiracy_contracts.events.web import FetchCompleted, PageObserved, UrlsDiscovered
 from antipiracy_contracts.ids import (
+    CorrelationId,
     DomainId,
     FetchAttemptId,
     ObservationId,
@@ -38,6 +39,7 @@ from antipiracy_contracts.models.web import (
 )
 from cassandra.query import BoundStatement
 
+from crawler2.storage.errors import InvalidRecordError
 from crawler2.storage.layout import (
     DOMAIN_DAY_SHARDS,
     INLINK_SHARDS,
@@ -50,6 +52,7 @@ from crawler2.storage.layout import (
     shard_of,
 )
 from crawler2.storage.repositories import (
+    AttemptByCorrelation,
     DomainRecord,
     FetchAttemptSummary,
     Inlink,
@@ -93,8 +96,16 @@ def write_authoritative[P: EventPayload](
 # --- W1-W3 ---------------------------------------------------------------------
 
 _FA_INSERT = (
-    "INSERT INTO {ks}.fetch_attempts (fetch_attempt_id, url_id, domain_id, finished_at, doc) "
-    "VALUES (?, ?, ?, ?, ?)"
+    "INSERT INTO {ks}.fetch_attempts (fetch_attempt_id, url_id, domain_id, finished_at, doc, "
+    "correlation_id, attempt_number) VALUES (?, ?, ?, ?, ?, ?, ?)"
+)
+_FA_BY_CORR = (
+    "INSERT INTO {ks}.attempts_by_correlation (correlation_id, started_at, fetch_attempt_id, "
+    "url_id, domain_id, attempt_number, outcome, finished_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+)
+_FA_CORR_LIST = (
+    "SELECT fetch_attempt_id, url_id, started_at, finished_at, attempt_number, outcome "
+    "FROM {ks}.attempts_by_correlation WHERE correlation_id = ? LIMIT ?"
 )
 _FA_GET = "SELECT doc FROM {ks}.fetch_attempts WHERE fetch_attempt_id = ?"
 _FA_BY_DOMAIN = (
@@ -134,10 +145,18 @@ class ScyllaFetchAttemptRepository:
         self._outbox = outbox
 
     def record(
-        self, attempt: FetchAttempt, *, event: EventEnvelope[FetchCompleted] | None = None
+        self,
+        attempt: FetchAttempt,
+        *,
+        event: EventEnvelope[FetchCompleted] | None = None,
+        correlation_id: CorrelationId | None = None,
+        attempt_number: int | None = None,
     ) -> None:
         require_payload(event, lambda p: p.attempt == attempt, "fetch attempt")
+        if attempt_number is not None and attempt_number < 1:
+            raise InvalidRecordError(f"attempt_number must be >= 1: {attempt_number}")
         url = attempt.requested
+        corr = correlation_id.uuid if correlation_id is not None else None
         auth = self._s.bind(
             _FA_INSERT,
             AUTH,
@@ -147,41 +166,75 @@ class ScyllaFetchAttemptRepository:
                 url.domain_id.uuid,
                 attempt.finished_at,
                 attempt.model_dump_json(),
+                corr,
+                attempt_number,
             ),
         )
         write_authoritative(self._s, self._outbox, [auth], event)
         elapsed_ms = int((attempt.finished_at - attempt.started_at).total_seconds() * 1000)
         common = (attempt.capability.value, attempt.outcome.value, attempt.http_status)
-        self._s.execute_all(
-            [
+        derived = [
+            self._s.bind(
+                _FA_BY_DOMAIN,
+                DERIVED,
+                (
+                    url.domain_id.uuid,
+                    day_bucket(attempt.finished_at),
+                    shard_of(attempt.fetch_attempt_id, DOMAIN_DAY_SHARDS),
+                    attempt.finished_at,
+                    attempt.fetch_attempt_id.uuid,
+                    url.url_id.uuid,
+                    *common,
+                    attempt.bytes_received,
+                    elapsed_ms,
+                ),
+            ),
+            self._s.bind(
+                _FA_BY_URL,
+                DERIVED,
+                (
+                    url.url_id.uuid,
+                    attempt.finished_at,
+                    attempt.fetch_attempt_id.uuid,
+                    *common,
+                    elapsed_ms,
+                ),
+            ),
+        ]
+        if corr is not None:  # V012: index the attempt by its task (derived, idempotent)
+            derived.append(
                 self._s.bind(
-                    _FA_BY_DOMAIN,
+                    _FA_BY_CORR,
                     DERIVED,
                     (
+                        corr,
+                        attempt.started_at,
+                        attempt.fetch_attempt_id.uuid,
+                        url.url_id.uuid,
                         url.domain_id.uuid,
-                        day_bucket(attempt.finished_at),
-                        shard_of(attempt.fetch_attempt_id, DOMAIN_DAY_SHARDS),
+                        attempt_number,
+                        attempt.outcome.value,
                         attempt.finished_at,
-                        attempt.fetch_attempt_id.uuid,
-                        url.url_id.uuid,
-                        *common,
-                        attempt.bytes_received,
-                        elapsed_ms,
                     ),
-                ),
-                self._s.bind(
-                    _FA_BY_URL,
-                    DERIVED,
-                    (
-                        url.url_id.uuid,
-                        attempt.finished_at,
-                        attempt.fetch_attempt_id.uuid,
-                        *common,
-                        elapsed_ms,
-                    ),
-                ),
-            ]
-        )
+                )
+            )
+        self._s.execute_all(derived)
+
+    def for_correlation(
+        self, correlation_id: CorrelationId, *, limit: int = 50
+    ) -> list[AttemptByCorrelation]:
+        rows = self._s.execute(self._s.bind(_FA_CORR_LIST, STRONG, (correlation_id.uuid, limit)))
+        return [
+            AttemptByCorrelation(
+                fetch_attempt_id=FetchAttemptId.from_uuid(r.fetch_attempt_id),
+                url_id=UrlId.from_uuid(r.url_id),
+                started_at=utc(r.started_at),
+                finished_at=utc(r.finished_at),
+                attempt_number=r.attempt_number,
+                outcome=FetchOutcome(r.outcome),
+            )
+            for r in rows
+        ]
 
     def get(self, fetch_attempt_id: FetchAttemptId) -> FetchAttempt | None:
         rows = self._s.execute(self._s.bind(_FA_GET, EC, (fetch_attempt_id.uuid,)))
