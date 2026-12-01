@@ -730,8 +730,11 @@ sub-resource; Chromium must be installed on the worker host as before.
 Browser redirects (Phase 4): in **both** strict and non-strict browser pools every redirect hop is SSRF-checked before it
 is requested (a rejected hop is never sent; a refused main-frame hop ends the fetch as `unsafe_destination`, or the
 policy outcome in strict mode). Cost versus the old pass-through path on the local bench: about +4 ms and +8 MB per
-fetch; responses are buffered through Playwright. This is a URL check, not a network pin (DNS rebinding is not
-prevented). Running the browser tests needs the Chromium build matching Playwright 1.62.0 (revision 1234):
+fetch; responses are buffered through Playwright. This path is a URL check; since Phase 5 the browser's traffic also goes through an in-process
+validating egress proxy (default on, `CRAWLER2_WORKERS__BROWSER_ENGINE__EGRESS_GUARD=false` turns it off; automatically
+off when an external browser `proxy`/Tor is set) that resolves once, validates every answer and connects only to a
+validated IP, which closes the DNS-rebinding gap for the browser (cost about +3-4 ms per fetch; see
+[security.md §1.1](docs/phases/p14-production-hardening/security.md)). Tor exit-side resolution is not covered. Running the browser tests needs the Chromium build matching Playwright 1.62.0 (revision 1234):
 `env/bin/playwright install chromium` (user-level, `~/.cache/ms-playwright`, no privileges). Browser tests are skipped
 unless `RUN_BROWSER_TESTS=1`; `scripts/test-crawlers.sh` sets it.
 

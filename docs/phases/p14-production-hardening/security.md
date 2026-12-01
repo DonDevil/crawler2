@@ -12,7 +12,7 @@ One implementation, `crawler2/core/netguard.py` (the P8 guard, generalised; `med
 | HTTP page fetch (`HttpFetcher`, default) | `GuardedTransport` → `PinnedTransport`: the TCP connect resolves the host, validates **every** answer and connects to a validated address. URL/`Host`/SNI/certificate name stay the hostname. Each redirect hop is a new request through the guard. | **Pinned** — DNS rebinding between check and connect is impossible |
 | Media probe, media hash (P8) | Same classes (`media.probe.guarded`); the pre-check runs first for a fast typed error | Pinned by default; tests inject mock inner transports (pre-check only) |
 | Tor / any proxied fetch | Name is resolved by the proxy, so locally: scheme, userinfo-free literal IPs in **every spelling** (`2130706433`, `0x7f.1`, `0177.0.0.1`, `127.1`, IPv6, IPv4-mapped), internal names (`localhost`, `*.local`, `*.internal`, metadata hosts) are refused on every hop | **Literal/name check only** — a public-looking name that the exit resolves to an internal address is *not* caught locally (Tor exits do not route to your LAN, but this is reliance, not control) |
-| Browser (Chromium via Playwright) | Every request, **including redirects, sub-resources and WebSockets**, passes `_PageObserver.destination_ok` (`page.route` + `page.route_web_socket`): scheme allow-list (`data:`, `blob:`, `about:` stay in-process), resolution and the same address rules | **Check at request time, not a pin**: Chromium resolves again when it connects (residual TOCTOU, R-1). With a proxy configured only literals/internal names are checked (as Tor) |
+| Browser (Chromium via Playwright) | Every request, **including redirects, sub-resources and WebSockets**, passes `_PageObserver.destination_ok` (`page.route` + `page.route_web_socket`): scheme allow-list (`data:`, `blob:`, `about:` stay in-process), resolution and the same address rules | **Check at request time; pinned by the egress proxy (§1.1) when `egress_guard` is on (default)**; otherwise Chromium resolves again when it connects (residual TOCTOU, R-1). With a proxy configured only literals/internal names are checked (as Tor) |
 | Fingerprinter acquirer (`fp:acquisition`) | `PinnedHTTPAdapter` mounted on the `requests` session the acquirer creates (resolve → validate → connect to the validated address; SNI/Host unchanged) | **Pinned** for the acquirer's own session; a caller-supplied `requests.Session` is untouched (the old check-then-resolve window remains for it) |
 | Other outbound clients | `filtering/cli.py` (rule lists from an operator-configured URL, redirects followed), search adapters (fixed engines), health probes (configured hosts), `diagnostics` | **Not guarded** (R-2): operator-supplied destinations, not crawled content. Listed so nobody assumes they are |
 
@@ -37,14 +37,15 @@ answers, proxy path, prod refusal), `tests/unit/media/test_ssrf.py` (P8 suite, p
 when exempt), `fp:tests/test_acquisition_rebinding.py`.
 
 Residual risks: **R-1** browser TOCTOU (a hostile DNS server can answer public to the route check and
-internal to Chromium); mitigation is network-level (§4), not code. **R-2** unguarded operator-configured
+internal to Chromium); *closed by the validating egress proxy, see §1.1, when `browser_engine.egress_guard` is on (default)*. **R-2** unguarded operator-configured
 clients. **R-3** Tor: exit-side resolution. **R-4** HTTP/2 is not enabled, so no connection coalescing
 across hostnames; if it is ever enabled the pinned pool must be re-reviewed.
 
-### 1.1 Phase 5 design: closing R-1 (browser TOCTOU) — DESIGN ONLY, not implemented
+### 1.1 Phase 5: closing R-1 (browser TOCTOU) — IMPLEMENTED 2026-12-01 (design, review and results below)
 
-Status 2026-12-01, Dhanush-Ubuntu. No production code has changed. Reproduce the evidence with
-`python -I benchmarks/p5-security/rebind_spike.py` (throwaway prototype).
+Status 2026-12-01, Dhanush-Ubuntu. Section order: measured gap (spike), options, design, NitKit's review, then the
+implementation record at the end. The spike `python -I benchmarks/p5-security/rebind_spike.py` keeps case A as the
+**unguarded negative control** (it reproduces the original gap: 1 request reaches the server).
 
 **What was measured.** The direct HTTP path (`PinnedTransport`) and the media probe/hash path (same
 `netguard`) are already pinned: they validate every resolved answer and connect to that validated address,
@@ -133,9 +134,57 @@ above, not a DNS server that flips its answers.
 * k) The injected alternating resolver in unit test 1 is the deterministic gate; a real rebinding DNS server stays an
   optional bonus.
 
-**Not claimed.** Until option C is built and these tests pass, R-1 stays open. This design does not cover Tor
-exit-side resolution (R-3), operator-configured clients (R-2) or a compromised host. Option D is complementary
-and recommended for the production deployment, but is a privileged, potentially locking change.
+**Implementation record (2026-12-01).** User approval: given the same day. Code: `crawler2/core/egress_proxy.py`
+(`EgressProxy`), `BrowserSettings.egress_guard` (default **on**; off automatically when an external `proxy`/Tor is
+set; `egress_guard=true` together with `proxy` is a configuration error; env
+`CRAWLER2_WORKERS__BROWSER_ENGINE__EGRESS_GUARD=false` restores the pre-Phase-5 path), `BrowserPool`/`BrowserFetcher`
+wiring. The proxy runs in-process on `127.0.0.1:<ephemeral>` with a per-instance credential; Chromium is launched with
+an explicit proxy, `bypass="<-loopback>"` (loopback goes through the guard too), `--disable-quic`,
+`--dns-prefetch-disable`, `--force-webrtc-ip-handling-policy=disable_non_proxied_udp`; service workers were already
+blocked (`service_workers="block"`). The proxy resolves with its own resolver (`default_resolver`), distinct from the
+app-side route check, so the two cannot be the same lookup. How the guarantee holds: one resolution per connection,
+every answer validated (one unsafe record rejects the host), connection only to a validated IP literal, no DNS cache,
+ports 80/443 unless the validated address is inside an exempt network, only `CONNECT` and absolute-form `http://`
+(everything else 403/400), forced `Connection: close` for plain HTTP (one exchange per connection), 407 without the
+credential.
+
+Results (Dhanush-Ubuntu, crawler `HEAD` of this commit):
+
+* Proxy unit tests `tests/unit/crawlers/test_egress_proxy.py` (10): a resolver that answers an exempt address once and
+  an internal one afterwards — the connection goes to the first, validated address, the resolver is called exactly
+  once per request, the "rebound" answer on the next request is refused with **zero** connections to the internal
+  listener; a mixed answer (one exempt + one internal) rejects the host with zero connections; internal/legacy-literal
+  names refused; port policy; credential; origin-form rewrite and `Connection: close`; scheme/malformed refusals;
+  `Upgrade` spliced; stopped proxy refuses.
+* Real Chromium `tests/contract/crawlers/test_browser_egress_guard.py` (15): approved access works; for **main-frame
+  redirect, redirect chain, sub-resources (css/js/img/iframe), JS `fetch`/XHR, popup, new tab, download, meta-refresh**
+  the evil (non-exempt loopback) listener accepted **zero** connections and the proxy counted a rejection;
+  `localhost`, `127.0.0.1` and `[::1]` navigations are not a bypass; killing the proxy mid-run makes every request
+  fail with nothing reaching the server directly; the browser command line has an explicit proxy, `<-loopback>`, no
+  `--no-proxy-server`/PAC/auto-detect, QUIC and WebRTC-UDP restrictions. **`route.fetch` (review point b) goes through
+  the proxy:** in the spike, the app check approved the name and the proxy rejected its own resolution.
+* **Negative control** (same tests with `egress_guard=False`): the evil listener *was* hit for main-frame redirect,
+  redirect chain, sub-resources, JS fetch, popup, new tab, download, meta-refresh and `localhost` navigation (9
+  failures). `ws://` and literal `127.0.0.1`/`[::1]` pass either way because the app-side scheme/literal checks already
+  refuse them (a stricter layer, not the proxy).
+* Existing suites with the guard on by default: browser contract tier 109 passed (22 not-applicable skips), full crawler
+  tier `scripts/test-crawlers.sh` 149 passed, 23 skipped; default suite 1317 passed, 277 skipped; ruff, format, mypy
+  (357 files) clean.
+* Cost (`benchmarks/p4-fetch/phase4_browser_bench.py --egress-guard off|auto`, 60 sequential samples after 3 warm-ups,
+  4 contexts, same local fixture, `benchmarks/p5-security/results/egress-guard-*-2026-12-01-dhanush-ubuntu.json`):
+  non-strict median 249.9 → 252.8 ms (+2.9, +1.2 %), p95 257.9 → 260.3; strict median 253.3 → 257.1 ms (+3.8), p95
+  263.2 → 265.8; Chromium RSS ≈ 546 → 545 MB (unchanged); 32-fetch burst over 4 contexts: 14.75 → 14.45 fetches/s
+  (−2 %), burst-latency p95 2077 → 2094 ms (these are queueing latencies of a 32-request burst, not unloaded
+  latencies). The single asyncio proxy did not visibly serialise this workload. One run on one machine.
+
+**Not claimed / still open.** A real DNS server that flips its answers was not used (the injected alternating resolver is
+the deterministic gate; the browser tests use the check-versus-connect divergence through `localhost`). Tor exit-side
+resolution (R-3), operator-configured clients (R-2) and a compromised host are not covered. A per-fetch hostname
+pin of HTTP/2 or QUIC connection reuse is not applicable here (QUIC is disabled; HTTP/2 coalescing across hostnames is
+a recorded risk, R-4). The proxy is in-process: a process that is already compromised can bypass it. Option D (OS or
+container egress deny) remains complementary and is a privileged, potentially locking change; the host firewall
+allowlist is prepared (NitKit, `deploy/firewall/`) and **not applied** by the user's decision. R-1 is closed for the
+browser path **when `egress_guard` is on** (the default); it stays open where it is turned off.
 
 ## 2. Secrets, authentication, least privilege
 

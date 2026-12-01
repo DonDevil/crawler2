@@ -19,6 +19,7 @@ import statistics as st
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 import psutil
 from antipiracy_contracts.models.web import UrlRef
@@ -73,13 +74,19 @@ def rss_mb() -> float:
     return round(sum(c.memory_info().rss for c in me.children(recursive=True)) / 1e6, 1)
 
 
-async def run_mode(url: str, strict: bool, samples: int, warmup: int, conc: int, ctxs: int) -> dict:
+async def run_mode(
+    url: str, strict: bool, samples: int, warmup: int, conc: int, ctxs: int, guard: bool | None
+) -> dict:
     policy = (
         NavigationPolicy.build(StrictMode.EXTERNAL_STRICT, ["127.0.0.1"], 3) if strict else None
     )
     f = BrowserFetcher(
         BrowserSettings(
-            navigation_timeout_s=10, settle_s=0.2, contexts=ctxs, blocked_resource_types=[]
+            navigation_timeout_s=10,
+            settle_s=0.2,
+            contexts=ctxs,
+            blocked_resource_types=[],
+            egress_guard=guard,
         ),
         HTTP,
         policy=policy,
@@ -99,9 +106,15 @@ async def run_mode(url: str, strict: bool, samples: int, warmup: int, conc: int,
         rss = rss_mb()
         n = conc * 8
         t = time.perf_counter()
-        res = await asyncio.gather(
-            *(f.fetch(FetchRequest(url, UrlRef.of(url).url_id)) for _ in range(n))
-        )
+        conc_ms: list[float] = []
+
+        async def timed() -> Any:
+            t0 = time.perf_counter()
+            out = await f.fetch(FetchRequest(url, UrlRef.of(url).url_id))
+            conc_ms.append((time.perf_counter() - t0) * 1000)
+            return out
+
+        res = await asyncio.gather(*(timed() for _ in range(n)))
         wall = time.perf_counter() - t
         ok = sum(1 for r in res if r.outcome.value == "ok")
         return {
@@ -114,6 +127,7 @@ async def run_mode(url: str, strict: bool, samples: int, warmup: int, conc: int,
                 "ok": ok,
                 "wall_s": round(wall, 2),
                 "fetches_per_s": round(n / wall, 2),
+                "latency": stats(conc_ms),
             },
         }
     finally:
@@ -125,6 +139,7 @@ async def main() -> None:
     ap.add_argument("--samples", type=int, default=40)
     ap.add_argument("--warmup", type=int, default=3)
     ap.add_argument("--concurrency", type=int, default=4)
+    ap.add_argument("--egress-guard", choices=["auto", "off"], default="auto")
     ap.add_argument("--out")
     a = ap.parse_args()
     with serve(ROUTES) as site:
@@ -134,12 +149,19 @@ async def main() -> None:
             "cpu": platform.processor() or "see lscpu",
             "tool": __file__,
             "workload": "302 -> html+css+js+png, local fixture, 127.0.0.1",
+            "egress_guard": a.egress_guard,
             "settle_s": 0.2,
             "contexts": a.concurrency,
         }
         for name, strict in (("non_strict", False), ("strict_external", True)):
             out[name] = await run_mode(
-                url, strict, a.samples, a.warmup, a.concurrency, a.concurrency
+                url,
+                strict,
+                a.samples,
+                a.warmup,
+                a.concurrency,
+                a.concurrency,
+                None if a.egress_guard == "auto" else False,
             )
             print(name, json.dumps(out[name]))
     if a.out:

@@ -120,4 +120,3 @@ Not covered by this run, and not claimed: an outage while a task is leased in a 
 existing fixture tests above), a Scylla outage at process level, a long outage beyond the lease TTL with real processes,
 and shared two-machine Redis. Observation: each `poll_failed` logs a full stack trace, which is noisy during an outage;
 behaviour is correct, log volume is not tuned.
-

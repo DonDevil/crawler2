@@ -112,7 +112,12 @@ async def run_case(label, *, rules=None, proxy=None, url=None):
     PROXY_LOG.clear()
     f = BrowserFetcher(
         BrowserSettings(
-            navigation_timeout_s=8, settle_s=0.3, contexts=1, blocked_resource_types=[], proxy=proxy
+            navigation_timeout_s=8,
+            settle_s=0.3,
+            contexts=1,
+            blocked_resource_types=[],
+            proxy=proxy,
+            egress_guard=False,
         ),
         HTTP,
         resolver=resolver_factory(),
@@ -145,7 +150,7 @@ async def main():
         await real(self)
 
     B.BrowserPool._launch = patched_launch
-    await run_case("A no-pin (current)", url=url)
+    await run_case("A unguarded (pre-Phase-5 behaviour)", url=url)
     # Proxy case: all Chromium traffic via the validating proxy (which uses its OWN resolution)
     server = await asyncio.start_server(
         lambda r, w: proxy_handle(r, w, resolver_factory_after_check()), "127.0.0.1", 0
