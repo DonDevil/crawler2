@@ -145,6 +145,8 @@ Stopping the live node to make room is not acceptable for this test.
 
 ## Direct-IP qualification run (NitKit, 2026-11-30) — Phase 4 completion
 
+> **Superseded for addresses and status by [Phase 4 closure run (2026-12-01)](#phase-4-closure-run-nitkit-2026-12-01) below.** This section is kept as the 2026-11-30 record: its `192.168.2.3` endpoint, `192.168.2.192` client address, "cross-machine pending" and "firewall not inspected" rows are historical. The machines changed networks; **an IP SAN is bound to one address, so the server certificate must be reissued whenever the DB host's LAN IP changes.**
+
 Execution host **NitKit** (ASUS TUF F15 FX506HF), `wlp45s0` = `192.168.2.3/24`. No DNS/mDNS/`/etc/hosts` is used or assumed: clients connect to the IP.
 
 | Level | Result | Evidence |
@@ -173,3 +175,43 @@ Rehearsal on the isolated TLS node (keyspace `crawler2_p4_it`, 14 navigation row
 `crawler2-backup create` → 305 files, `verify_ok: true`; `crawler2-backup restore --keyspace-map crawler2_p4_it=c2_drill_restored` → restored counts 14/14 and an identical
 md5 of the full `select *` output (keyspace name stripped). The restore keyspace was dropped afterwards. **Not verified:** the MinIO/object-store half (no credentials), restore
 of the live node, and restore of referenced objects. Backup/recovery is therefore verified for Scylla data on an isolated node only.
+
+## Phase 4 closure run (NitKit, 2026-12-01)
+
+Execution host **NitKit** (ASUS TUF F15 FX506HF, i5-11400H, RTX 2050, ~15 GiB), `wlp45s0` = `192.168.29.226/24`, gateway `192.168.29.1`. Client host **Dhanush-Ubuntu**
+(ASUS TUF A15 FA506NCR, Ryzen 7 7435HS), `wlp3s0` = `192.168.29.126/24`. Connection model: **direct LAN IPv4 only** — no DNS, mDNS, `.local` or `/etc/hosts` is used or
+assumed, and the IPs here are observations of this session, not configuration. After a network change: confirm the new IP, reissue the server certificate with that IP
+as an IP SAN, recreate the isolated container bound to it, then update client contact points.
+
+**What changed since 2026-11-30.** The isolated container had exited cleanly and still carried the old `192.168.2.3` port binding, and the server certificate's SAN
+(`127.0.0.1`, `192.168.2.3`) did not cover the new address. The container was removed (**volume `scylla-tls-xhost-data` kept**) and recreated through
+`LAN_IP=192.168.29.226 deploy/tls/run-isolated-tls-node.sh up`. Only the **server** certificate was reissued, with `deploy/tls/provision-scylla-tls.sh` under the
+**existing CA** (`SCYLLA_TLS_NAMES="NitKit,localhost,scylla" SCYLLA_TLS_IPS="127.0.0.1,192.168.29.226"`), so the CA already on the client stayed valid (DER SHA-256
+`344ab41aa3b06292dadacd65ec66dfd8b3592f58c37817e8cb6d9d8be552c344`, expires 2031-11-28; Dhanush-Ubuntu confirmed the same fingerprint). The new server certificate runs
+2026-12-01 → 2027-12-01 and verifies against the CA; the previous pair is kept in git-ignored `secrets/tls-prev-192.168.2.3/`. Neither `ca.key` nor `scylla.key` left NitKit.
+
+| Level | Result | Evidence |
+|---|---|---|
+| Listener | **Verified** | `ss -lnt`: `192.168.29.226:29042` only; the live node (`127.0.0.1:19042`), Redis, MinIO and Qdrant stay on loopback. The live node was not touched |
+| Firewall | **Inspected, no rule needed** | `sudo nft list ruleset` (UFW not in use): only Docker's tables; the single LAN-facing DNAT is `192.168.29.226:29042 → 172.17.0.2:9042`. The `raw` table drops outside traffic to the other containers' IPs. **No `input` chain / default-deny exists on this host** — accepted for a trusted home LAN, to be tightened (source-restricted allow for the client IP + default deny) on an untrusted network |
+| TCP from Dhanush-Ubuntu | **Verified** | `nc -vz -w 5 192.168.29.226 29042` rc=0; ping 0 % loss |
+| TLS + auth + least privilege (NitKit side, via the LAN IP, CA + IP SAN verified) | **Verified** | `crawler2_app` connects; SELECT works in `c2_xhost`; `CREATE TABLE`, `CREATE KEYSPACE`, `CREATE ROLE`, `ALTER ROLE … SUPERUSER`, SELECT/MODIFY on `system.roles` and SELECT in `crawler2_it_dev_1` / `crawler2_p4_it` → `Unauthorized`; wrong password and no credentials → `AuthenticationFailed`; plaintext → refused |
+| TLS + auth (Dhanush-Ubuntu side) | **Verified (reported by Dhanush-Ubuntu)** | same CA/IP SAN verification, DDL → `Unauthorized`, wrong/no credentials → `AuthenticationFailed`, plaintext → rejected. Its "other keyspace" probes hit missing tables and prove little; the NitKit-side probes above are the evidence for isolation |
+| **Cross-machine write/readback through the real repository** | **Verified on both ends** | run `a1c5d825`, 2026-12-01 12:42:02Z, client 192.168.29.126 → server 192.168.29.226:29042, `ScyllaNavigationRepository` into `navigation_by_link_v2` / `_by_domain_v2` / `_by_source_page_v2` / `_blocked_by_domain_v2` of `c2_xhost`. NitKit read the rows independently: `#1` one row after 3 replays (`review_candidate`, confidence 0.4, `external_strict`, `browser`, resume/charged URLs, original `started_at`/`finished_at`, deterministic fallback attempt id); `#2` two rows with distinct attempt ids; `#3` `policy_blocked` + blocked-by-domain row; `#bad` (NaN confidence) no rows; 30 latency rows; domain index 34 rows = 1+2+1+30. `recorded_at` is stored at millisecond precision |
+| Scylla storage regression, compose network | **88 passed** | `docker run --network crawler2_backend -v $PWD:/work:ro -e PYTHONPATH=/work -e RUN_INTEGRATION_TESTS=1 … pytest tests/unit/storage tests/integration/storage/test_schema.py tests/integration/storage/test_navigation.py` (52 unit + 36 integration; includes migration checksum/history and navigation validation). The long-running `crawler2-app:dev` image predates these tests (built 2026-11-14), so the repo is overlaid on `PYTHONPATH` instead of rebuilding the running stack |
+| AIO | Runtime **verified**; persistent config **present**; reboot persistence **not verified** | `fs.aio-max-nr` = 1048576, `fs.aio-max-nr = 1048576` in `/etc/sysctl.conf:65`; `aio-nr` 204104 with the live and isolated nodes running. No reboot was performed for this |
+
+**Backup and recovery (Scylla + MinIO, isolated).** `scripts/backup/rehearsal.py` now accepts `DRILL_SCYLLA_CONTAINER` and `DRILL_CQLSHRC` (a cqlshrc *inside* the container; no secret in argv) so
+the drill can target the TLS+auth node instead of the plaintext dev node; default behaviour is unchanged. Run on 2026-12-01 against `scylla-tls-xhost` (TLS + password auth, `cassandra` admin whose password is
+in git-ignored `secrets/xhost/creds.env`) and the dev MinIO using the project's own `.env` credentials, touching only throwaway `c2_drill_*` keyspaces and `c2-drill-*` buckets:
+backup 0.6 s, restore 1.4 s; 50/50 rows restored with an identical row hash; 20/20 objects with identical keys and sizes; a flipped byte in a backup file was detected by `verify`
+before any restore and the set verified again after repair; a second restore into the populated targets was refused; drill keyspaces and buckets were removed afterwards.
+**Still not verified:** restore of the live node, restore of the real evidence buckets, multi-node or RF > 1 recovery, an RTO measurement, and Redis in the drill. This is a single-node rehearsal of the tooling, not a production restore drill.
+
+**Performance (Scylla navigation path).** Same repository, same TLS and role; see [benchmarks.md](../../benchmarks.md) for the full record. Same host (client container → docker bridge → DNAT):
+write median 0.57 ms (p95 0.78), `latest` median 0.91 ms (p95 1.24), n=200. Cross-machine over Wi-Fi LAN (reported by Dhanush-Ubuntu, n=30): write median 3.0 ms (p95 8.3), `latest` median 5.3 ms (p95 20.0).
+These are different network paths and are not comparable. Both are sequential single-session measurements against a single developer-mode node.
+
+**Limitations that remain.** The live dev node still uses the default `cassandra` role (migration deferred); the isolated node is a throwaway single node (RF 1, developer mode, 2 CPU/2 GiB); the host has no default-deny
+input policy; `client` certificate authentication (`require_client_auth`) is not enabled; the server certificate must be reissued on every LAN IP change; the review-candidate `link_kind` is stored but review candidates themselves
+are not durable (Crawler-side, in logs and memory only); reboot persistence of the AIO setting is untested; the MinIO half of the drill used the development MinIO, not a production object store.

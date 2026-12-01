@@ -27,12 +27,20 @@ from crawler2.ops.cli import main as backup_main
 
 SRC_KS, DST_KS = "c2_drill_src", "c2_drill_dst"
 SRC_BKT, DST_BKT = "c2-drill-src", "c2-drill-dst"
-CONTAINER = os.environ.get("COMPOSE_PROJECT_NAME", "crawler2") + "-scylla-1"
+CONTAINER = os.environ.get("DRILL_SCYLLA_CONTAINER") or (
+    os.environ.get("COMPOSE_PROJECT_NAME", "crawler2") + "-scylla-1"
+)
+# Optional: a cqlshrc *inside the container* switches every cqlsh call to --ssl + that file, so the
+# drill can target the isolated TLS+auth node (e.g. DRILL_SCYLLA_CONTAINER=scylla-tls-xhost) instead
+# of the plaintext dev node. No secret travels in argv. Unset = unchanged behaviour.
+CQLSHRC = os.environ.get("DRILL_CQLSHRC")
+CQLSHRC_ARGS = ["--scylla-cqlshrc", CQLSHRC] if CQLSHRC else []
 ROWS = 50
 
 
 def cql(statement: str) -> str:
-    return b.run_command(["docker", "exec", CONTAINER, "cqlsh", "-e", statement], timeout=120)
+    tls = ["--ssl", "--cqlshrc", CQLSHRC] if CQLSHRC else []
+    return b.run_command(["docker", "exec", CONTAINER, "cqlsh", *tls, "-e", statement], timeout=120)
 
 
 def put_object(client: b.ObjectClient, settings, bucket: str, data: bytes) -> str:
@@ -96,6 +104,7 @@ def main() -> int:
                 str(dest),
                 "--scylla-container",
                 CONTAINER,
+                *CQLSHRC_ARGS,
                 "--keyspace",
                 SRC_KS,
                 "--bucket",
@@ -120,6 +129,7 @@ def main() -> int:
                 str(dest),
                 "--scylla-container",
                 CONTAINER,
+                *CQLSHRC_ARGS,
                 "--keyspace-map",
                 f"{SRC_KS}={DST_KS}",
                 "--bucket-map",
@@ -147,6 +157,7 @@ def main() -> int:
                 str(dest),
                 "--scylla-container",
                 CONTAINER,
+                *CQLSHRC_ARGS,
                 "--keyspace-map",
                 f"{SRC_KS}={DST_KS}",
             ]

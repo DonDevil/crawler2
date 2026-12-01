@@ -1,0 +1,15 @@
+{
+  "date": "2026-12-01",
+  "crawler2_commit": "9f0dc5c (base; the commit adding this file also adds nav_latency.py)",
+  "execution_host": "NitKit (ASUS TUF Gaming F15 FX506HF, Intel i5-11400H, RTX 2050, ~15 GiB RAM)",
+  "workstream": "Scylla-side",
+  "target": "isolated TLS+auth node scylla-tls-xhost (Scylla 6.2.3, --smp 2 --memory 1400M, container --memory 2g --cpus 2, developer-mode, single node, RF 1) at 192.168.29.226:29042, keyspace c2_xhost",
+  "client": "one-off container from localhost/crawler2-app:dev on docker network crawler2_backend (repo mounted read-only), role crawler2_app, TLS with CA + IP SAN verification",
+  "network_scope": "SAME HOST: client container -> docker bridge -> host DNAT -> server container. Not comparable with cross-machine numbers",
+  "workload": "ScyllaNavigationRepository.record() then .latest() of the same link, sequential, one session, one fixed NavigationRecord shape (tests/integration/storage/test_navigation.py::_record), 5 warm-up pairs discarded",
+  "command": "NAV_N=200 python benchmarks/p2-storage/nav_latency.py (run inside the compose network via a one-off crawler2-app container with the repo on PYTHONPATH) with CRAWLER2_SCYLLA__{CONTACT_POINTS,PORT,TLS_ENABLED,TLS_CA_FILE,KEYSPACE,USERNAME,PASSWORD}",
+  "run": "de0f49c1",
+  "write": {"n": 200, "min_ms": 0.49, "median_ms": 0.57, "p95_ms": 0.78, "max_ms": 3.69},
+  "latest": {"n": 200, "min_ms": 0.82, "median_ms": 0.91, "p95_ms": 1.24, "max_ms": 1.59},
+  "limitations": "single run, single session, no concurrency, sequential only; the docker-bridge/DNAT hop is included; isolated dev-mode single node, not a production topology; storage medium not characterised in this record; rows were left in c2_xhost under origin_domain benchde0f49c1.example"
+}
