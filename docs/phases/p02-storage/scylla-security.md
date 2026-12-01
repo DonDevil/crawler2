@@ -215,3 +215,37 @@ These are different network paths and are not comparable. Both are sequential si
 **Limitations that remain.** The live dev node still uses the default `cassandra` role (migration deferred); the isolated node is a throwaway single node (RF 1, developer mode, 2 CPU/2 GiB); the host has no default-deny
 input policy; `client` certificate authentication (`require_client_auth`) is not enabled; the server certificate must be reissued on every LAN IP change; the review-candidate `link_kind` is stored but review candidates themselves
 are not durable (Crawler-side, in logs and memory only); reboot persistence of the AIO setting is untested; the MinIO half of the drill used the development MinIO, not a production object store.
+
+## Current Phase 5 — service-role model and migrator rehearsal (NitKit, 2026-12-01)
+
+All of this was run on the **isolated** TLS+auth node (`scylla-tls-xhost`) in throwaway keyspaces/roles that were
+removed afterwards. **Nothing was changed on the live dev node.**
+
+**Role model** (`deploy/secure/provision-scylla-roles.sh`, secrets from `provision-secrets.sh`). Idempotent; the CQL
+carrying passwords goes to cqlsh over stdin from a 0600 cqlshrc that is removed on exit; no secret is printed.
+
+| Role | Rights | Used by |
+|---|---|---|
+| `admin` | SUPERUSER | operators only; replaces the default `cassandra`, never given to a service |
+| `migrator` | SELECT, MODIFY, CREATE, ALTER on the service keyspace | `crawler2-storage migrate` |
+| `app` | SELECT, MODIFY on the service keyspace | crawler runtime — no DDL |
+| `reader` | SELECT on the service keyspace | read-only consumers (Control Center views) |
+
+Verified by logging in as each role (drill prefix, `c2_xhost`): `admin` can do everything; `migrator` has SELECT/MODIFY/DDL and
+**cannot create roles**; `app` has SELECT/MODIFY and **no DDL**; `reader` has SELECT only (MODIFY, DDL and CREATE ROLE are
+`Unauthorized`). A second run of the script succeeded, so it is idempotent. The fingerprinter needs its own set on its own keyspace
+(`fingerprinter`, which it creates itself); that rehearsal is not done yet.
+
+**Defect found and fixed — migration needed superuser rights.** `Migrator._bootstrap()` always issued `CREATE KEYSPACE IF NOT EXISTS`, and
+Scylla checks `CREATE` on *all keyspaces* for that statement even when the keyspace exists, so a keyspace-scoped `migrator` failed with
+`Unauthorized`. Now the statement is issued only when the keyspace is absent (`tests/unit/storage/test_migrator_bootstrap.py`). Re-run as a
+limited `migrator` against a pre-created keyspace: all 11 migrations applied, status up to date. The keyspace itself is still created by `admin`.
+
+**Accepted limitation — `app` can `TRUNCATE` its tables.** Tested on a live throwaway table: a role with only SELECT+MODIFY ran `TRUNCATE`
+successfully (0 rows left). In Scylla `TRUNCATE` is tied to `MODIFY`, so it cannot be withheld without removing write access. A compromised
+crawler credential can therefore wipe the tables it can write. Mitigations are organisational, not role-level: backups (see below), one keyspace
+per service, no credential sharing, and the destructive-reset workflow staying dashboard-only with fresh authentication and an audit trail.
+A creator also owns the tables it creates, so `migrator` can `DROP` the tables it made; that is expected for the DDL role.
+
+**Migration boundary (not executed).** The live node still has no authenticator, authorizer or TLS. Enabling them is a maintenance operation
+that needs a restart and explicit approval; the procedure is prepared in the Phase 5 closure notes and is **not run**.
