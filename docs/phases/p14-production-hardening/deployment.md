@@ -73,3 +73,29 @@ or back off on a real host (no system-unit install was done on the dev machine).
 ## 6. Not proven
 Physical multi-host behaviour, RF=3, Redis HA/failover (single primary + AOF only), distributed MinIO,
 network partitions, restart behaviour of the units, cross-host clock/identity behaviour, the real GPU host.
+
+## Host firewall allowlist — Current Phase 5 audit and prepared change (NitKit, 2026-12-01) — NOT APPLIED
+
+**Audit of NitKit (read-only).** `ufw` is installed and its service is active, but `ufw status verbose` reports **inactive**; `nft list ruleset`
+shows only Docker's own tables. The host therefore has no inbound filtering. Reachable from the LAN today (`ss -lnt/-lnu`): `:22` (ssh,
+socket-activated by `ssh.socket`, enabled), `:1716` TCP+UDP (`kdeconnectd`), `:5353/udp` (mDNS) and the published `192.168.29.226:29042` (the
+isolated Scylla node). Everything else (the dev-stack Scylla/Redis/MinIO/Qdrant, CUPS, the local resolver stub) is loopback-only. A host
+`redis-server` unrelated to the project listens on `127.0.0.1:6379`/`[::1]:6379` (loopback; owner and purpose not established, not touched).
+
+**Why one `INPUT` rule is not enough.** Docker publishes `192.168.29.226:29042` with DNAT in `PREROUTING`, after which the packet takes the
+`FORWARD` path. An `INPUT` rule for that port never sees it, so "allow 29042 from the crawler host only" must be a `FORWARD`-hook rule that
+matches the *original* destination (`ct original proto-dst`). `deploy/firewall/host-allowlist.nft.template` has both: a default-drop
+`input` chain for the host's own services and a `forward` chain that restricts the published DB port to the listed client addresses.
+
+**Prepared, not applied.** `deploy/firewall/apply-host-allowlist.sh` renders and checks the rules (`--check`, syntax only, loads nothing),
+and `--apply --revert-after N` loads them into a separate runtime-only table `inet c2_host` after arming a timer that deletes the table
+(Docker's tables are never touched; `--keep` cancels the timer, `--remove` deletes the table). It refuses to run without an explicit SSH
+decision (`--ssh-from CIDR` or `--no-ssh`) and rejects malformed arguments. Validated 2026-12-01: refusals work, the rendered ruleset passes
+`nft -c`, and no table was loaded afterwards.
+
+**Not verified (needs Dhanush-Ubuntu and your go-ahead):** that the crawler host can still connect to `29042` with the rules loaded, that
+another LAN host cannot (no second source host was available), that DHCP renewal and Wi-Fi reconnect survive the default-drop `input` policy, and
+that the Docker bridges (`br-*`, `docker0` are accepted by name) keep working. **Decisions for you:** whether SSH on this laptop is needed at
+all (`--no-ssh` and disabling `ssh.socket` is the smallest surface), and whether KDE Connect/mDNS should stay open on the LAN
+(`--allow-kdeconnect`, `--allow-mdns`). The rules are runtime-only: they vanish on reboot unless persisted separately, which is deliberately not done. IPv6 is not
+filtered on the `forward` path because the DB port is published on IPv4 only.

@@ -1,0 +1,37 @@
+# Host inbound allowlist for a machine that publishes the isolated Scylla TLS port through Docker.
+# Rendered by apply-host-allowlist.sh (placeholders @...@). Runtime-only table `inet c2_host`; removing it
+# (`nft delete table inet c2_host`) restores the previous state exactly. It is a SEPARATE table, so Docker's
+# iptables-nft tables are not touched.
+#
+# Two chains are needed because Docker publishes ports with DNAT: traffic to a published port is rewritten in
+# PREROUTING and then takes the FORWARD path, never INPUT. An INPUT rule for the Scylla port would do nothing.
+#   input   : the host's OWN services (ssh, kdeconnect, mdns, ...). Default drop.
+#   forward : published container ports. Matches the ORIGINAL destination port (ct original), so it still
+#             works after DNAT. Only the listed client addresses may reach it from the LAN interface.
+table inet c2_host {
+    set db_clients {
+        type ipv4_addr
+        elements = { @DB_CLIENT_IPS@ }
+    }
+
+    chain input {
+        type filter hook input priority filter; policy drop;
+        iifname "lo" accept
+        ct state established,related accept
+        ct state invalid drop
+        # containers and bridges talking to the host (compose networks, rehearsal networks)
+        iifname { "docker0", "br-*" } accept
+        # connectivity basics: DHCP, ICMP/ICMPv6 (neighbour discovery and path MTU need it)
+        udp sport 67 udp dport 68 accept
+        udp sport 547 udp dport 546 accept
+        ip protocol icmp icmp type { echo-request, destination-unreachable, time-exceeded } limit rate 20/second accept
+        meta l4proto ipv6-icmp accept
+@EXTRA_INPUT_RULES@
+        counter log prefix "c2_host_drop " level info limit rate 5/minute drop
+    }
+
+    chain forward {
+        type filter hook forward priority -10; policy accept;
+        iifname "@LAN_IFACE@" ct original proto-dst @DB_PORT@ ip saddr != @db_clients counter drop
+    }
+}
