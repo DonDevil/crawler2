@@ -388,3 +388,56 @@ fact (`urls.discovered`) and strict mode refuses at admission/fetch, so "no exte
 admission", not "not extracted"; WebSocket `ws://` is refused by the app-side scheme check, not by strict policy. The
 browser path now also goes through the egress proxy (see security.md §1.1); strict tests pass with it on.
 
+## Phase 5 FilmHub campaign with ground truth (2026-12-01, Dhanush-Ubuntu)
+
+Ground truth is FilmHub's admin API (deterministic mode, seed 12345, config hash `d8d661d5c4d0`, 100 movies); credentials come from the
+gitignored `secrets/filmhub/admin.env`. Scripts: `benchmarks/p5-filmhub/campaign.py` (comparison), `pipeline_persist.sh` +
+`persisted_counts.py` (real pipeline recording to NitKit's isolated Scylla node over verified TLS). Results:
+`benchmarks/p5-filmhub/results/campaign-…` and `persisted-…` (2026-12-01). Crawler `4fba968`; the egress proxy was on for the browser phase.
+
+**Request budget.** The comparison phases sent **386 requests** to FilmHub in 111 s (FilmHub's own ledger, all user agents: 195 from the
+HTTP fetcher, 191 from Chromium) against a cap of 1500; the browser pool *reported* 253 requests for the same pages (it counts requests the
+server never saw, such as aborted ones). The persisted pipeline runs added 10 + 40 worker claims (plus the links they discovered).
+
+| Phase | What was compared | Result |
+|---|---|---|
+| Discovery, HTTP fetcher + extractor, **all 100 movie pages** | page status; mirror links by style; classification of every external link | status **100/100** as expected; mirror link discovery **182 of 300 (60.7 %)**: `html_anchor` 138/138, `shortlink` 44/44, `js_generated` **0/62**, `onclick_window_open` **0/26**, `form_post` **0/30** |
+| Classification of the external links found | truth category → predicted kind | ads → `advertisement` **509/509**; mirrors → `review_candidate` **138/138** (never a confirmed candidate: they are `nofollow`); shortlinks → `shortener` **44/44**; **0** ads/shorteners predicted as candidate or review lead (false positives 0 of 691 external links; tracker hosts appear only as scripts/pixels in this site, so trackers were not tested as anchors) |
+| Browser pool, **20 pages**, JavaScript run | same comparison | mirror discovery **48 of 60 (80 %)**: `js_generated` **12/12** (static: 0), `html_anchor` 25/25, `shortlink` 11/11, `onclick_window_open` **0/6**, `form_post` **0/6**; again 0 false positives |
+| Mirror traversal, HTTP fetcher, `external_strict`, **60 traversals** (20 movies × 3 mirrors) as candidate downloads | entry and final status vs the truth's expected behaviour | entry status matched **59/60**; final status matched **36/60** (24 mismatches, each explained below) |
+
+**The 24 mismatches (23 final-status plus the `broken` entry), with their cause (observed outcome fields, not an independent oracle):** `instant` 14: the crawler probes
+media with a Range request and reports **206 / outcome `media`** where the truth says 200 (expected; it never downloads media bodies);
+`redirect_chain` 4 and `advertisement_redirect` 1: **`external_hop_budget_exhausted` at the ceiling of 3 external hops**, so the traversal
+stops before the file (designed; chains longer than the ceiling are not followed); `temporary_failure` 2 and `rate_limited` 1: one single
+attempt sees 503 / 429, while the truth's final status is after retries (a worker would retry through the frontier; a one-shot probe does not);
+`expired` 1: the entry returns the page (200); the 410 is behind a link on that page that one traversal does not follow; `broken` 1: the
+server promises a very large body and the crawler returns **`too_large`** (it refuses it) instead of reading a truncated stream. (14 + 4 + 1 + 2 + 1 + 1 + 1 = 24.)
+No `policy_blocked` outcome occurred (the candidate provenance put every mirror inside its budget).
+
+**Findings.**
+1. **Real discovery gap: mirror links shown as `onclick_window_open` buttons and `form_post` forms are never discovered**, even after JavaScript ran
+   (0/6 and 0/6 in the browser sample; 56 of the 300 mirror links, 18.7 %, over the whole site). `js_generated` links are found only by the
+   browser pool (static 0/62). So a crawler without the browser pool sees 60.7 % of the mirror links; with it, about 80 % on the sample.
+   This is a missing feature of extraction, not a policy error; nothing was changed.
+2. No false positives for ads, trackers-as-links or shorteners; ad hosts were correctly refused as leads.
+3. The 3-hop external ceiling is the main reason `redirect_chain` mirrors do not reach their file under `external_strict` (4 of 6 chains
+   here); raising it is a policy decision for the owner, not changed.
+4. Errors during the comparison phases: **0** crawler exceptions; FilmHub answered 404 twice and 503/429 where the truth says it should.
+
+**Persisted pipeline runs** (real `crawler2-worker`, relay, extractor and admission, strict `external_strict`, allowed domain `filmhub.test`,
+isolated Scylla node `c2_xhost` over verified TLS as the least-privilege `crawler2_app`, dev Redis throwaway, dev MinIO): run
+`p5-persist-20261201T171852Z`: 10 seeds, **40 claims, 37 ok, 3 `http_error`** (FilmHub's deliberate 404/500/403 pages), 1 retry scheduled,
+0 lost, 0 report failures, 0 tracebacks in any process, all event streams drained (pending 0, lag 0). Rows in `c2_xhost` afterwards (cumulative
+for that keyspace, includes the earlier 10-page run `p5-persist-20261201T171517Z`): `fetch_attempts` 50, `page_observations` 50,
+`page_versions_by_url` 50, `page_revisions_by_url` 37, `links_by_page_version` 1827, `navigation_by_link_v2` 357, `outbox` 177,
+**9 durable review candidates for `filmhub.test`** (mirror-one 5, mirror-two 3, mirror-three 1; confidence 0.4, status `new`, `external_strict`).
+`media` is 0: movie pages link to mirrors and streams, not to media files, and mirrors are not followed unless a candidate is admitted.
+NitKit's independent read-back of these rows: see the Phase 5 report.
+
+**Not covered / limits.** Interrupted streams beyond the `broken` mirror's `too_large` outcome; a page-modification campaign (needs admin edits to
+FilmHub); streaming players and popups end to end (covered by the Phase 4 and contract tests); media discovery persistence (no media
+rows were produced); the 3 `http_error` pages were not individually compared to the truth's expected failures; precision/recall figures here
+are **per link category on this synthetic site** and say nothing about real piracy sites. FilmHub's truth is deterministic and
+session-independent in this mode (`seed 12345`), which this comparison relies on.
+
