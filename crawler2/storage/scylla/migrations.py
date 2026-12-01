@@ -225,11 +225,15 @@ class Migrator:
     # --- mutation ---------------------------------------------------------------
 
     def _bootstrap(self) -> None:
-        self._session.execute_raw(
-            f"CREATE KEYSPACE IF NOT EXISTS {self._ks} "
-            f"WITH replication = {_replication(self._settings)} "
-            f"AND durable_writes = true AND tablets = {{'enabled': false}}"
-        )
+        # CREATE KEYSPACE needs the CREATE permission on *all keyspaces* even with IF NOT EXISTS,
+        # so it is issued only when the keyspace is absent. An existing keyspace can then be
+        # migrated by a role holding only CREATE/ALTER/SELECT/MODIFY on that keyspace.
+        if not self._keyspace_exists():
+            self._session.execute_raw(
+                f"CREATE KEYSPACE IF NOT EXISTS {self._ks} "
+                f"WITH replication = {_replication(self._settings)} "
+                f"AND durable_writes = true AND tablets = {{'enabled': false}}"
+            )
         self._session.execute_raw(
             f"CREATE TABLE IF NOT EXISTS {self._ks}.schema_migrations ("
             "version int PRIMARY KEY, name text, checksum text, "
