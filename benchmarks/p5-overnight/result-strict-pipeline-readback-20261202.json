@@ -1,0 +1,31 @@
+{
+ "nav_rows": [],
+ "review_candidates": [
+  {
+   "candidate_id": "1fa65ea4-b24e-5471-aae3-d79e43e0ff24",
+   "link_id": "lnk_95d22749899c0bd8bd49685d",
+   "correlation_id": "cor_01a23393bfe97c829beedd0360934615",
+   "attempt_id": "01a23393-d870-7876-b540-c45a39b506c3",
+   "attempt_number": 1,
+   "status": "new"
+  },
+  {
+   "candidate_id": "9501efa6-57c9-55d9-94d4-2eb577612e28",
+   "link_id": "lnk_3352dff330cfbcc70d51af81",
+   "correlation_id": "cor_01a23393bfe97b01adf510d9274a9412",
+   "attempt_id": "01a23393-d7b0-7af4-b04a-57b04a69b5ef",
+   "attempt_number": 1,
+   "status": "new"
+  },
+  {
+   "candidate_id": "11427154-d956-5898-985f-104039791f99",
+   "link_id": "lnk_7b19b8591380b9a52a1ca8e5",
+   "correlation_id": "cor_01a23393bfe97b01adf510d9274a9412",
+   "attempt_id": "01a23393-d7b0-7af4-b04a-57b04a69b5ef",
+   "attempt_number": 1,
+   "status": "new"
+  }
+ ],
+ "n_nav": 0,
+ "n_rc": 3
+}
