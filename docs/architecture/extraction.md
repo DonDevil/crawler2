@@ -71,3 +71,33 @@ crawler2-extract --exit-when-idle 3
 Configuration: `extraction.*` (`consumer_group`, `batch_size`,
 `block_ms`, `claim_idle_ms`, `archival_sample_rate`). Metrics are prefixed
 `p5_` (implementation doc §6).
+
+## Phase 5 revision-rule remeasure (2026-12-01, Dhanush-Ubuntu)
+
+**What this is and is not.** The P5 benchmark (53 hand-labelled *real* page pairs, precision 1/23 because one site's rotating
+widget changed the text) could not be repeated: its corpus is not on disk (only labels and digests are committed) and
+recapturing it would mean crawling public sites. FilmHub ground truth is unavailable (no credentials). So the rule was
+checked on FilmHub pages with **known synthetic edits** instead. This is a unit-level check of the rule against
+author-defined expectations, **not a real-world precision figure, and it does not replace or supersede the 1/23 result**.
+Hash semantics were not changed.
+
+Rule under test: a new revision is created exactly when the normalized digest changes, and
+`normalized_digest = normalized visible text + media set` (`hashing.normalized_digest`). Titles, images, link targets and DOM
+structure have their own hashes (`link_set`, `structural`, ...) but **do not decide a revision**.
+
+`benchmarks/p5-extraction/filmhub_revisions.py`, result `benchmarks/p5-extraction/results/filmhub-revisions-2026-12-01-dhanush-ubuntu.json`,
+crawler `a694bf1`, 10 FilmHub movie pages (21 plain HTTP requests, one run):
+
+| Check | Result |
+|---|---|
+| Same page fetched twice in two real sessions | **10/10 unchanged** (no component hash differed): FilmHub's per-session variation does not touch movie-page text/media |
+| Edits that a reader never sees or that are volatile (identical copy, re-indented whitespace, HTML comment with a timestamp, inline `<script>` body, attribute order, link target changed with the same anchor text; hidden token value changed — applicable on 1 page only) | **61 true negatives, 0 false positives** |
+| Edits a reader sees as a content change (paragraph text rewritten, a link with new text added, a link removed) | **30/30 detected** |
+| Title-only edit; an added `<img>` (poster) | **20/20 not detected: by design**, these are outside the revision digest; whether they should create revisions is a product decision, not changed here |
+| Not applicable (edit found nothing to change) | 9 (hidden-token edit; those pages have no hidden input) |
+
+Reading it: on this controlled set the rule has no false positives for volatile edits and misses only what its definition
+excludes. Limits: ten pages from one synthetic site; edits are mine; a real site's volatility (the cause of the old 1/23)
+is exactly what this does not model. The real-world precision question stays **open** until a labelled pair set can be
+captured legitimately (for example against FilmHub with ground truth, or an approved real corpus).
+
