@@ -360,7 +360,7 @@ comparison.
 Strict mode was not rebuilt. Each checklist item of the Phase 5 brief was mapped to existing tests, the browser path was
 re-run with the new egress proxy on (default), and the gaps found were closed with new tests. Selected run: strict policy, admission,
 browser contract, integration flow and link classification files together — **134 passed** (host, real Chromium 1234,
-`RUN_BROWSER_TESTS=1 RUN_INTEGRATION_TESTS=1`); browser strict contract file alone 26 passed (was 14).
+`RUN_BROWSER_TESTS=1 RUN_INTEGRATION_TESTS=1`); browser strict contract file alone 26 passed (it had 16 test cases before this audit: 14 test functions, 16 with parametrisation; +10 new cases). *Correction 2026-12-01: an earlier version of this sentence said "was 14", which counted functions, not cases.*
 
 | Brief item | Evidence (test) |
 |---|---|

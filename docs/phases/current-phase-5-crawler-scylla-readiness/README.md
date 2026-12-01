@@ -27,14 +27,14 @@ without touching the live Scylla node (any live change needs the user's explicit
 | Migrator no longer needs a superuser (skips `CREATE KEYSPACE` when it exists) | limited `migrator` role applied V001–V011 on the isolated node; unit regression test | `dca6984` |
 | Least-privilege Scylla roles: `admin`, `migrator`, `app`, `reader` (script, drilled twice, no secret in output) | login matrix per role on the isolated node | `235e8e0`, `b9aaeee` |
 | Redis ACL: explicit command allowlist + key namespaces, zero-denial runs | throwaway Redis: HTTP pool + relay + extract + admit (12 claims, ~80 s) and browser pool (4 claims, ~90 s, real Chromium): **0 ACL denials** | `fa24ec8`, `7e16238` |
-| Validating egress proxy for the browser (closes R-1 on the browser path) | 10 unit + 15 real-Chromium tests; NitKit negative control (guard off → 13/15 fail); NitKit adversarial probe (30 crafted forms refused, 0 connections) | `c02c92e`, `a694bf1`; review `d489f41` |
+| Validating egress proxy for the browser (closes R-1 on the browser path) | 11 unit (10 + a connection cap) + 15 real-Chromium tests; NitKit negative control (guard off → 13/15 fail); NitKit adversarial probe (30 crafted forms refused, 0 connections) | `c02c92e`, `a694bf1`; review `d489f41` |
 | Live Scylla migration (auth → roles → retire default role → TLS) **rehearsed end to end** on a throwaway node, incl. rollback | six data tables byte-identical before/after; two defects found and fixed | `eff88c4`, `b9aaeee` |
 | Certificate lifecycle tools (check, renew under the existing CA) | tested on the real cert (read-only) and a scratch CA | `bf9a948` |
 | Post-boot check/repair for the isolated node | node stopped on purpose: flagged, recreated in 4 s, data unchanged | `3e2a7fa` |
 | Backup/restore drill scaled up, with MinIO objects; app access after restore | §10 | `2952624`, `07d87d9` |
 | mypy: 51 legacy errors cleared (typing only) | independent run: 0 errors in 357 files | `d358ed5` |
 | FilmHub pre-campaign checks; revision-rule remeasure (synthetic edits); Redis-outage re-verification | [strict-navigation.md](../../architecture/strict-navigation.md), [extraction.md](../../architecture/extraction.md), [frontier.md](../../architecture/frontier.md) | `0e7ac53`, `6a66828`, `b32c37e` |
-| Strict-mode re-audit: every checklist item mapped to named tests; 13 new real-Chromium navigation forms (replace/assign/timer/form POST/`_blank` form/anchor/preload/`@import`/object/`<base>`) reach the external host 0 times under strict, with the proxy on; implementer's guard-off control: 13 of 13 reach it (**not re-run by NitKit**) | `6b87031`, `16b41db` |
+| Strict-mode re-audit: every checklist item mapped to named tests; 10 new real-Chromium navigation forms (replace/assign/timer/form POST/`_blank` form/anchor/preload/`@import`/object+embed/`<base>`), 13 pages in all with the 3 older cases (`location.href`, meta refresh, iframe), reach the external host 0 times under strict, with the proxy on; implementer's no-policy control (the same pages with no strict policy): 13 of 13 reach it (**not re-run by NitKit**) | `6b87031`, `16b41db` |
 | Crawler-side Docker audit: image revision label, `cap_drop: ALL` + `no-new-privileges` on the app service; restart/persistence of Redis (6 s, marker key intact) and Scylla (17 s, same row count) on the dev stack (reported by Dhanush-Ubuntu) | [deployment.md](../p14-production-hardening/deployment.md) | `b0062d8`, `0474053` |
 | Host firewall audit + prepared allowlist; Docker/storage audit | [deployment.md](../p14-production-hardening/deployment.md) | `ee6d198`, `a5b231a`, `76937ee` |
 
@@ -47,7 +47,7 @@ without touching the live Scylla node (any live change needs the user's explicit
   Tor, stream trimming under backpressure.
 * **Fingerprinter Redis access**: needs its own ACL user from a capture; enabling the Redis ACL overlay would break it today.
 * **Control Center API-contract audit** (5E) and the correlation/causation tracing check across retries.
-* **Browser pool in a container is impossible today**: the app image has the Playwright package but no Chromium or OS libraries, so a dedicated browser-worker image is needed; workers are not Compose services; a worker in a container against the remote TLS Scylla was not tested. Hash-pinned requirements and a runtime-only image are measured but not made the default (the default image still carries pytest/ruff/mypy, 730 MB vs 578 MB).
+* **Browser pool in a container is impossible today**: the app image has the Playwright package but no Chromium or OS libraries, so a dedicated browser-worker image is needed; workers are not Compose services; a worker in a container against the remote TLS Scylla was not tested. Requirements are version-pinned but **not hash-pinned** (0 hashes) and the base image is pinned by tag, not digest; a runtime-only image (578 MB, no pytest/ruff/mypy) was built and checked but is not the default (the default image is the 730 MB dev image).
 
 ## 5. Architecture changes
 * **Durable review candidates** (storage-owned `ReviewCandidate`; the crawler maps its lead onto it in `discovery/admission.py`). A lead is persisted after frontier admission;
@@ -85,7 +85,7 @@ Applied to the **isolated** node's `c2_xhost` and to throwaway keyspaces only. *
 | Unit: storage | `tests/unit/storage` | 77 passed (before the egress work; storage unchanged since) |
 | Real Scylla (isolated TLS node, admin role, throwaway keyspaces) | review candidates + schema + navigation integration | **47 passed, 1 skipped** (tablet-keyspace premise absent on that node) |
 | Egress proxy | unit | 11 passed; real Chromium 151 (rev 1234): 15 passed; guard-off control 13 failed / 2 passed |
-| Strict-mode browser contract | `tests/contract/crawlers/test_browser_strict.py`, real Chromium | **26 passed** (was 14) |
+| Strict-mode browser contract | `tests/contract/crawlers/test_browser_strict.py`, real Chromium | **26 passed** (was 16 test cases: +10 new) |
 | Crawler tier, real Chromium | `scripts/test-crawlers.sh` (0474053) | **159 passed, 23 skipped** ("not applicable" parametrisations + the opt-in cross-machine test) |
 | Compose-network integration (before the egress work) | whole `tests/integration` in the compose network | 198 passed, 6 skipped (Chromium ×4 covered above, fingerprinter repo, a test that pauses the dev Scylla and was **not** run) |
 Counts of different tiers overlap and are **not** summed.
