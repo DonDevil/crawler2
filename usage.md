@@ -741,6 +741,8 @@ unless `RUN_BROWSER_TESTS=1`; `scripts/test-crawlers.sh` sets it.
 Browser worker in Docker: the app image has no browser. The `browser` Dockerfile target and the compose service `worker-browser`
 (profile `browser`) run `crawler2-worker --pool browser` in a container: `docker compose --profile browser up -d --build worker-browser`
 (first build downloads Chromium and its libraries, about 5-6 minutes, 2 GB image). Check an image with `scripts/smoke-browser-image.sh`.
+Note: `--profile browser` **replaces** the profile set in `.env` (`COMPOSE_PROFILES`), so the `app` service is not part of that
+command unless you add it (`--profile single --profile browser`, or `COMPOSE_PROFILES=single,browser`); naming the service, as above, starts only it.
 Details and limits: [deployment.md](docs/phases/p14-production-hardening/deployment.md#browser-worker-image--built-and-verified-dhanush-ubuntu-2026-12-01).
 
 External `rel="nofollow"` links with download evidence are classified `review_candidate` (lower confidence, < 0.5): they
