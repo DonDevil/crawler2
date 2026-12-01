@@ -28,6 +28,7 @@ from playwright.async_api import (
     BrowserContext,
     Page,
     Playwright,
+    ProxySettings,
     Request,
     Response,
     Route,
@@ -38,6 +39,7 @@ from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 
 from crawler2.core.configuration.settings import BrowserSettings, HttpFetchSettings
+from crawler2.core.egress_proxy import EgressProxy
 from crawler2.core.netguard import (
     Network,
     Resolver,
@@ -128,8 +130,9 @@ class PageLease:
 
 
 class BrowserPool:
-    def __init__(self, settings: BrowserSettings) -> None:
+    def __init__(self, settings: BrowserSettings, egress: EgressProxy | None = None) -> None:
         self._s = settings
+        self._egress = egress
         self._playwright: Playwright | None = None
         self._browser: Browser | None = None
         self._generation = 0
@@ -169,10 +172,34 @@ class BrowserPool:
         return None
 
     async def start(self) -> None:
+        if self._egress is not None:
+            await self._egress.start()
         if self._playwright is None:
             self._playwright = await async_playwright().start()
         async with self._lock:
             await self._launch()
+
+    def _proxy_option(self) -> ProxySettings | None:
+        if self._egress is not None:
+            user, password = self._egress.credentials
+            # An explicit proxy for every scheme; "<-loopback>" removes Chromium's implicit
+            # bypass for localhost/127.0.0.0/8/[::1], so loopback goes through the guard too.
+            return {
+                "server": self._egress.server_url,
+                "username": user,
+                "password": password,
+                "bypass": "<-loopback>",
+            }
+        return {"server": self._s.proxy} if self._s.proxy else None
+
+    def _egress_args(self) -> list[str]:
+        if self._egress is None:
+            return []
+        return [
+            "--disable-quic",  # UDP/QUIC would bypass an HTTP proxy
+            "--dns-prefetch-disable",
+            "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+        ]
 
     async def _launch(self) -> None:
         assert self._playwright is not None  # noqa: S101
@@ -182,11 +209,12 @@ class BrowserPool:
                 browser = await self._playwright.chromium.launch(
                     headless=self._s.headless,
                     timeout=self._s.launch_timeout_s * 1000,
-                    proxy={"server": self._s.proxy} if self._s.proxy else None,
+                    proxy=self._proxy_option(),
                     args=[
                         "--disable-dev-shm-usage",
                         "--disable-gpu",
                         "--mute-audio",
+                        *self._egress_args(),
                     ],
                 )
             except PlaywrightError as exc:
@@ -361,6 +389,8 @@ class BrowserPool:
             with contextlib.suppress(PlaywrightError, TimeoutError):
                 await asyncio.wait_for(self._playwright.stop(), self._s.operation_timeout_s)
             self._playwright = None
+        if self._egress is not None:
+            await self._egress.stop()
 
 
 def _ad_like(url: str, source: str, policy: NavigationPolicy) -> bool:
@@ -759,6 +789,7 @@ class BrowserFetcher:
         interceptor: RequestInterceptor | None = None,
         resolver: Resolver = default_resolver,
         policy: NavigationPolicy | None = None,
+        egress_resolver: Resolver = default_resolver,
     ) -> None:
         self._policy = policy
         self._resolver = resolver
@@ -766,7 +797,14 @@ class BrowserFetcher:
         self._s = settings
         self._http_settings = http_settings
         self._interceptor = interceptor or AllowAll()
-        self.pool = BrowserPool(settings)
+        # The egress proxy resolves with its OWN resolver (the system one by default): the app-side
+        # ``resolver`` above only feeds the route-time check, so the two cannot be the same lookup.
+        self.egress = (
+            EgressProxy(allowed=self._ssrf_allowed, resolver=egress_resolver)
+            if settings.egress_guard_enabled
+            else None
+        )
+        self.pool = BrowserPool(settings, self.egress)
         self.pool.context_guard = self._guard_route
         self._prober = HttpFetcher(http_settings, max_connections=4, resolver=resolver)
 

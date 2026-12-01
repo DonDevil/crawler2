@@ -295,6 +295,21 @@ class BrowserSettings(BaseModel):
     """Cost control, not filtering (P6 attaches through the interception hook)."""
     headless: bool = True
     proxy: str | None = None
+    egress_guard: bool | None = None
+    """Route all browser traffic through the in-process validating egress proxy (closes R-1, DNS
+    rebinding). ``None`` = on unless an external ``proxy`` (Tor/SOCKS) is configured; ``True``
+    together with ``proxy`` is a configuration error; ``False`` restores the unpinned
+    pre-Phase-5 behaviour."""
+
+    @model_validator(mode="after")
+    def _check_egress(self) -> Self:
+        if self.egress_guard is True and self.proxy:
+            raise ValueError("browser.egress_guard cannot be combined with browser.proxy")
+        return self
+
+    @property
+    def egress_guard_enabled(self) -> bool:
+        return self.proxy is None if self.egress_guard is None else self.egress_guard
 
 
 class TorSettings(BaseModel):
