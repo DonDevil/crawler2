@@ -28,7 +28,7 @@ class _Attempts:
     def __init__(self) -> None:
         self.rows: list[Any] = []
 
-    def record(self, row: Any, *, event: Any = None) -> None:
+    def record(self, row: Any, *, event: Any = None, **_: Any) -> None:
         self.rows.append(row)
 
 
@@ -42,7 +42,9 @@ class _Nav:
         self.calls: list[dict[str, Any]] = []
         self.fail_times = fail_times
 
-    def record(self, record: NavigationRecord, *, recorded_at: datetime, fetch_attempt_id=None):  # type: ignore[no-untyped-def]
+    def record(
+        self, record: NavigationRecord, *, recorded_at: datetime, fetch_attempt_id=None, **_
+    ):  # type: ignore[no-untyped-def]
         self.calls.append(
             {"record": record, "recorded_at": recorded_at, "fetch_attempt_id": fetch_attempt_id}
         )
@@ -209,8 +211,8 @@ def test_to_dict_carries_resume_and_charged_url_exactly_and_none_stays_none() ->
 
 def test_an_invalid_record_is_logged_and_dropped_not_retried_forever() -> None:
     class _Bad(_Nav):
-        def record(self, record, *, recorded_at, fetch_attempt_id=None):  # type: ignore[no-untyped-def]
-            super().record(record, recorded_at=recorded_at, fetch_attempt_id=fetch_attempt_id)
+        def record(self, record, *, recorded_at, fetch_attempt_id=None, **kw):  # type: ignore[no-untyped-def]
+            super().record(record, recorded_at=recorded_at, fetch_attempt_id=fetch_attempt_id, **kw)
             raise InvalidRecordError("navigation record has an empty origin_domain")
 
     store = _Bad()

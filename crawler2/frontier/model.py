@@ -14,7 +14,7 @@ from typing import Protocol
 
 from antipiracy_contracts.base import DEFAULT_PRIORITY
 from antipiracy_contracts.events.web import CrawlRequested
-from antipiracy_contracts.ids import DomainId, UrlId
+from antipiracy_contracts.ids import CorrelationId, DomainId, UrlId
 from antipiracy_contracts.models.web import FetchCapability, UrlRef
 
 from crawler2.core.configuration import ExecutionQueue
@@ -75,6 +75,9 @@ class Admission:
     reason: str = ""
     context: TaskContext | None = None
     """Per-task context; makes the task identity (url, context.key) instead of url."""
+    correlation_id: CorrelationId | None = None
+    """Lifecycle id of the logical task, kept across retries; ``None`` = a new one is minted when
+    the task is created. Ignored when the task already exists (a duplicate never replaces it)."""
 
     def __post_init__(self) -> None:
         if not MIN_PRIORITY <= self.priority <= MAX_PRIORITY:
@@ -138,6 +141,9 @@ class Claim:
     """Frontier key of the task (``url_id`` or ``url_id~<hash of context key>``)."""
     context: str | None = None
     """The task's stored context payload, as last written (admit / fail / defer)."""
+    correlation_id: CorrelationId | None = None
+    """The task's lifecycle id, constant across attempts; ``None`` for a task admitted before
+    task-level correlation existed (the recorder then mints one per attempt, as before)."""
 
     @property
     def key(self) -> str:

@@ -15,9 +15,11 @@ from crawler2.crawlers.recorder import StorageRecorder
 class _Sink:
     def __init__(self) -> None:
         self.events: list[Any] = []
+        self.kw: list[dict[str, Any]] = []
 
-    def record(self, row: Any, *, event: Any = None) -> None:
+    def record(self, row: Any, *, event: Any = None, **kw: Any) -> None:
         self.events.append(event)
+        self.kw.append(kw)
 
 
 class _Objects:
@@ -52,7 +54,7 @@ def test_fetch_completed_and_page_observed_share_one_correlation_id() -> None:
     assert fetch.correlation_id == page.correlation_id
 
 
-def test_each_attempt_starts_its_own_chain() -> None:
+def test_a_task_without_a_stored_correlation_id_gets_one_per_attempt() -> None:
     attempts, pages = _Sink(), _Sink()
     recorder = StorageRecorder(attempts, pages, _Objects(), worker="dev-1:http:1:" + "0" * 32)  # type: ignore[arg-type]
     url = UrlRef.of("http://example.com/")
@@ -66,3 +68,30 @@ def test_each_attempt_starts_its_own_chain() -> None:
     assert first is not None
     assert first != second
     assert pages.events == [], "no body: no page observation"
+
+
+def test_retries_of_one_task_share_its_correlation_id_and_differ_in_attempt_id() -> None:
+    from antipiracy_contracts.ids import CorrelationId
+
+    attempts, pages = _Sink(), _Sink()
+    recorder = StorageRecorder(attempts, pages, _Objects(), worker="dev-1:http:1:" + "0" * 32)  # type: ignore[arg-type]
+    url = UrlRef.of("http://example.com/")
+    result = FetchResult(
+        outcome=Outcome.TIMEOUT, capability=FetchCapability.HTTP, requested_url=url.url
+    )
+    now = datetime.now(UTC)
+    task = CorrelationId.new()
+    a1 = recorder.record(
+        url, result, started_at=now, finished_at=now, correlation_id=task, attempt_number=1
+    )
+    a2 = recorder.record(
+        url, result, started_at=now, finished_at=now, correlation_id=task, attempt_number=2
+    )
+    assert a1 is not None
+    assert a2 is not None
+    assert a1.fetch_attempt_id != a2.fetch_attempt_id
+    assert [e.correlation_id for e in attempts.events] == [task, task]
+    assert [(k["correlation_id"], k["attempt_number"]) for k in attempts.kw] == [
+        (task, 1),
+        (task, 2),
+    ]
