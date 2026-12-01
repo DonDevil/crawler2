@@ -204,7 +204,11 @@ def backup_scylla(
 def restore_scylla(
     host: ScyllaHost, src: str, dst: str, backup: Path, run: Runner
 ) -> dict[str, Any]:
-    """Create ``dst`` from the backed-up schema of ``src`` and load the SSTables into it."""
+    """Create ``dst`` from the backed-up schema of ``src`` and load the SSTables into it.
+
+    Returns ``{table: number of SSTable component files loaded}`` -- a file count, NOT a row count.
+    Verify a restore by comparing row counts or checksums against the source.
+    """
     check_name(src, "source keyspace")
     check_name(dst, "target keyspace")
     if src == dst:

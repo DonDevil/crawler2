@@ -35,7 +35,10 @@ CONTAINER = os.environ.get("DRILL_SCYLLA_CONTAINER") or (
 # of the plaintext dev node. No secret travels in argv. Unset = unchanged behaviour.
 CQLSHRC = os.environ.get("DRILL_CQLSHRC")
 CQLSHRC_ARGS = ["--scylla-cqlshrc", CQLSHRC] if CQLSHRC else []
-ROWS = 50
+ROWS = int(os.environ.get("DRILL_ROWS", "50"))
+OBJECTS = int(os.environ.get("DRILL_OBJECTS", "18"))
+OBJECT_BYTES = int(os.environ.get("DRILL_OBJECT_BYTES", "0"))  # 0 = the small legacy filler objects
+INSERT_CHUNK = 100
 
 
 def cql(statement: str) -> str:
@@ -81,8 +84,15 @@ def main() -> int:
             "'replication_factor': 1} AND tablets = {'enabled': false}"
         )
         cql(f"CREATE TABLE {SRC_KS}.items (id int PRIMARY KEY, body text)")
-        for i in range(ROWS):
-            cql(f"INSERT INTO {SRC_KS}.items (id, body) VALUES ({i}, 'row-{i}-" + "x" * 200 + "')")
+        for start in range(0, ROWS, INSERT_CHUNK):
+            cql(
+                " ".join(
+                    f"INSERT INTO {SRC_KS}.items (id, body) VALUES ({i}, 'row-{i}-"
+                    + "x" * 200
+                    + "');"
+                    for i in range(start, min(start + INSERT_CHUNK, ROWS))
+                )
+            )
         artifact = b"drill-artifact-" + os.urandom(64)
         a_hash = put_object(None, settings, SRC_BKT, artifact)  # type: ignore[arg-type]
         manifest = json.dumps(
@@ -92,8 +102,12 @@ def main() -> int:
             }
         ).encode()
         put_object(None, settings, SRC_BKT, manifest)  # type: ignore[arg-type]
-        for i in range(18):
-            put_object(None, settings, SRC_BKT, f"filler-{i}".encode() * 50)
+        object_bytes = len(artifact) + len(manifest)
+        for i in range(OBJECTS):
+            data = os.urandom(OBJECT_BYTES) if OBJECT_BYTES else f"filler-{i}".encode() * 50
+            object_bytes += len(data)
+            put_object(None, settings, SRC_BKT, data)
+        report["object_bytes_total"] = object_bytes
         src_rows = cql(f"SELECT id, body FROM {SRC_KS}.items")
 
         dest = work / "set"

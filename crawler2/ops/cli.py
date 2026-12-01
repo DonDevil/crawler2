@@ -94,7 +94,10 @@ def cmd_restore(args: argparse.Namespace) -> int:
             data_dir=args.scylla_data_dir,
             cqlshrc=args.scylla_cqlshrc,
         )
-        result[f"scylla:{src}->{dst}"] = b.restore_scylla(host, src, dst, dest, b.run_command)
+        # the per-table numbers are SSTable component FILES loaded, not rows: label them as such
+        result[f"scylla:{src}->{dst}"] = {
+            "sstable_files_loaded": b.restore_scylla(host, src, dst, dest, b.run_command)
+        }
     scratch = Path(args.scratch)
     scratch.mkdir(parents=True, exist_ok=True)
     for src, dst in _pairs(args.bucket_map).items():
