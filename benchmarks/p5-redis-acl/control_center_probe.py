@@ -1,4 +1,4 @@
-# ruff: noqa: E402, E501, BLE001, S101, S105, S106
+# ruff: noqa: E402, E501, BLE001, N812, SIM105
 """Runs the Control Center's REAL Redis-reading view functions against a THROWAWAY Redis as a given user.
 
 Control Center cannot authenticate by itself (``redis.Redis(host, port, db)`` has no username/password), so the
@@ -66,13 +66,13 @@ if len(sys.argv) > 2 and sys.argv[2] == "seed":
     print("seeded")
     sys.exit(0)
 
-from cc import profiles as PR  # noqa: E402
+from cc import profiles as PR
 
 user, pw = os.environ.get("PROBE_USER"), os.environ.get("PROBE_PASSWORD")
 PR.v1_redis = lambda profile, conn=None: client(user, pw)  # type: ignore[assignment]
 PR.s2_redis = lambda profile: client(user, pw)  # type: ignore[assignment]
-from cc import scylla as SC  # noqa: E402
-from cc import views as V  # noqa: E402
+from cc import scylla as SC
+from cc import views as V
 
 calls = {
     "crawler_stats": lambda: V.crawler_stats("live"),
