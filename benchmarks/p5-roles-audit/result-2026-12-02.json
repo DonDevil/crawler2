@@ -1,0 +1,60 @@
+{
+  "keyspace": "aud_d11c19c8",
+  "node": "scylla-tls-xhost",
+  "roles": {
+    "migrator": {
+      "create_keyspace": "DENIED",
+      "create_table_in_ks": "OK",
+      "alter_table_in_ks": "OK",
+      "drop_table": "OK",
+      "drop_keyspace": "DENIED",
+      "create_role": "DENIED",
+      "select_other_keyspace": "DENIED",
+      "select_own": "OK",
+      "creator_ownership": {
+        "grant_on_own_table_to_reader (AUTHORIZE)": "OK",
+        "truncate_migrated_table": "OK",
+        "drop_migrated_table": "OK"
+      }
+    },
+    "app": {
+      "repository_write_and_readback_incl_V012_table": true,
+      "create_table": "DENIED",
+      "alter_table": "DENIED",
+      "drop_table": "DENIED",
+      "create_keyspace": "DENIED",
+      "create_role": "DENIED",
+      "grant_to_self": "DENIED",
+      "select_other_keyspace": "DENIED",
+      "insert_other_keyspace": "DENIED",
+      "delete_own_row (MODIFY)": "OK",
+      "truncate_own_table (known: MODIFY suffices)": "OK",
+      "list_all_roles_visible": "OK",
+      "read_system_auth_roles": "DENIED"
+    },
+    "reader": {
+      "select_own": "OK",
+      "insert": "DENIED",
+      "delete": "DENIED",
+      "truncate": "DENIED",
+      "create_table": "DENIED",
+      "select_other_keyspace": "DENIED"
+    },
+    "admin": {
+      "superuser": true,
+      "can_login": true
+    }
+  },
+  "at": "2026-12-01T19:50:05.686071+00:00",
+  "provisioning_rerun_ok": true,
+  "migrator_applied_versions": [
+    1,
+    13,
+    13
+  ],
+  "login_negative_controls": {
+    "wrong_password": "refused",
+    "unknown_role": "refused"
+  },
+  "cleanup_roles_left": []
+}
