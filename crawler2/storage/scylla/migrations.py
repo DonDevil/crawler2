@@ -23,6 +23,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from string import Template
 
+from cassandra import InvalidRequest
+
 from crawler2.core.configuration import ReplicationStrategy, ScyllaSettings
 from crawler2.storage.errors import SchemaError
 from crawler2.storage.scylla.session import Consistency, ScyllaSession, utc
@@ -30,6 +32,35 @@ from crawler2.storage.scylla.session import Consistency, ScyllaSession, utc
 MIGRATIONS_DIR = Path(__file__).with_name("cql")
 _FILE_RE = re.compile(r"^V(\d{3})__([a-z0-9_]+)\.cql$")
 _FORBIDDEN_RE = re.compile(r"\b(DROP|TRUNCATE|DELETE)\b", re.IGNORECASE)
+_ALTER_ADD_RE = re.compile(
+    r"^ALTER\s+TABLE\s+(?:\w+\.)?(?P<table>\w+)\s+ADD\s+\(?(?P<cols>.+?)\)?\s*$",
+    re.IGNORECASE | re.DOTALL,
+)
+_CONFLICT = "conflicts with an existing column"
+
+
+def added_columns(statement: str) -> tuple[str, dict[str, str]] | None:
+    """``(table, {column: type})`` of an ``ALTER TABLE ... ADD`` statement, else ``None``."""
+    match = _ALTER_ADD_RE.match(statement.strip())
+    if match is None:
+        return None
+    columns: dict[str, str] = {}
+    depth, start, text = 0, 0, match.group("cols")
+    parts: list[str] = []
+    for i, ch in enumerate(text):  # split on commas that are not inside <...> type parameters
+        depth += (ch == "<") - (ch == ">")
+        if ch == "," and depth == 0:
+            parts.append(text[start:i])
+            start = i + 1
+    parts.append(text[start:])
+    for part in parts:
+        pieces = part.split(None, 1)
+        if len(pieces) != 2:
+            return None
+        columns[pieces[0].lower()] = re.sub(r"\s+", "", pieces[1]).lower()
+    return match.group("table"), columns
+
+
 _TABLE_RE = re.compile(r"CREATE TABLE IF NOT EXISTS \$\{keyspace\}\.(\w+)", re.IGNORECASE)
 _LOCK_TTL_S = 300
 
@@ -244,6 +275,37 @@ class Migrator:
             "name text PRIMARY KEY, owner text, acquired_at timestamp)"
         )
 
+    def _columns_already_present(self, statement: str) -> bool:
+        """True when every column an ``ALTER ... ADD`` names already exists with the same type."""
+        parsed = added_columns(statement)
+        if parsed is None:
+            return False
+        table, wanted = parsed
+        rows = self._session.execute(
+            self._session.bind(
+                "SELECT column_name, type FROM system_schema.columns "
+                "WHERE keyspace_name = ? AND table_name = ?",
+                Consistency.STRONG_READ,
+                (self._ks, table),
+            )
+        )
+        have = {r.column_name.lower(): re.sub(r"\s+", "", r.type).lower() for r in rows}
+        return all(have.get(name) == kind for name, kind in wanted.items())
+
+    def _execute_statement(self, statement: str) -> None:
+        """Run one migration statement.
+
+        A repeated ``ALTER ... ADD`` (a migration that stopped part-way) is accepted only when
+        Scylla reports a column conflict AND every named column already exists with the same type;
+        anything else still fails. (``ADD IF NOT EXISTS`` is not valid CQL on Scylla 6.2.)
+        """
+        try:
+            self._session.execute_raw(statement)
+        except InvalidRequest as exc:
+            if _CONFLICT in str(exc) and self._columns_already_present(statement):
+                return
+            raise
+
     def _acquire_lock(self, wait_s: float) -> None:
         deadline = time.monotonic() + wait_s
         while True:
@@ -281,7 +343,7 @@ class Migrator:
             done: list[int] = []
             for migration in status.pending:
                 for statement in migration.statements(self._ks):
-                    self._session.execute_raw(statement)
+                    self._execute_statement(statement)
                 self._session.execute(
                     self._session.bind(
                         "INSERT INTO {ks}.schema_migrations "

@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from antipiracy_contracts.ids import FetchAttemptId, UrlId
+from antipiracy_contracts.ids import CorrelationId, FetchAttemptId, UrlId
 from antipiracy_contracts.urls import CanonicalUrl, InvalidUrlError, canonicalize_url
 from cassandra.query import BoundStatement
 
@@ -35,7 +35,7 @@ _COLS_LINK = (
     "link_class, mode, max_external_hops, external_hops_consumed, last_fetched_url, final_status, "
     "status, stop_reason, blocked_source_url, blocked_url, blocked_domain, blocked_verdict, "
     "pending_url, steps_json, fetch_attempt_id, started_at, finished_at, surface, link_kind, "
-    "classification_confidence, strict_mode, resume_url, charged_url"
+    "classification_confidence, strict_mode, resume_url, charged_url, correlation_id"
 )
 _COLS_SOURCE = (
     "source_url_id, month, recorded_at, link_id, attempt_id, chain_id, origin_domain, link_url, "
@@ -199,6 +199,7 @@ class NavigationRow:
     max_external_hops: int | None = None
     fetch_attempt_id: str | None = None
     attempt_id: str | None = None
+    correlation_id: str | None = None
 
 
 def _instant(value: datetime | None) -> datetime | None:
@@ -240,6 +241,7 @@ def _row(r: Any) -> NavigationRow:
         max_external_hops=get("max_external_hops"),
         fetch_attempt_id=str(get("fetch_attempt_id")) if get("fetch_attempt_id") else None,
         attempt_id=str(get("attempt_id")) if get("attempt_id") else None,
+        correlation_id=str(get("correlation_id")) if get("correlation_id") else None,
     )
 
 
@@ -289,6 +291,7 @@ class ScyllaNavigationRepository:
         *,
         recorded_at: datetime,
         fetch_attempt_id: FetchAttemptId | None = None,
+        correlation_id: CorrelationId | None = None,
     ) -> None:
         """Persist one finished (or stopped) traversal. Idempotent; raises on any failure.
 
@@ -346,6 +349,7 @@ class ScyllaNavigationRepository:
             "strict_mode": p.strict_mode,
             "resume_url": p.resume_url,
             "charged_url": p.charged_url,
+            "correlation_id": correlation_id.uuid if correlation_id is not None else None,
         }
         values = {**common, **link_only}
 
