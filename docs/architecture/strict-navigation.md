@@ -355,3 +355,36 @@ the read-only media mount is a server-side property that was not inspected from 
 redirects, interrupted streams" campaign and any precision/recall figure remain **untested**; this is not a ground-truth
 comparison.
 
+## Phase 5 strict-mode re-audit (2026-12-01, Dhanush-Ubuntu)
+
+Strict mode was not rebuilt. Each checklist item of the Phase 5 brief was mapped to existing tests, the browser path was
+re-run with the new egress proxy on (default), and the gaps found were closed with new tests. Selected run: strict policy, admission,
+browser contract, integration flow and link classification files together — **134 passed** (host, real Chromium 1234,
+`RUN_BROWSER_TESTS=1 RUN_INTEGRATION_TESTS=1`); browser strict contract file alone 26 passed (was 14).
+
+| Brief item | Evidence (test) |
+|---|---|
+| Single-domain and multiple-domain allowlisting; subdomain/IDNA/bare-entry rules | `test_domain_matching_is_hostname_bounded`, `test_idna_allowed_domain_matches_punycode_host`, `test_allowed_domain_entries_must_be_bare`, `test_internal_redirects_within_and_between_allowed_domains_have_no_ceiling` |
+| Approved cross-domain redirects; approved mirror handling and per-link hop budget | `test_candidate_chain_counts_only_external_hops`, `test_internal_redirect_inside_an_external_chain_is_free`, `test_external_strict_candidate_chain_stops_before_the_fourth_external_request`, `test_two_candidate_links_have_independent_budgets_…` |
+| Redirect count limits / loops | `test_exhaustion_blocks_before_sending_and_is_auditable`, `test_configurable_ceiling_including_zero`, `test_redirect_loops_are_detected_internal_and_external` |
+| Unapproved redirects rejected before sending (every status 301/302/303/307/308, relative/protocol-relative, unsupported scheme) | `test_internal_blocks_external_redirect_before_sending`, `test_all_redirect_statuses_are_policed`, `test_relative_and_protocol_relative_locations_…`, `test_unsupported_scheme_redirect_is_blocked_unsent`, browser `test_internal_strict_blocks_external_http_redirect_before_sending` |
+| No external page enqueued; links on an external page never expand the frontier | `test_links_found_on_an_external_page_cannot_be_followed`, admission `test_links_on_an_external_destination_page_never_expand_the_frontier`, `test_advertisements_trackers_shorteners_never_enter_the_frontier`, `test_review_leads_are_recorded_but_never_enter_the_frontier`, flow `test_internal_strict_blocks_external_redirect_and_never_queues_externals` |
+| A download redirect to an approved mirror does not crawl other pages of that mirror | browser `test_external_destination_page_cannot_expand_beyond_its_own_host`, `test_candidate_download_popup_is_allowed_and_charged_in_external_strict` |
+| Retry paths keep the budget | `test_retry_resumes_the_same_budget_instead_of_resetting_it`, flow `test_external_strict_budget_is_per_link_survives_retry_…` |
+| Engines: HTTP and Tor share the policed fetch path; browser enforced per request, popups and new tabs, service workers blocked | `test_tor_fetcher_shares_the_policed_fetch_path`, browser `test_ad_popup_…`, `test_new_tab_navigation_is_blocked`, `test_service_workers_are_blocked_in_strict_contexts`. **Selenium is not implemented** (documented limitation) |
+| SSRF still applies inside policy-allowed chains; FilmHub only via the explicit exempt `/32` | `test_ssrf_*`, `test_filmhub_works_only_through_the_explicit_local_test_cidr` |
+
+**Gaps found and closed (new real-Chromium tests, internal strict).** Beyond the existing `location.href`, meta refresh and
+iframe cases, an external destination reached through each of these never receives a request: `location.replace`,
+`location.assign`, a delayed (timer) navigation, an auto-submitted form POST, a `target=_blank` form, a programmatic
+same-tab anchor click, `<link rel=preload/prefetch>`, CSS `@import`, `<object>`/`<embed>`, and a hostile `<base href>`
+that redirects relative URLs (13 pages referencing 15 external URLs; **0 requests reached the external host**). Negative control: the same
+pages without a strict policy **do** reach the external host (13 of 13 pages, one probed URL per page, 1 request each).
+
+**Not covered / honest limits.** The HTTP-engine tests use an in-process fake transport (decisions are proven by "request
+never sent", not over real sockets); the browser tests use a local fixture server, with FilmHub only for the Phase 4 probes;
+Tor is covered at the shared-code level only (no Tor network in this environment); extraction still records every link as a
+fact (`urls.discovered`) and strict mode refuses at admission/fetch, so "no external link extraction" holds as "no
+admission", not "not extracted"; WebSocket `ws://` is refused by the app-side scheme check, not by strict policy. The
+browser path now also goes through the egress proxy (see security.md §1.1); strict tests pass with it on.
+

@@ -149,3 +149,33 @@ updated whenever either machine moves (the same address-change procedure as the 
 private network the laptop joins, so key-only authentication on `sshd` is the real protection (not audited here: `/etc/ssh/sshd_config` was not
 inspected); (3) mDNS stays open to the whole LAN by request; (4) with the default-drop `input` chain, anything else listening on a wildcard address
 becomes unreachable from the LAN, which is intended. **Open before applying:** a connectivity test with the crawler host and the `sshd` hardening check.
+
+## Docker and crawler-image audit — Current Phase 5 (Dhanush-Ubuntu, 2026-12-01)
+
+Scope: the crawler side (`docker/app/Dockerfile`, `docker-compose.yml`, the local dev stack on Dhanush-Ubuntu). The
+storage services are audited above by NitKit. Evidence is from `docker inspect`, builds and restarts on this host.
+
+**Already sound (no change).** Pinned base `python:3.12.11-slim-bookworm`; dependencies installed from the version-pinned
+`uv.lock` exports; multi-stage build; non-root user (uid 10001); `read_only` root filesystem with a 64 MB tmpfs `/tmp` and
+one scratch volume; `init`; memory 512 MB / 1 CPU limits; `restart: unless-stopped`; healthcheck `crawler2-check`
+(Redis + Scylla + MinIO); `depends_on` with `service_healthy`; not privileged, no added capabilities; data services publish on
+`127.0.0.1` only; state lives in named volumes.
+
+| # | Finding | Evidence | Action |
+|---|---|---|---|
+| F1 | The running image was stale and unlabelled: built 2026-11-20 18:11 (+05:30) and it did not contain `crawler2.core.egress_proxy`; nothing identified the commit | `docker exec … python -c "import crawler2.core.egress_proxy"` → `ModuleNotFoundError`; no revision label | **Fixed**: `GIT_REVISION` build arg → `org.opencontainers.image.revision` label (Dockerfile, compose `build.args`, Makefile exports `git rev-parse --short=12 HEAD`). App container recreated; label `07d87d99cd4e`; module present |
+| F2 | Default image carries dev tools (`pytest`, `ruff`, `mypy`) and copies `tests/` and `benchmarks/p2-storage` (730 MB) | `pip list` in the container | **Not changed** (the dev stack runs in-container tests). Production should build `--build-arg REQUIREMENTS=requirements.txt`: built and checked, 578 MB, no dev tools, `crawler2-worker`/`crawler2-check` present |
+| F3 | Builds are version-pinned but not byte-reproducible: 0 hashes in `requirements*.txt`; base image by tag, not digest | `grep -c -- --hash` = 0 | Not changed. Recommended: export with hashes and pin the base digest for the production build |
+| F4 | Default Docker capabilities and privilege escalation were left on | `HostConfig.CapDrop` empty | **Fixed**: `cap_drop: [ALL]`, `security_opt: no-new-privileges:true` on the app service. Verified in the recreated container: healthy, `crawler2-check` 3/3 backends ok, 71 unit tests (including the egress-proxy socket tests) pass. `pids_limit` still unset (recommended) |
+| F5 | **No browser in the image**: the Playwright package is installed but no Chromium or OS libraries, so `--pool browser` cannot run in a container; browser workers run on the host (`scripts/test-crawlers.sh`) | `~/.cache/ms-playwright` absent in the container | **Open gap for "Docker is the standard deployment"**. Needs a separate browser-worker image (own Dockerfile target, `playwright install --with-deps chromium`, size and `shm`/sandbox settings decided and tested). Not built here. The egress proxy is in-process, so it would travel with that image, untested in a container |
+| F6 | Workers are not compose services: the app container idles (`sleep infinity`) and workers are started by hand with `docker compose exec` — no supervision or restart policy for workers | `CMD` in the Dockerfile; compose has no worker services | Open; production supervision is the systemd design in §1 above |
+| F7 | Dev secrets: MinIO root credentials come from `.env` as environment literals; the base Redis has no auth (the ACL overlay `docker-compose.secure.yml` exists, not provisioned by default) | compose env block; see the Redis ACL section | Dev-only by design; cross-reference NitKit's Redis ACL work |
+
+Restart and persistence (dev stack, `docker restart`, no flush): Redis (AOF on) came back healthy in 6 s and a marker key
+survived; Scylla came back healthy in 17 s with the same row count (19 `fetch_attempts` rows in the throwaway keyspace
+`c2_p5_acl`) ; all four containers healthy with 0 restarts afterwards; the app container was recreated cleanly.
+
+**Not verified.** A crawler worker running *inside* a container against the remote TLS Scylla (tests ran on the host);
+the browser pool in a container (F5); the compose two-host profile; resource-limit adequacy under load (512 MB app memory
+was only exercised idle); image scanning/SBOM. The running app container still has the dev tools (F2) because the default
+build is the dev build.
