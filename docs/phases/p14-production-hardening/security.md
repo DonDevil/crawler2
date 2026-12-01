@@ -107,6 +107,32 @@ above, not a DNS server that flips its answers.
 5. Optional upgrade: a real rebinding DNS server (needs either `sudo` to bind port 53 or enabling unprivileged user
    namespaces) to replace the check-vs-connect simulation.
 
+**Review by NitKit (Scylla-side), 2026-12-01 — accepted; these become acceptance criteria.**
+
+* a) The proxy connects only to the validated IP literal and never re-resolves after validation; every answer is validated
+  (a name with a public A and a loopback AAAA must not be raceable by happy-eyeballs); no cross-request DNS cache;
+  pin per connection.
+* b) `route.fetch` is the weak point: either prove with a rejected-destination test (empty server log) that it goes
+  through the proxy, or stop using it for allowed requests and let Chromium fetch via the proxy with `route.continue_()`
+  (the handler re-fires per redirect hop, so per-hop checks survive). Prefer `continue_()` if the response-body
+  inspection that `route.fetch` provides is not essential.
+* c) Fail closed: kill the proxy mid-run — every request must fail and none may reach a server directly; explicit
+  proxy for all schemes; no auto-detect/PAC; `--no-proxy-server` must never appear.
+* d) Loopback bypass: set `<-loopback>` and test explicit `http://127.0.0.1:<port>/`, `http://[::1]/` and
+  `http://localhost/` navigations.
+* e) Service workers are not intercepted by Playwright routes: create contexts with `service_workers="block"`, and test it.
+* f) WebSockets (`ws://` upgrade through an HTTP proxy is a plain GET with Upgrade; `wss://` is CONNECT) and downloads
+  must be handled and tested explicitly.
+* g) Handler schemes restricted to http/https (`data:`, `blob:`, `file:`, `ftp:`, `chrome:`, `about:` other than
+  `about:blank` refused).
+* h) Optional destination-port allowlist in the proxy (80/443 plus ports of exempt ranges) so services such as 6379 on an
+  approved host are not reachable.
+* i) Strict-mode policy stays in the app and the SSRF decision in the proxy, via one shared `netguard` function so the two
+  cannot drift.
+* j) Before adoption measure median **and p95**, with 4 concurrent contexts (a single asyncio proxy could serialise).
+* k) The injected alternating resolver in unit test 1 is the deterministic gate; a real rebinding DNS server stays an
+  optional bonus.
+
 **Not claimed.** Until option C is built and these tests pass, R-1 stays open. This design does not cover Tor
 exit-side resolution (R-3), operator-configured clients (R-2) or a compromised host. Option D is complementary
 and recommended for the production deployment, but is a privileged, potentially locking change.
