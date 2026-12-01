@@ -18,7 +18,8 @@ ensure() { # name
   if [ "$rotate" = 1 ] || [ ! -s "$f" ]; then gen > "$f"; chmod 600 "$f"; echo "generated $1" >&2; fi
 }
 for s in redis_app_password redis_monitor_password redis_operator_password \
-         scylla_app_password scylla_admin_password minio_app_secret minio_root_password; do ensure "$s"; done
+         scylla_app_password scylla_admin_password scylla_migrator_password scylla_reader_password \
+         minio_app_secret minio_root_password; do ensure "$s"; done
 [ -s "$SECRETS_DIR/minio_app_access_key" ] || { echo "crawler2-svc" > "$SECRETS_DIR/minio_app_access_key"; }
 
 # Render the ACL file (the ACL file format has no comment syntax: strip the template's)
