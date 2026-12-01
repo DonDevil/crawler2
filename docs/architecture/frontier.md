@@ -130,11 +130,16 @@ server that holds each response 14 s, so the leases are live when Redis is stopp
 | Scenario | Lease TTL / outage | Result |
 |---|---|---|
 | A: outage shorter than the lease | 30 s / 6.1 s (stopped at +4.2 s) | admitted 3, claimed 3, completed 3; **0 duplicate fetches**; no lost claims, 0 report failures; audit empty; 0 dead letters |
-| B: outage longer than the lease | 8 s / 20.1 s (stopped at +3.2 s) | admitted 3, claimed **4**, completed 3, **recovered 1**; `/t0` was fetched **twice** (one duplicate fetch), the other two once; the original worker's late `complete` for `/t0` was rejected as a stale owner (1 report failure, no double completion); 4 `heartbeat_unavailable` warnings; audit empty; 0 dead letters; nothing left leased |
+| B: outage longer than the lease | 8 s / 20.1 s (stopped at +3.2 s) | **my one run**: admitted 3, claimed **4**, completed 3, **recovered 1**; `/t0` was fetched **twice** (one duplicate fetch), the other two once; the original worker's late `complete` for `/t0` was rejected as a stale owner (1 report failure, no double completion); 4 `heartbeat_unavailable` warnings; audit empty; 0 dead letters; nothing left leased |
+
+**Repeats (NitKit, 4 independent runs of the same script):** A identical every time (3 claimed, 3 completed, 0 duplicates). B was
+**timing-dependent**: 3 of 4 runs finished clean with **no** duplicate (claimed 3, completed 3, 4 `heartbeat_unavailable` lines, no lease
+lost), 1 of 4 matched my run (claimed 4, one duplicate fetch). So a duplicate fetch in B **can occur** (1 of 4 of NitKit's runs, 1 of
+1 of mine); it is a minority outcome, not the expected one. Safety held in all 8 scenario runs: nothing lost, no double completion,
+nothing left leased, 0 dead letters.
 
 Reading it: while Redis is down the worker keeps running and retries its reports and heartbeats; after the outage no task is lost
 and none completes twice. When the outage outlasts a lease, the task can be reclaimed and fetched again, which is the documented
-**at-least-once** behaviour (duplicates are possible, double completion is not). Why only one of the three expired leases was
-reclaimed is a race between the worker's own late reports and the next recovery sweep (every 3 s here); the outcome is not
-deterministic. Not covered: a Scylla outage at process level, multiple worker processes, Tor/browser pools in this scenario,
+**at-least-once** behaviour (duplicates are possible, double completion is not). Whether an expired lease is reclaimed is a race between the worker's own late report and the next recovery sweep (every 3 s here), so the
+outcome is not deterministic. Not covered: a Scylla outage at process level, multiple worker processes, Tor/browser pools in this scenario,
 outages longer than several recovery sweeps, and heartbeat endurance over minutes or hours (the runs last about 40 s).

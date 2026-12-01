@@ -39,6 +39,16 @@ def sh(*args: str) -> str:
 def run_scenario(
     label: str, lease_ttl: float, delay: float, outage_at: float, outage_s: float
 ) -> dict:
+    """Run one scenario; the throwaway Redis is always removed, even if the worker fails to start."""
+    try:
+        return _run_scenario(label, lease_ttl, delay, outage_at, outage_s)
+    finally:
+        sh("docker", "rm", "-f", NAME)
+
+
+def _run_scenario(
+    label: str, lease_ttl: float, delay: float, outage_at: float, outage_s: float
+) -> dict:
     hits: Counter[str] = Counter()
     lock = threading.Lock()
 
@@ -99,7 +109,7 @@ def run_scenario(
     with log.open("w") as out:
         worker = subprocess.Popen(
             [
-                str(ROOT / ".venv/bin/crawler2-worker"),
+                str(Path(sys.executable).parent / "crawler2-worker"),
                 "--pool",
                 "http",
                 "--no-record",
