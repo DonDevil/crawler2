@@ -6,15 +6,15 @@
 #   deploy/firewall/apply-host-allowlist.sh ... --apply [--revert-after 180]   # then verify and run: ... --keep
 #   deploy/firewall/apply-host-allowlist.sh --remove                            # delete the table now
 #
-# Options: --db-client IP (repeatable; REQUIRED), --db-port N (default 29042), --lan-iface IF (REQUIRED),
+# Options: --db-client IP-or-CIDR (repeatable; REQUIRED unless --no-db: crawler host, input chain only), --db-port N (default 29042; the live node uses 19042), --lan-iface IF (optional, unused),
 #   --ssh-from CIDR (repeatable) | --no-ssh (explicitly block ssh), --allow-kdeconnect, --allow-mdns.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-clients=(); ssh_from=(); no_ssh=0; kde=0; mdns=0; iface=""; port=29042; mode=""; revert=180
+clients=(); no_db=0; ssh_from=(); no_ssh=0; kde=0; mdns=0; iface=""; port=29042; mode=""; revert=180
 while [ $# -gt 0 ]; do case "$1" in
   --db-client) clients+=("$2"); shift 2;; --db-port) port=$2; shift 2;; --lan-iface) iface=$2; shift 2;;
   --ssh-from) ssh_from+=("$2"); shift 2;; --no-ssh) no_ssh=1; shift;; --allow-kdeconnect) kde=1; shift;;
-  --allow-mdns) mdns=1; shift;; --revert-after) revert=$2; shift 2;;
+  --allow-mdns) mdns=1; shift;; --no-db) no_db=1; shift;; --revert-after) revert=$2; shift 2;;
   --check|--apply|--keep|--remove) mode=${1#--}; shift;; *) echo "unknown option $1" >&2; exit 2;; esac; done
 [ -n "$mode" ] || { echo "choose --check, --apply, --keep or --remove" >&2; exit 2; }
 S=(sudo); [ -n "${SUDO_ASKPASS:-}" ] && S=(sudo -A -p "")
@@ -23,8 +23,8 @@ case $mode in
           "${S[@]}" systemctl stop c2-host-allowlist-revert.timer 2>/dev/null || true; exit 0;;
   keep)   "${S[@]}" systemctl stop c2-host-allowlist-revert.timer && echo "revert timer cancelled: rules stay until reboot or --remove"; exit 0;;
 esac
-[ "${#clients[@]}" -gt 0 ] && [ -n "$iface" ] || { echo "--db-client and --lan-iface are required" >&2; exit 2; }
-[[ "$port" =~ ^[0-9]+$ && "$iface" =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "bad --db-port/--lan-iface" >&2; exit 2; }
+[ "${#clients[@]}" -gt 0 ] || [ "$no_db" -eq 1 ] || { echo "--db-client is required (address or CIDR), or --no-db for a host that publishes no database port" >&2; exit 2; }
+[[ "$port" =~ ^[0-9]+$ && "$iface" =~ ^[A-Za-z0-9_.-]*$ ]] || { echo "bad --db-port/--lan-iface" >&2; exit 2; }
 for c in "${clients[@]}" "${ssh_from[@]}"; do [[ "$c" =~ ^[0-9./]+$ ]] || { echo "bad address $c" >&2; exit 2; }; done
 if [ "${#ssh_from[@]}" -eq 0 ] && [ "$no_ssh" -eq 0 ]; then
   echo "refusing: decide about SSH explicitly (--ssh-from CIDR or --no-ssh); ssh.socket listens on :22 today" >&2; exit 2; fi
@@ -33,11 +33,15 @@ for c in "${ssh_from[@]}"; do extra+="        tcp dport 22 ip saddr $c accept"$'
 [ "$kde" -eq 1 ] && extra+="        tcp dport 1714-1764 accept"$'\n'"        udp dport 1714-1764 accept"$'\n'
 [ "$mdns" -eq 1 ] && extra+="        udp dport 5353 accept"$'\n'
 rules=$(mktemp); trap 'rm -f "$rules"' EXIT
-python3 - "$here/host-allowlist.nft.template" "$rules" "$iface" "$port" "$(IFS=,; echo "${clients[*]}")" "$extra" <<'PY'
+python3 - "$here/host-allowlist.nft.template" "$rules" "$iface" "$port" "$(IFS=,; echo "${clients[*]}")" "$extra" "$no_db" <<'PY'
 import sys
-src, dst, iface, port, clients, extra = sys.argv[1:7]
+src, dst, iface, port, clients, extra, no_db = sys.argv[1:8]
 t = open(src).read().replace("@LAN_IFACE@", iface).replace("@DB_PORT@", port)
 t = t.replace("@DB_CLIENT_IPS@", clients.replace(",", ", ")).replace("@EXTRA_INPUT_RULES@\n", extra)
+if no_db == "1":  # crawler host: input chain only (no published database port, so no forward chain)
+    import re
+    t = re.sub(r"    set db_clients \{.*?\n    \}\n\n", "", t, flags=re.S)
+    t = re.sub(r"\n    chain forward \{.*?\n    \}\n", "\n", t, flags=re.S)
 open(dst, "w").write(t)
 PY
 "${S[@]}" nft -c -f "$rules" && echo "ruleset syntax OK (check only; nothing loaded)"

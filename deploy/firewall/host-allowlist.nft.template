@@ -11,6 +11,8 @@
 table inet c2_host {
     set db_clients {
         type ipv4_addr
+        flags interval   # single addresses AND CIDR blocks (a client's DHCP address changes); overlaps are merged
+        auto-merge
         elements = { @DB_CLIENT_IPS@ }
     }
 
@@ -32,6 +34,7 @@ table inet c2_host {
 
     chain forward {
         type filter hook forward priority -10; policy accept;
-        iifname "@LAN_IFACE@" ct original proto-dst @DB_PORT@ ip saddr != @db_clients counter drop
+        # Any interface except loopback and the Docker bridges: Wi-Fi, Ethernet or a later VPN are all covered.
+        iifname != { "lo", "docker0", "br-*" } ct original proto-dst @DB_PORT@ ip saddr != @db_clients counter drop
     }
 }
