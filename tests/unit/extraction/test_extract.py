@@ -93,6 +93,34 @@ def test_onclick_literals_are_found_and_computed_urls_are_not() -> None:
     assert all(link.method is None for link in e.links)
 
 
+def test_method_is_set_exactly_for_form_actions_across_every_relation() -> None:
+    """V013 semantics: ``method`` is non-null iff the relation is ``form_action``.
+
+    A NULL method on any other relation is expected, not a persistence defect; a NULL on a
+    ``form_action`` row would be one. Mixed page covering every relation the extractor emits.
+    """
+    e = run(
+        """<html><head><link rel="canonical" href="/canon">
+        <meta http-equiv="refresh" content="5; url=/refreshed"></head>
+        <body><a href="/anchor">a</a><iframe src="/frame"></iframe>
+        <form method="post" action="/post"></form><form action="/get"></form>
+        <i onclick="location.href='/clicked'"></i>
+        <script>var u = "https://lit.example/page";</script></body></html>"""
+    )
+    assert e.links, "fixture produced no links"
+    assert {link.relation for link in e.links} >= {
+        LinkRelation.ANCHOR,
+        LinkRelation.FORM_ACTION,
+        LinkRelation.ONCLICK,
+        LinkRelation.IFRAME,
+    }
+    for link in e.links:
+        if link.relation is LinkRelation.FORM_ACTION:
+            assert link.method in {"GET", "POST"}, link
+        else:
+            assert link.method is None, link
+
+
 def test_frames_inside_a_frameset_are_iframe_links() -> None:
     e = run('<html><frameset><frame src="f.html"><frame src="/g"></frameset></html>')
     assert links(e) == [
