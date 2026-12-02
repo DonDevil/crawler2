@@ -42,6 +42,8 @@ EXPECTED_TABLES = {
     "crawl_jobs": "J1 (V014, registry of operator runs, no TTL)",
     "crawl_job_urls": "J2 (V015, job-to-URL association and per-job state, no TTL)",
     "crawl_jobs_by_url": "J3 (V015, reverse index: jobs that met a URL)",
+    "page_metadata_current": "M1 (V016, last observed page metadata value per field)",
+    "page_metadata_changes": "M2 (V016, immutable title-change history, no TTL)",
     "targets": "P2",
     "matches_by_content": "P3",
     "matches_by_target": "P4",

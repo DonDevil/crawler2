@@ -101,6 +101,7 @@ def build(settings: Settings, *, serve_metrics: bool = False) -> ExtractionLoop:
         instance=identity,
         profile=ArchivalProfile(sample_rate=settings.extraction.archival_sample_rate),
         metrics=metrics,
+        metadata=storage.page_metadata,
     )
     reader = RedisStreamReader(
         connect_stream_client(settings.redis),

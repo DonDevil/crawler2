@@ -101,3 +101,21 @@ excludes. Limits: ten pages from one synthetic site; edits are mine; a real site
 is exactly what this does not model. The real-world precision question stays **open** until a labelled pair set can be
 captured legitimately (for example against FilmHub with ground truth, or an approved real corpus).
 
+
+## Title-only edits: metadata change records (V016, Phase 5)
+
+The revision id is decided by the normalized body text plus the media set; `<head>` is excluded, so a title-only edit
+re-sights the same content revision and never creates one. What changed is kept separately:
+
+* `page_metadata_current (url_id, field)`: the last observed value, the baseline of the next comparison (NULL value = observed
+  absent, no row = never observed). The first observation only sets the baseline. An observation older than the baseline never replaces it.
+* `page_metadata_changes ((url_id, field), observed_at DESC, observation_id)`: one immutable row per observed change with old and new
+  value, observed time, observation and page-version provenance, previous observation, extractor/normalization and the content revision
+  that was current at that observation. The key includes the observation id, so a replay rewrites the same row; an identical transition seen
+  again in a later observation (A→B→A→B) is a new fact. Rows are never updated or deleted by the crawler.
+* A genuine content change still goes through the revision mechanism; if the title also changed, both are recorded and the change row links
+  to the new revision. The write happens in `PageIntelligenceService` after the sighting (`metadata=` sink), and a failure propagates so the
+  event is redelivered (idempotent). Concurrent consumers of one URL can race on the baseline; the worst case is a duplicate or missing
+  intermediate change row, never a changed revision.
+* Deployment: the extraction worker writes these tables with the application role; V016 must be applied (NitKit) and `crawler2_app`
+  granted MODIFY on both tables before this code reaches a live extraction worker.

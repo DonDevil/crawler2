@@ -19,10 +19,12 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import Any, Protocol
 
 from antipiracy_contracts.events import EventEnvelope, new_event
 from antipiracy_contracts.events.media import MediaDiscovered
 from antipiracy_contracts.events.web import PageChanged, PageObserved, UrlsDiscovered
+from antipiracy_contracts.ids import UrlId
 from antipiracy_contracts.models.web import PageObservation
 from antipiracy_contracts.ownership import Component, Producer
 
@@ -106,6 +108,12 @@ class _Metrics:
             self.truncated.labels(what=what).inc()
 
 
+class MetadataSink(Protocol):
+    """``ScyllaPageMetadataRepository.observe``: title-only edits are recorded, not revisions."""
+
+    def observe(self, url_id: UrlId, value: str | None, **kwargs: Any) -> object: ...
+
+
 class PageIntelligenceService:
     def __init__(
         self,
@@ -120,7 +128,9 @@ class PageIntelligenceService:
         policy: LinkPolicy = ALLOW_ALL,
         limits: Limits | None = None,
         metrics: Metrics | None = None,
+        metadata: MetadataSink | None = None,
     ) -> None:
+        self._metadata = metadata
         self._objects = objects
         self._links = links
         self._urls = urls
@@ -182,6 +192,7 @@ class PageIntelligenceService:
             self._record_version(envelope, facts)
             result = Result.EXTRACTED
         new_revision = self._record_sighting(envelope, facts)
+        self._record_metadata(envelope, facts)
         return Outcome(result, new_revision)
 
     def _record_version(self, envelope: EventEnvelope[PageObserved], facts: PageExtract) -> None:
@@ -210,6 +221,22 @@ class PageIntelligenceService:
                 observed_at=o.observed_at,
                 doc=facts.model_dump_json(),
             )
+        )
+
+    def _record_metadata(self, envelope: EventEnvelope[PageObserved], facts: PageExtract) -> None:
+        """Title change vs the last observed title; never creates or alters a content revision."""
+        if self._metadata is None:
+            return
+        o = envelope.payload.observation
+        self._metadata.observe(
+            o.final.url_id,
+            facts.metadata.title,
+            observed_at=o.observed_at,
+            observation_id=o.observation_id,
+            page_version_id=o.page_version_id,
+            revision_id=facts.revision_id,
+            extractor=facts.extractor,
+            normalization=facts.normalization,
         )
 
     def _record_sighting(self, envelope: EventEnvelope[PageObserved], facts: PageExtract) -> bool:
