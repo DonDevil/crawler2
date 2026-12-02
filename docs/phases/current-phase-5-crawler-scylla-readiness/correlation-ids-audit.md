@@ -120,3 +120,31 @@ Everything in sections 1–7 that concerns storage was checked against the code 
 
 **Tests NitKit will add with V012:** migration registry and the upgrade-path test; the migrator re-run tolerance (unit); two attempts of one task listed in order by `attempts_by_correlation`; legacy rows read back with null new columns; the
 `correlation_uuid` round trip; review-candidate sightings of two attempts of one task (same correlation, different `attempt_id`, both kept).
+
+## 9. `crawl_job_id` design (step 2; PROPOSAL 2026-12-02, awaiting schema-owner review; nothing implemented)
+
+**Semantics.** A crawl job is **one operator-initiated run that admits URLs**: one `crawler2-discover seeds` run, one `search` run (each `--every` repetition is a new job), or one future API-started run. It is a *grouping above tasks*, nothing else:
+`crawl_job_id` (campaign) ⊃ `task_id`/`correlation_id` (one task lifecycle) ⊃ `attempt_id` (one execution). Not a new correlation for events and not a replacement for any of them.
+
+* Minted **once, at the origin command**, as an allocated id (`CrawlJobId`, same pattern as `CorrelationId` in `contracts/ids.py`). The crawler never invents one for a task that has none: a task without a job stays `None`.
+* **Children inherit.** A link discovered while crawling a job's task is admitted into the *same* job; one hop or ten, the id is copied, never re-minted (the parent's `correlation_id` stays provenance only, §4.3).
+* **First admission wins.** The frontier already refuses to overwrite a task on duplicate admission, so a URL first admitted by job A and re-found by job B keeps job A. Job B's sighting does not re-tag it. Consequence, stated plainly: a job's records are "tasks this job created", not "every URL this job saw".
+* Legacy/absent: tasks, attempts and rows written before this change have `crawl_job_id` NULL, and a claim without a `job` field reads as `None` (same fallback as `cor`).
+
+**Propagation (crawler side, mine).** `seeds`/`search` mint the id and pass it to admission → Redis task hash field `job` (`admit` script, returned by `claim`; `Claim.crawl_job_id`) → recorder (keyword, default `None`) → fetch attempt storage → emitted event envelope → extraction/media/admission copy it to child tasks. **Open choice for NitKit:** carry it in the envelope as the already-existing `metadata["crawl_job_id"]` (no contract version change, untyped) or as a first-class optional `EnvelopeHeader.crawl_job_id` (typed, additive). Recommendation: first-class optional field, because the operational API filters by it; the codec must keep decoding old envelopes without it.
+
+**Schema (V014, additive, nullable, no key changes, `ALTER … ADD (…)` once per table as in V012):**
+
+| Change | Why |
+|---|---|
+| `fetch_attempts ADD (crawl_job_id uuid)` | authoritative row says which job caused it |
+| `review_candidates ADD (crawl_job_id uuid)`, `review_candidate_sightings ADD (crawl_job_id uuid)` | candidates found by a job |
+| `navigation_by_link_v2 ADD (crawl_job_id uuid)` | navigation rows of a job |
+| `CREATE TABLE attempts_by_crawl_job` PK `((crawl_job_id, day), started_at, fetch_attempt_id)`, columns as `attempts_by_correlation`, TTL 30 d, TWCS 1-day windows | "everything one job did". The `day` bucket stops one large job becoming one unbounded partition (same reason as `fetch_attempts_by_domain_day`) |
+| `CREATE TABLE crawl_jobs` PK `(crawl_job_id)`: `kind text` (`seeds`/`search`/`api`), `source text`, `label text`, `started_at timestamp`, `finished_at timestamp` | registry for `GET /v1/jobs`; no TTL; **no secrets, no URLs lists, no parameters beyond the source name** |
+
+Deliberately not added: job columns on page/media tables (reachable via the attempt), a job counter table, per-task job status (counts are derived by the API from `attempts_by_crawl_job`). Job *status* (running/finished) is not stored: `finished_at` is written only by a command that knows it finished; otherwise it stays NULL and the API reports "unknown", not "running".
+
+**Required tests.** Frontier: admit with `job` → claim carries it; `fail`, `defer`, lease expiry and recovery keep it; duplicate admission with another job does not overwrite; legacy task without `job` → `None`. Seeds/search: one run = one id, a second run = a different id. Propagation: a child admitted from a job's event carries the parent's job and its own new `correlation_id`. Storage (isolated TLS node, NitKit reads back independently): attempts of two jobs are listed by `attempts_by_crawl_job` separately; one job's attempts share the id and differ in `correlation_id`; legacy rows read back `None`. Envelope: old bytes without the field still decode.
+
+**Open questions.** (1) Envelope field vs metadata key (above). (2) Does a scheduled re-crawl of an already-known URL create a new task, and so should it be tagged with the new job? Today admission is idempotent, so it would keep the first job. (3) Retention of `crawl_jobs` (proposed: none, rows are tiny).
