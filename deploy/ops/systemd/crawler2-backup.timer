@@ -1,0 +1,11 @@
+[Unit]
+Description=crawler2 scheduled Scylla backup (interval is the owner's RPO decision)
+
+[Timer]
+# Change OnCalendar to the chosen interval, e.g. daily, *-*-* 03:00:00, or hourly. Persistent=true runs a missed job at next start.
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,16 @@
+# Settings for deploy/ops/scheduled-backup.sh. Copy to backup.conf (git-ignored) and edit.
+# KEY=VALUE, parsed (never sourced). Relative paths are relative to the repository root. Nothing is hardcoded in the script.
+
+CONTAINER=crawler2-scylla-1                 # docker container running Scylla
+KEYSPACES=crawler2 fingerprinter            # space separated
+CQL_USER=crawler2_reader                    # a role that may DESCRIBE/SELECT (never the admin role)
+CQL_PASSWORD_FILE=secrets/scylla_reader_password
+CA_FILE=secrets/tls/ca.pem                  # CA that signed the node certificate
+BACKUP_BIN=env/bin/crawler2-backup
+LOCAL_DIR=../backups/scheduled              # backup sets: <LOCAL_DIR>/bk<UTC timestamp>/
+KEEP_LOCAL=7                                # newest sets kept locally
+# Off-box copy (a different machine and disk is what makes the backup survive loss of this host).
+# REMOTE=user@host:/path/backups/crawler2   # empty = skipped, and the status file says so
+# REMOTE_SSH_OPTS=-o BatchMode=yes -o ConnectTimeout=15
+KEEP_REMOTE=14
+MAX_AGE_HOURS=26                            # --check fails when the newest verified set is older (RPO alarm)

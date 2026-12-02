@@ -1,0 +1,7 @@
+[Unit]
+Description=crawler2 backup freshness check (fails if the newest verified backup is too old)
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/anti_piracy/crawler2
+ExecStart=%h/anti_piracy/crawler2/deploy/ops/scheduled-backup.sh check

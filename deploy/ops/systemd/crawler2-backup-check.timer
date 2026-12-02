@@ -1,0 +1,9 @@
+[Unit]
+Description=crawler2 backup freshness check
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+
+[Install]
+WantedBy=timers.target

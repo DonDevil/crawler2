@@ -36,3 +36,4 @@ storage_state*.json
 # generated credentials (deploy/secure/provision-secrets.sh) and soak/backup run output
 /secrets/
 deploy/firewall/firewall.conf
+deploy/ops/backup.conf

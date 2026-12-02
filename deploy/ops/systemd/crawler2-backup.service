@@ -1,0 +1,12 @@
+# User unit template. Install (after the owner approves a schedule):
+#   mkdir -p ~/.config/systemd/user && cp deploy/ops/systemd/crawler2-backup.* ~/.config/systemd/user/
+#   edit WorkingDirectory below, then: systemctl --user daemon-reload && systemctl --user enable --now crawler2-backup.timer
+[Unit]
+Description=crawler2 scheduled Scylla backup
+
+[Service]
+Type=oneshot
+# Absolute path of the repository checkout. Settings come from deploy/ops/backup.conf (or Environment=C2_BACKUP_CONF=...).
+WorkingDirectory=%h/anti_piracy/crawler2
+ExecStart=%h/anti_piracy/crawler2/deploy/ops/scheduled-backup.sh run
+# Alarm: a failed freshness check marks the unit failed (see `systemctl --user status crawler2-backup-check.service`).
