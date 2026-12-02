@@ -202,6 +202,13 @@ def fetch_routes() -> dict[str, Route | Dynamic]:
         "/chain/1": _redirect("/chain/2", 301),
         "/chain/2": _redirect("/chain/3", 302),
         "/chain/3": _redirect("/ok", 307),
+        "/deep/1": _redirect(
+            "/deep/2", 301
+        ),  # 4 transitions to /ok: /deep/end is one past the ceiling
+        "/deep/2": _redirect("/deep/3", 302),
+        "/deep/3": _redirect("/deep/4", 302),
+        "/deep/4": _redirect("/deep/end", 307),
+        "/deep/end": Route(headers=html, body=OK_BODY),
         "/loop/a": _redirect("/loop/b"),
         "/loop/b": _redirect("/loop/a"),
         "/redirect-ftp": _redirect("ftp://127.0.0.1/file"),

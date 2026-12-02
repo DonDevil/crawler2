@@ -165,6 +165,15 @@ def test_redirect_chain(site: FixtureSite, factory: FetcherFactory) -> None:
     assert result.redirects[-1].location == site.url("/ok")
 
 
+def test_three_transitions_ok_fourth_blocked(site: FixtureSite, factory: FetcherFactory) -> None:
+    ok = fetch(factory, site.url("/chain/1"))  # 3 transitions: allowed
+    assert ok.outcome is Outcome.OK
+    assert len(ok.redirects) == 3
+    blocked = fetch(factory, site.url("/deep/1"))  # 4 transitions: the 4th is refused
+    assert blocked.outcome is Outcome.REDIRECT_ERROR
+    assert site.state.requests_to("/deep/end") == []  # the 4th target was never requested
+
+
 def test_redirect_loop(site: FixtureSite, factory: FetcherFactory) -> None:
     assert fetch(factory, site.url("/loop/a")).outcome is Outcome.REDIRECT_ERROR
 

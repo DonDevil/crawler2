@@ -178,7 +178,7 @@ client (V1's aiohttp engine is measured in §28 for that purpose).
 - One `AsyncClient` per process with bounded pool limits; cookies are
   **not** kept across attempts (a fresh jar per attempt, used across that
   attempt's redirects only).
-- Redirects followed manually, hop by hop: ≤ `max_redirects` (10),
+- Redirects followed manually, hop by hop: ≤ `max_redirects` (3 since Phase 5: initial request = hop 0, each redirect = 1 hop),
   loop detection on (method, URL), only `http`/`https` targets, each hop
   recorded; `Location` resolution per RFC 3986.
 - Streaming body read with a hard cap (`max_body_bytes`, default 5 MiB

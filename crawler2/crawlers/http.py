@@ -42,6 +42,7 @@ from crawler2.core.netguard import (
     default_resolver,
     parse_networks,
 )
+from crawler2.core.redirects import transition_allowed
 from crawler2.crawlers import signals
 from crawler2.crawlers.classify import classify_exception, error_info
 from crawler2.crawlers.model import (
@@ -320,6 +321,14 @@ class HttpFetcher:
         source: str | None = None
         while True:
             if nav is not None:  # strict policy: decided before ANY request is sent
+                over_ceiling = bool(state.hops) and not transition_allowed(
+                    len(state.hops) - 1, s.max_redirects
+                )
+                # A policy refusal keeps its own reason and is recorded as before; the ceiling only
+                # stops a destination the policy would allow, and never charges its external hop.
+                if over_ceiling and nav.policy.decide(url, nav.prov, source_url=source).allowed:
+                    nav.stop = "redirect_limit_exceeded"
+                    return self._limit_blocked(state, nav)
                 decision = nav.check(url, source)
                 if not decision.allowed:
                     return self._policy_blocked(state, nav, decision)
@@ -346,12 +355,13 @@ class HttpFetcher:
                 if nav is not None:
                     nav.fetched(url, status)
                 if nav is not None and status in _REDIRECTS and location:
-                    # Strict policy replaces the global hop ceiling; loops are still fatal.
+                    # The hop ceiling (initial request = hop 0) applies in strict mode too, plus the
+                    # external budget; loops are fatal.
                     try:
                         target = urljoin(url, location.strip())
                     except ValueError:
                         target = location.strip()
-                    state.hops.append(Hop(status, target))
+                    state.hops.append(Hop(status, target))  # evidence, even when not followed
                     if target in seen:
                         nav.stop = "redirect_loop"
                         return state.result(self, Outcome.REDIRECT_ERROR, response, url, ttfb)
@@ -362,7 +372,7 @@ class HttpFetcher:
                     target = urljoin(url, location.strip())
                     if urlsplit(target).scheme not in ("http", "https"):
                         return state.result(self, Outcome.REDIRECT_ERROR, response, url, ttfb)
-                    if target in seen or len(state.hops) >= s.max_redirects:
+                    if target in seen or not transition_allowed(len(state.hops), s.max_redirects):
                         state.hops.append(Hop(status, target))
                         return state.result(self, Outcome.REDIRECT_ERROR, response, url, ttfb)
                     state.hops.append(Hop(status, target))
@@ -373,6 +383,17 @@ class HttpFetcher:
             finally:
                 state.bytes_read += response.num_bytes_downloaded
                 await response.aclose()
+
+    def _limit_blocked(self, state: _Attempt, nav: NavigationTracker) -> FetchResult:
+        return FetchResult(
+            outcome=Outcome.REDIRECT_ERROR,
+            capability=self.capability,
+            requested_url=state.request.url,
+            final_url=nav.last_fetched,
+            redirects=tuple(state.hops),
+            status=nav.last_status,
+            error=ErrorInfo(kind="RedirectLimit", message="redirect_limit_exceeded"),
+        )
 
     def _policy_blocked(
         self, state: _Attempt, nav: NavigationTracker, decision: NavigationDecision

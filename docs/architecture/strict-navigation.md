@@ -49,9 +49,14 @@ destination is a safe address*. Both must approve every request.
   internal hops cost nothing, also inside an external chain. When the budget is spent the next external
   request is **not sent**: `redirect_budget_exhausted`. The budget key is `link_id`, never URL, worker,
   job or queue.
-* **Loops**: a repeated URL ends the chain (`redirect_error`, `stop_reason=redirect_loop`). Under a policy
-  the global `max_redirects` is not applied; the total timeout (`workers.fetch.total_timeout_s` /
-  `browser.navigation_timeout_s`) bounds a runaway chain.
+* **Loops**: a repeated URL ends the chain (`redirect_error`, `stop_reason=redirect_loop`). * **Redirect-hop ceiling (all paths, strict or not)**: the initial request is hop 0 and is not a
+  redirect; every redirect transition is one hop, same-origin or cross-origin. `workers.fetch.max_redirects`
+  and `browser.max_redirects` (default **3**) transitions are followed; the next one is not requested
+  (`redirect_error`, strict `stop_reason=redirect_limit_exceeded`, traversal status `redirect_limit`; the
+  refused `Location` stays in the recorded redirects as evidence). A policy refusal (external not permitted,
+  external budget) keeps its own reason and takes precedence; the ceiling never charges an external hop. The
+  external budget above is a separate, per-link control. The media hasher uses the same rule
+  (`crawler2/core/redirects.py`).
 
 ## Link classification (`crawler2/extraction/linkclass.py`)
 
