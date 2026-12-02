@@ -11,10 +11,13 @@ user crawler2 on >@REDIS_APP_PASSWORD@ ~@NAMESPACE@:fr:* ~@EVENTS_PREFIX@* &* -@
 user monitor on >@REDIS_MONITOR_PASSWORD@ ~@NAMESPACE@:fr:* ~@EVENTS_PREFIX@* &* -@all +ping +info +xlen +xinfo +xpending +xrange +zcard +scard +hgetall +hget +type +ttl +exists +dbsize +client|setinfo +client|list +client|info
 # fingerprinter  the Fingerprinter V2 event bus (fingerprinter/coord.py, intake.py, publish.py). Needs
 #            fingerprinter >= branch fp/credential-support (RedisConfig.username). Its own coordination keys
-#            (@FP_PREFIX@*), its four OWN streams read-write, crawler2's encode.requested.v1 READ-ONLY (the
+#            (@FP_PREFIX@*), its five OWN streams read-write, crawler2's encode.requested.v1 READ-ONLY (the
 #            intake reader never writes, trims or deletes it), no pub/sub, no scan, no consumer-group commands.
-#            The 19 commands are what the code actually issued (benchmarks/p5-redis-acl/fp_v2_acl_probe.py,
-#            INFO commandstats, 69 tests, 0 denials); test fixtures additionally need scan/xack/xdel/xgroup|create/
+#            The 22 commands are what the code issued (21 observed in INFO commandstats, xpending is in the source but
+#            reached by no test; benchmarks/p5-redis-acl/fp_v2_acl_probe.py, whole V2 suite, 0 denials); test fixtures additionally need scan/xack/xdel/xgroup|create/
 #            xreadgroup and a write on the intake stream, which are never granted here.
 user fingerprinter on >@REDIS_FINGERPRINTER_PASSWORD@ ~@FP_PREFIX@* %RW~@EVENTS_PREFIX@representation.ready.v1 %RW~@EVENTS_PREFIX@encode.failed.v1 %RW~@EVENTS_PREFIX@target.registered.v1 %RW~@EVENTS_PREFIX@target.retired.v1 %RW~@EVENTS_PREFIX@match.found.v1 %R~@EVENTS_PREFIX@encode.requested.v1 resetchannels -@all +client|setinfo +del +evalsha +exec +exists +get +memory|usage +multi +pexpire +script|load +set +time +xadd +xinfo|groups +xinfo|stream +xlen +xpending +xrange +xtrim +zadd +zcard +zpopmin
+# ops  the operational API service (crawler2.ops_api.redis_backend). READ the frontier namespace, WRITE only the
+#            <ns>:fr:paused hash (pause/resume). No streams, no eval/evalsha, no scan, no deletion elsewhere.
+user ops on >@REDIS_OPS_PASSWORD@ %R~@NAMESPACE@:fr:* %RW~@NAMESPACE@:fr:paused resetchannels -@all +client|setinfo +hgetall +hkeys +zcard +scard +zrevrange +hset +hdel +multi +exec
 user operator on >@REDIS_OPERATOR_PASSWORD@ ~* &* +@all
