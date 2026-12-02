@@ -2,7 +2,8 @@
 -- [9] due ('' = now), [10] reason, [11] max_depth of the queue,
 -- [12] context payload ('' = none; opaque, survives until the task ends),
 -- [13] correlation id of the task ('' = none; written only when the task is created, so a
--- duplicate or merged admission never replaces it and retries keep it).
+-- duplicate or merged admission never replaces it and retries keep it),
+-- [14] crawl job id ('' = none; same rule: written only on creation, so the first admitting job keeps the task).
 -- Returns {outcome, existing_state}.
 local id, url, dom, q = ARGV[4], ARGV[5], ARGV[6], ARGV[7]
 local pri = tonumber(ARGV[8])
@@ -11,6 +12,7 @@ if ARGV[9] ~= '' then due = tonumber(ARGV[9]) end
 local reason, max_depth = ARGV[10], tonumber(ARGV[11])
 local ctx = ARGV[12]
 local cor = ARGV[13]
+local job = ARGV[14] or ''
 
 local tk = task_key(id)
 local t = redis.call('HMGET', tk, 'st', 'pri', 'q', 'dom', 'due', 'seq', 'att')
@@ -64,6 +66,7 @@ redis.call('HSET', tk, 'url', url, 'dom', dom, 'q', q, 'pri', pri, 'att', 0,
   'rsn', reason, 'adm', fmt(now))
 if ctx ~= '' then redis.call('HSET', tk, 'ctx', ctx) end
 if cor ~= '' then redis.call('HSET', tk, 'cor', cor) end
+if job ~= '' then redis.call('HSET', tk, 'job', job) end
 count('admitted')
 if due > now then
   schedule_at(id, due)

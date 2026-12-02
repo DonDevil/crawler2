@@ -42,8 +42,8 @@ for _ = 1, 16 do
     redis.call('HSET', tk, 'st', 'leased', 'tok', token, 'lex', fmt(lex), 'cat', fmt(now))
     redis.call('ZADD', P .. 'leases', lex, id)
     count('claimed')
-    local t = redis.call('HMGET', tk, 'url', 'pri', 'rsn', 'ctx', 'cor')
-    return {id, t[1], dom, t[2], att, fmt(lex), fmt(now), t[3] or '', t[4] or '', t[5] or ''}
+    local t = redis.call('HMGET', tk, 'url', 'pri', 'rsn', 'ctx', 'cor', 'job')
+    return {id, t[1], dom, t[2], att, fmt(lex), fmt(now), t[3] or '', t[4] or '', t[5] or '', t[6] or ''}
   end
 end
 return false

@@ -14,7 +14,7 @@ from typing import Protocol
 
 from antipiracy_contracts.base import DEFAULT_PRIORITY
 from antipiracy_contracts.events.web import CrawlRequested
-from antipiracy_contracts.ids import CorrelationId, DomainId, UrlId
+from antipiracy_contracts.ids import CorrelationId, CrawlJobId, DomainId, UrlId
 from antipiracy_contracts.models.web import FetchCapability, UrlRef
 
 from crawler2.core.configuration import ExecutionQueue
@@ -78,6 +78,10 @@ class Admission:
     correlation_id: CorrelationId | None = None
     """Lifecycle id of the logical task, kept across retries; ``None`` = a new one is minted when
     the task is created. Ignored when the task already exists (a duplicate never replaces it)."""
+    crawl_job_id: CrawlJobId | None = None
+    """The crawl job (operator-initiated run) that first admitted the task; ``None`` = none. Like
+    ``correlation_id`` it is written only when the task is created: a later admission by another job
+    never re-tags it, and retries keep it."""
 
     def __post_init__(self) -> None:
         if not MIN_PRIORITY <= self.priority <= MAX_PRIORITY:
@@ -144,6 +148,9 @@ class Claim:
     correlation_id: CorrelationId | None = None
     """The task's lifecycle id, constant across attempts; ``None`` for a task admitted before
     task-level correlation existed (the recorder then mints one per attempt, as before)."""
+    crawl_job_id: CrawlJobId | None = None
+    """The crawl job that first admitted the task, constant across attempts; ``None`` for a task
+    admitted without one (including every task from before jobs existed)."""
 
     @property
     def key(self) -> str:

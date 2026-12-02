@@ -18,6 +18,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
+from antipiracy_contracts.ids import CrawlJobId
 from antipiracy_contracts.models.web import UrlRef
 from antipiracy_contracts.urls import InvalidUrlError
 
@@ -108,10 +109,12 @@ class SearchRunner:
             else None
         )
 
-    def run(self, queries: Sequence[str]) -> list[QueryReport]:
-        return [self.run_query(q) for q in queries]
+    def run(
+        self, queries: Sequence[str], *, crawl_job_id: CrawlJobId | None = None
+    ) -> list[QueryReport]:
+        return [self.run_query(q, crawl_job_id=crawl_job_id) for q in queries]
 
-    def run_query(self, query: str) -> QueryReport:
+    def run_query(self, query: str, *, crawl_job_id: CrawlJobId | None = None) -> QueryReport:
         report = QueryReport(query)
         records: list[SearchResultRecord] = []
         candidates: dict[str, tuple[Candidate, str]] = {}
@@ -128,7 +131,9 @@ class SearchRunner:
                     candidates[str(ref.url_id)] = (Candidate(ref, Origin.SEARCH), adapter.name)
         report.hits = len(records)
         self._repo.record_search_results(records)
-        outcomes = self._admitter.admit([c for c, _ in candidates.values()], revisit_after_s=0.0)
+        outcomes = self._admitter.admit(
+            [c for c, _ in candidates.values()], revisit_after_s=0.0, crawl_job_id=crawl_job_id
+        )
         report.outcomes = dict(sorted(Counter(o.value for o in outcomes.values()).items()))
         rooted = [
             host_of(c.url.url) or ""

@@ -9,7 +9,7 @@ from typing import cast
 import pytest
 from antipiracy_contracts.events import EventEnvelope
 from antipiracy_contracts.events.web import PageObserved
-from antipiracy_contracts.ids import ObservationId
+from antipiracy_contracts.ids import CrawlJobId, ObservationId
 from antipiracy_contracts.models.web import UrlRef
 from antipiracy_contracts.ownership import Component
 
@@ -67,6 +67,24 @@ def test_first_observation_creates_a_revision_and_emits_everything() -> None:
     assert w.links.recorded[0][1] is not None
     assert {e.event_type for e in w.pages.outbox} == {"page.changed", "media.discovered"}
     assert len(w.pages.extracts) == 1
+
+
+def test_every_event_the_service_emits_inherits_the_causes_crawl_job() -> None:
+    w = World()
+    job = CrawlJobId.new()
+    cause = w.observed(html(), 0).model_copy(update={"crawl_job_id": job})
+    w.service.process(cause)
+    links_event = w.links.recorded[0][1]
+    assert links_event is not None
+    emitted = [*w.pages.outbox, links_event]
+    assert len(emitted) == 3  # page.changed, media.discovered, urls.discovered
+    assert {e.crawl_job_id for e in emitted} == {job}
+    # a cause without a job yields events without one (no job is invented downstream)
+    w2 = World()
+    w2.service.process(w2.observed(html(), 0))
+    links_event2 = w2.links.recorded[0][1]
+    assert links_event2 is not None
+    assert {e.crawl_job_id for e in [*w2.pages.outbox, links_event2]} == {None}
 
 
 def test_same_content_updates_last_seen_without_a_new_revision() -> None:

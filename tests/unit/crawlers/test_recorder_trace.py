@@ -95,3 +95,35 @@ def test_retries_of_one_task_share_its_correlation_id_and_differ_in_attempt_id()
         (task, 1),
         (task, 2),
     ]
+
+
+def test_both_events_of_an_attempt_carry_the_tasks_crawl_job_and_stay_distinct_per_task() -> None:
+    from antipiracy_contracts.ids import CorrelationId, CrawlJobId
+
+    attempts, pages = _Sink(), _Sink()
+    recorder = StorageRecorder(attempts, pages, _Objects(), worker="dev-1:http:1:" + "0" * 32)  # type: ignore[arg-type]
+    url = UrlRef.of("http://example.com/")
+    result = FetchResult(
+        outcome=Outcome.OK,
+        capability=FetchCapability.HTTP,
+        requested_url=url.url,
+        final_url=url.url,
+        status=200,
+        content_type="text/html",
+        body=b"<html>hi</html>",
+    )
+    now = datetime.now(UTC)
+    job_a, job_b = CrawlJobId.new(), CrawlJobId.new()
+    recorder.record(
+        url, result, started_at=now, finished_at=now,
+        correlation_id=CorrelationId.new(), crawl_job_id=job_a,
+    )  # fmt: skip
+    recorder.record(
+        url, result, started_at=now, finished_at=now,
+        correlation_id=CorrelationId.new(), crawl_job_id=job_b,
+    )  # fmt: skip
+    recorder.record(url, result, started_at=now, finished_at=now)  # task without a job
+    fetches, observed = attempts.events, pages.events
+    assert [e.crawl_job_id for e in fetches] == [job_a, job_b, None]
+    assert [e.crawl_job_id for e in observed] == [job_a, job_b, None]
+    assert len({e.correlation_id for e in fetches}) == 3  # distinct tasks, one job each

@@ -7,12 +7,12 @@ how envelopes are stored (outbox) and carried (Redis Streams, ADR-004).
 
 from __future__ import annotations
 
-from typing import Annotated, ClassVar, Literal, Self, cast
+from typing import Annotated, Any, ClassVar, Literal, Self, cast
 
-from pydantic import Field, model_validator
+from pydantic import Field, SerializerFunctionWrapHandler, model_serializer, model_validator
 
 from antipiracy_contracts.base import ContractKind, ContractModel, UtcTimestamp
-from antipiracy_contracts.ids import CorrelationId, EventId
+from antipiracy_contracts.ids import CorrelationId, CrawlJobId, EventId
 from antipiracy_contracts.ownership import Producer
 
 ENVELOPE_VERSION: Literal[1] = 1
@@ -53,11 +53,23 @@ class EnvelopeHeader(ContractModel):
     """Shared by every event in one causal chain, e.g. crawl request -> ... -> evidence."""
     causation_id: EventId | None = None
     """The event that directly caused this one, if any."""
+    crawl_job_id: CrawlJobId | None = None
+    """The crawl job (one operator-initiated run) whose task caused this event; absent for
+    events from before jobs existed. Additive: ``envelope_version`` stays 1."""
     metadata: Annotated[dict[MetadataKey, MetadataValue], Field(max_length=32)] = Field(
         default_factory=dict
     )
     """Extension/diagnostic boundary (e.g. trace IDs). No consumer may depend on it for
     correctness; anything with contract meaning becomes a typed payload field instead."""
+
+    @model_serializer(mode="wrap")
+    def _omit_absent_crawl_job(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        # Absent is not serialized, so every event without a job keeps its exact wire form
+        # (released fixtures are immutable; a consumer that rejects unknown keys is unaffected).
+        data: dict[str, Any] = handler(self)
+        if data.get("crawl_job_id") is None:
+            data.pop("crawl_job_id", None)
+        return data
 
     @property
     def schema_major(self) -> int:

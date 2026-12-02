@@ -9,7 +9,7 @@ import pytest
 from antipiracy_contracts.digests import ContentDigest
 from antipiracy_contracts.events import EventEnvelope, new_event
 from antipiracy_contracts.events.web import UrlsDiscovered
-from antipiracy_contracts.ids import FetchAttemptId, ObservationId, PageVersionId
+from antipiracy_contracts.ids import CrawlJobId, FetchAttemptId, ObservationId, PageVersionId
 from antipiracy_contracts.models.web import (
     DiscoveredLink,
     FetchCapability,
@@ -242,6 +242,28 @@ def test_rooted_pages_follow_internal_links_and_fetch_external_ones_as_leaves() 
         "https://cdn.site.test/b": 50,
         "https://other.test/c": 40,
     }
+
+
+def test_children_inherit_the_events_crawl_job_and_get_no_job_without_one() -> None:
+    w, pages = World(), Pages()
+    job = CrawlJobId.new()
+    base = _event("https://www.site.test/list", ["https://site.test/a"], ObservationId.new())
+    with_job = base.model_copy(update={"crawl_job_id": job})
+    _service(w, pages).handle(with_job)
+    _service(w, pages).handle(
+        _event("https://www.site.test/list", ["https://site.test/b"], ObservationId.new())
+    )
+    got = {a.url.url: a.crawl_job_id for a in w.frontier.admitted}
+    assert got == {"https://site.test/a": job, "https://site.test/b": None}
+
+
+def test_a_direct_admission_tags_every_task_of_the_run_with_its_job() -> None:
+    w = World()
+    job = CrawlJobId.new()
+    w.admitter.admit(
+        [Candidate(ref("https://site.test/x"), Origin.SEED)], revisit_after_s=0.0, crawl_job_id=job
+    )
+    assert [a.crawl_job_id for a in w.frontier.admitted] == [job]
 
 
 def test_leaf_pages_are_not_expanded() -> None:

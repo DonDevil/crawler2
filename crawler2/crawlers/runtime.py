@@ -385,6 +385,7 @@ class WorkerRuntime:
                 finished_at=finished,
                 correlation_id=claim.correlation_id,
                 attempt_number=claim.attempt,
+                crawl_job_id=claim.crawl_job_id,
             )
         except StorageError as exc:
             # Nothing durable came of this attempt: retry later without charging the target.
