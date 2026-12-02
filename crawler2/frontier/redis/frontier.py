@@ -12,7 +12,7 @@ from importlib import resources
 from typing import Any, cast
 
 import redis
-from antipiracy_contracts.ids import CorrelationId, DomainId, UrlId
+from antipiracy_contracts.ids import CorrelationId, CrawlJobId, DomainId, UrlId
 
 from crawler2.core.configuration import ExecutionQueue, FrontierSettings, RedisSettings
 from crawler2.frontier.errors import FrontierError, FrontierUnavailableError
@@ -123,6 +123,7 @@ class RedisFrontier:
             self._cfg.max_depth[a.queue],
             ctx.payload if ctx else "",
             str(a.correlation_id or CorrelationId.new()),
+            str(a.crawl_job_id) if a.crawl_job_id else "",
         ]
 
     @staticmethod
@@ -194,13 +195,14 @@ class RedisFrontier:
         )
         if not reply:
             return None
-        task_id, url, domain_id, priority, attempt, lex, claimed_at, reason, ctx, cor = reply
+        task_id, url, domain_id, priority, attempt, lex, claimed_at, reason, ctx, cor, job = reply
         url_id = task_id.partition(TASK_ID_SEP)[0]
         return Claim(
             url_id=UrlId(url_id),
             task_id=task_id,
             context=ctx or None,
             correlation_id=CorrelationId(cor) if cor else None,
+            crawl_job_id=CrawlJobId(job) if job else None,
             url=url,
             domain_id=DomainId(domain_id),
             queue=queue,
@@ -232,6 +234,7 @@ class RedisFrontier:
             task_id=claim.task_id,
             context=claim.context,
             correlation_id=claim.correlation_id,
+            crawl_job_id=claim.crawl_job_id,
         )
 
     def complete(self, claim: Claim) -> CompleteOutcome:
