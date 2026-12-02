@@ -1,4 +1,4 @@
-"""Crawl job id: stored once at task creation (first admitting job wins), kept across every retry path."""
+"""Crawl job id: set once at task creation (first admitting job wins), kept across retries."""
 
 from __future__ import annotations
 
@@ -65,7 +65,8 @@ def test_tasks_of_different_jobs_are_distinguishable_and_their_correlations_stay
     assert all(c is not None for c in claims)
     jobs = [c.crawl_job_id for c in claims if c is not None]
     assert sorted(map(str, jobs)) == sorted(map(str, [a, a, b]))
-    assert len({c.correlation_id for c in claims if c is not None}) == 3  # one per task, not per job
+    correlations = {c.correlation_id for c in claims if c is not None}
+    assert len(correlations) == 3  # one per task, not per job
 
 
 def test_a_task_admitted_without_a_job_and_a_legacy_task_claim_with_none(
