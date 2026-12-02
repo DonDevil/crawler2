@@ -13,7 +13,7 @@ reads Scylla directly). Author: Dhanush-Crawler-Node session, 2026-12-02.
   review status) and `ops:admin` (the guarded sandbox reset only; added 2026-12-02). Tokens come from `crawler2-ops token`; only SHA-256 hashes are stored, in a 0600 file. TLS is required off-loopback; the service uses its own least-privilege Scylla `reader` role (plus the
   `app` role only for the review-status writer) and its own Redis ACL user. It must not reuse the worker credentials.
 * Every response carries `request_id`; every mutating call is idempotent and recorded as an event (who, what, when).
-* Identifiers follow the correlation model: `crawl_job_id` (campaign, **not yet propagated, see gaps**), `task_id`,
+* Identifiers follow the correlation model: `crawl_job_id` (campaign; propagated since V014, with the many-to-many job-to-URL association of V015), `task_id`,
   `correlation_id` (logical task lifecycle), `attempt_id` (one execution), `event_id`, `causation_id`.
 
 ## Surface

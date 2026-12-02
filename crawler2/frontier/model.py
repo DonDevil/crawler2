@@ -79,9 +79,10 @@ class Admission:
     """Lifecycle id of the logical task, kept across retries; ``None`` = a new one is minted when
     the task is created. Ignored when the task already exists (a duplicate never replaces it)."""
     crawl_job_id: CrawlJobId | None = None
-    """The crawl job (operator-initiated run) that first admitted the task; ``None`` = none. Like
-    ``correlation_id`` it is written only when the task is created: a later admission by another job
-    never re-tags it, and retries keep it."""
+    """The crawl job (operator-initiated run) that created the task, its owner; ``None`` = none.
+    Like ``correlation_id`` it is written only when the task is created: a later admission by
+    another job never re-tags the task (that job is recorded in the V015 job-to-URL association
+    instead), and retries keep it."""
 
     def __post_init__(self) -> None:
         if not MIN_PRIORITY <= self.priority <= MAX_PRIORITY:
@@ -119,6 +120,8 @@ class AdmitResult:
     outcome: AdmitOutcome
     existing_state: str | None = None
     """For MERGED/DUPLICATE: the state of the task that already existed."""
+    existing_job: CrawlJobId | None = None
+    """For MERGED/DUPLICATE: the job that owns that task (``None`` = it has none)."""
 
     @property
     def accepted(self) -> bool:

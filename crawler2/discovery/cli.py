@@ -85,6 +85,7 @@ def build(settings: Settings) -> Context:
         metrics=metrics,
         advisor=_source_advisor(settings, storage, metrics),
         prioritizer=_feedback_prioritizer(settings, storage, metrics),
+        job_urls=storage.crawl_job_urls,
     )
     scope = Scope(storage.discovery, refresh_s=settings.discovery.scope_refresh_s)
     return Context(settings, identity, storage, redis, holder, admitter, scope, metrics)

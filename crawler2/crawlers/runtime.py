@@ -16,9 +16,10 @@ import time
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
+from typing import Any, Protocol
 
 import psutil
-from antipiracy_contracts.ids import DomainId
+from antipiracy_contracts.ids import CrawlJobId, DomainId
 from antipiracy_contracts.models.web import FetchCapability, UrlRef
 
 from crawler2.core.configuration import ExecutionQueue
@@ -45,7 +46,9 @@ from crawler2.frontier import (
     FrontierUnavailableError,
     run_with_heartbeat,
 )
+from crawler2.frontier.model import CompleteOutcome, FailOutcome
 from crawler2.storage.errors import StorageError
+from crawler2.storage.scylla.crawl_job_urls import JobUrlState
 
 _log = get_logger("crawlers.runtime")
 _RSS_CHECK_EVERY = 25
@@ -111,6 +114,14 @@ class RuntimeStats:
     report_failures: int = 0
 
 
+class JobOutcomeSink(Protocol):
+    """The part of the job-to-URL store the runtime uses (``ScyllaCrawlJobUrlRepository``)."""
+
+    def record_outcome(self, crawl_job_id: CrawlJobId, **kwargs: Any) -> None: ...
+
+    def resolve_joined(self, owner_job: CrawlJobId, **kwargs: Any) -> int: ...
+
+
 class WorkerRuntime:
     def __init__(
         self,
@@ -125,7 +136,9 @@ class WorkerRuntime:
         max_memory_mb: int,
         recover_every_s: float = 30.0,
         backoff: DomainBackoff | None = None,
+        job_urls: JobOutcomeSink | None = None,
     ) -> None:
+        self._job_urls = job_urls
         self._backoff = backoff
         self._frontier = frontier
         self._queue = queue
@@ -320,7 +333,9 @@ class WorkerRuntime:
         if decision.consumes_attempt:
             decision = await self._record(claim, result, decision, started_wall, finished_wall)
         self._observe(claim, result, decision, time.monotonic() - started)
-        await self._report(claim, decision, _next_context(claim, result))
+        reported = await self._report(claim, decision, _next_context(claim, result))
+        if reported is not None:
+            await self._record_job_outcome(claim, reported)
         self._done += 1
         if self._done % _RSS_CHECK_EVERY == 0:
             rss_mb = psutil.Process().memory_info().rss / 2**20
@@ -423,7 +438,10 @@ class WorkerRuntime:
             seconds=round(elapsed, 3),
         )
 
-    async def _report(self, claim: Claim, decision: Decision, context: str | None = None) -> None:
+    async def _report(
+        self, claim: Claim, decision: Decision, context: str | None = None
+    ) -> JobUrlState | None:
+        """Report to the frontier; return the job outcome it implies (None = none)."""
         deadline = time.monotonic() + self._frontier.lease_ttl_s
         while True:
             try:
@@ -444,14 +462,53 @@ class WorkerRuntime:
                     # The lease lapses; recovery reschedules the task (P3 §19).
                     self.stats.report_failures += 1
                     _log.error("report_abandoned", pool=self._pool, error=str(exc)[:200])
-                    return
+                    return None
                 await asyncio.sleep(self._s.report_retry_s)
                 continue
             result = getattr(outcome, "outcome", outcome)  # FailResult/DeferResult or enum
             key = f"{decision.operation.value}:{getattr(result, 'value', result)}"
             self.stats.reports[key] = self.stats.reports.get(key, 0) + 1
             self._metrics.operations.labels(self._pool, decision.operation.value).inc()
+            if decision.operation is Operation.COMPLETE and result is CompleteOutcome.COMPLETED:
+                return JobUrlState.SUCCEEDED
+            if decision.operation is Operation.FAIL:
+                if result is FailOutcome.EXHAUSTED:
+                    return JobUrlState.FAILED
+                if result is FailOutcome.RETRY_SCHEDULED:
+                    return JobUrlState.RETRYING
+            return None
+
+    async def _record_job_outcome(self, claim: Claim, state: JobUrlState) -> None:
+        """The owner job's outcome, then the same outcome for jobs that joined its task.
+
+        Best effort: the task is already reported, and the attempt row carries the job id, so a lost
+        write here loses only the job-level summary, never crawl data. It is logged, not retried.
+        """
+        if self._job_urls is None or claim.crawl_job_id is None:
             return
+        ref = UrlRef.of(claim.url)
+        at = datetime.now(UTC)
+        try:
+            await asyncio.to_thread(
+                self._job_urls.record_outcome,
+                claim.crawl_job_id,
+                url_id=claim.url_id,
+                url=claim.url,
+                domain_id=ref.domain_id,
+                state=state,
+                at=at,
+                task_id=claim.key,
+            )
+            if state is not JobUrlState.RETRYING:
+                await asyncio.to_thread(
+                    self._job_urls.resolve_joined,
+                    claim.crawl_job_id,
+                    url_id=claim.url_id,
+                    state=state,
+                    at=at,
+                )
+        except StorageError as exc:
+            _log.warning("job_outcome_failed", pool=self._pool, error=str(exc)[:200])
 
 
 def _next_context(claim: Claim, result: FetchResult) -> str | None:

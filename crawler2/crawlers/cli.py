@@ -140,6 +140,7 @@ async def run_pool(
         metrics=metrics,
         max_memory_mb=settings.limits.max_memory_mb,
         recover_every_s=settings.workers.recover_every_s,
+        job_urls=storage.crawl_job_urls if storage is not None else None,
         backoff=(
             DomainBackoff(settings.workers.rate_limit_backoff)
             if settings.workers.rate_limit_backoff.enabled

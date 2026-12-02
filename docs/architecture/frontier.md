@@ -69,6 +69,16 @@ Every call is one Lua script on Redis `TIME`; every Redis failure raises
   `stats().counters` shows refused admissions.
 - `audit()` scans the whole namespace; use it offline or in tests.
 
+## Crawl jobs: task owner vs job-to-URL association
+
+A task carries one `job` field, its **owner**: the job that created it (written only at creation, kept across retries,
+leases and recovery). `admit` replies `{outcome, existing_state, existing_job}`, so a producer whose admission was merged
+or a duplicate learns whose task covers the URL. The frontier never re-tags a task and never makes one task per job: global
+deduplication stays "one active task per URL (or per URL + context)". Which jobs met a URL, and how each fared, lives in
+Scylla (`crawl_job_urls`, `crawl_jobs_by_url`, V015) and is written by the admitter and the worker runtime, not by Lua.
+Once a task completes it is deleted, so a later job admits a fresh task of its own (a re-crawl) subject to the revisit
+window. Details and decisions: `docs/phases/current-phase-5-crawler-scylla-readiness/correlation-ids-audit.md` section 10.
+
 ## Per-task context (strict navigation)
 
 Policy semantics are in [strict-navigation.md](strict-navigation.md); this is the frontier mechanics.

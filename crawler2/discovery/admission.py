@@ -65,6 +65,7 @@ from crawler2.storage.repositories import (
     ScopeSite,
     UrlAdmissionState,
 )
+from crawler2.storage.scylla.crawl_job_urls import JobUrlState
 from crawler2.storage.scylla.review_candidates import ReviewCandidate
 
 _log = get_logger("discovery.admission")
@@ -93,6 +94,23 @@ class Outcome(StrEnum):
     REDIRECT_BLOCKED = "redirect_blocked"
     SOURCE_DEFERRED = "source_deferred"
     """P7: the host is in a negative state and no probe is due (not a filter decision)."""
+
+
+class JobUrlSink(Protocol):
+    """The job-to-URL association store, as the admitter uses it."""
+
+    def associate(
+        self,
+        crawl_job_id: CrawlJobId,
+        *,
+        url_id: UrlId,
+        url: str,
+        domain_id: Any,
+        state: JobUrlState,
+        at: datetime,
+        task_id: str | None = None,
+        shared_with_job: CrawlJobId | None = None,
+    ) -> bool: ...
 
 
 class Prioritizer(Protocol):
@@ -164,7 +182,9 @@ class Admitter:
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
         advisor: SourceAdvisor | None = None,
         prioritizer: Prioritizer | None = None,
+        job_urls: JobUrlSink | None = None,
     ) -> None:
+        self._job_urls = job_urls
         self._frontier = frontier
         self._advisor = advisor
         self._prioritizer = prioritizer
@@ -213,6 +233,7 @@ class Admitter:
         }
         states = self._repo.admission_states(sorted({k[0] for k in unique}))
         outcomes: dict[UrlId, Outcome] = {}
+        assoc: list[tuple[Candidate, JobUrlState, CrawlJobId | None]] = []
         rows: list[FilterDecisionRow] = []
         admissions: list[tuple[Candidate, Decision, Admission]] = []
         for (url_id, _), cand in unique.items():
@@ -227,12 +248,14 @@ class Admitter:
             state = states.get(url_id)
             if decision.action is Action.BLOCK:
                 self._set(outcomes, cand, Outcome.BLOCKED)
+                assoc.append((cand, JobUrlState.BLOCKED, None))
                 if _changed(state, decision):
                     rows.append(self._row(cand, decision, Outcome.BLOCKED, now, observation_id))
                 continue
             last = state.last_admitted_at if state else None
             if cand.context is None and last is not None and (now - last).total_seconds() < revisit:
                 self._set(outcomes, cand, Outcome.RECENT)
+                assoc.append((cand, JobUrlState.SKIPPED_RECENT, None))
                 continue
             queue = ExecutionQueue.TOR if inp.host.endswith(".onion") else ExecutionQueue.HTTP
             informed = False
@@ -241,6 +264,7 @@ class Admitter:
                 informed = advice.fallback is None
                 if not advice.admit:
                     self._set(outcomes, cand, Outcome.SOURCE_DEFERRED)
+                    assoc.append((cand, JobUrlState.SOURCE_DEFERRED, None))
                     _log.debug(
                         "source_deferred",
                         url=cand.url.url,
@@ -279,8 +303,13 @@ class Admitter:
         for (cand, decision, admission), result in zip(admissions, results, strict=True):
             if not result.accepted:
                 self._set(outcomes, cand, Outcome.REJECTED_FULL)
+                assoc.append((cand, JobUrlState.REJECTED_FULL, None))
                 continue
             outcome = Outcome.ADMITTED if result.outcome in _NEW else Outcome.MERGED
+            if outcome is Outcome.ADMITTED or result.existing_job == crawl_job_id:
+                assoc.append((cand, JobUrlState.QUEUED, None))  # this job owns the task
+            else:  # another job's (or an untagged) active task already covers the URL
+                assoc.append((cand, JobUrlState.JOINED, result.existing_job))
             self._set(outcomes, cand, outcome)
             if cand.context is None:  # per-URL revisit state is for ordinary tasks only
                 admitted.append(
@@ -289,11 +318,41 @@ class Admitter:
                     )
                 )
             rows.append(self._row(cand, decision, outcome, now, observation_id))
+        self._associate(crawl_job_id, assoc, now)
         if rows:
             self._repo.record_decisions(rows, ttl_s=self._ttl)
         if admitted:
             self._repo.mark_admitted(admitted)
         return outcomes
+
+    def _associate(
+        self,
+        crawl_job_id: CrawlJobId | None,
+        assoc: list[tuple[Candidate, JobUrlState, CrawlJobId | None]],
+        now: datetime,
+    ) -> None:
+        """Record every job-tagged candidate against the job, whatever admission decided.
+
+        Global deduplication (one active task per URL) and the revisit window decide whether a task
+        is created; they never decide whether the job met the URL. Idempotent, so a retried batch
+        (the handler re-runs after a failure here) repeats nothing. A storage error propagates like
+        the other durable admission writes.
+        """
+        if crawl_job_id is None or self._job_urls is None:
+            return
+        for cand, state, shared in assoc:
+            self._job_urls.associate(
+                crawl_job_id,
+                url_id=cand.url.url_id,
+                url=cand.url.url,
+                domain_id=cand.url.domain_id,
+                state=state,
+                at=now,
+                task_id=cand.context.task_id(str(cand.url.url_id))
+                if cand.context
+                else str(cand.url.url_id),
+                shared_with_job=shared,
+            )
 
     def _source_advice(self, url: UrlRef, now: datetime) -> SourceAdvice:
         """P7 is optional: any failure is today's behaviour (admit on http)."""
