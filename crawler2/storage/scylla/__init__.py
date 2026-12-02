@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from crawler2.core.configuration import ScyllaSettings
+from crawler2.storage.scylla.crawl_jobs import ScyllaCrawlJobRepository
 from crawler2.storage.scylla.evidence import ScyllaEvidenceRepository
 from crawler2.storage.scylla.filtering import (
     ScyllaDiscoveryRepository,
@@ -45,6 +46,7 @@ class ScyllaStorage:
     discovery: ScyllaDiscoveryRepository
     navigation: ScyllaNavigationRepository
     review_candidates: ScyllaReviewCandidateRepository
+    crawl_jobs: ScyllaCrawlJobRepository
 
     @classmethod
     def open(
@@ -78,6 +80,7 @@ class ScyllaStorage:
             discovery=ScyllaDiscoveryRepository(session),
             navigation=ScyllaNavigationRepository(session),
             review_candidates=ScyllaReviewCandidateRepository(session),
+            crawl_jobs=ScyllaCrawlJobRepository(session),
         )
 
     def close(self) -> None:

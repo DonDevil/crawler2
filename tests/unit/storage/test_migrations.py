@@ -38,6 +38,8 @@ EXPECTED_TABLES = {
     "review_candidates": "R1 (V011, durable review leads)",
     "review_candidate_sightings": "R2 (V011, sighting history, 180-day TTL)",
     "attempts_by_correlation": "A1 (V012, attempts of one task, 30-day TTL)",
+    "attempts_by_crawl_job": "A2 (V014, attempts of one crawl job per UTC day, 30-day TTL)",
+    "crawl_jobs": "J1 (V014, registry of operator runs, no TTL)",
     "targets": "P2",
     "matches_by_content": "P3",
     "matches_by_target": "P4",

@@ -36,6 +36,7 @@ from antipiracy_contracts.events.web import (
 from antipiracy_contracts.ids import (
     ContentId,
     CorrelationId,
+    CrawlJobId,
     DomainId,
     EventId,
     EvidenceId,
@@ -370,9 +371,17 @@ class FetchAttemptRepository(Protocol):
         event: EventEnvelope[FetchCompleted] | None = None,
         correlation_id: CorrelationId | None = None,
         attempt_number: int | None = None,
+        crawl_job_id: CrawlJobId | None = None,
     ) -> None:
         """``correlation_id``/``attempt_number`` (V012) are optional: without a correlation id the
-        attempt is stored as before and is not indexed by task."""
+        attempt is stored as before and is not indexed by task. ``crawl_job_id`` (V014) likewise:
+        without one the attempt is stored as before and is not indexed by job (never invented)."""
+        ...
+
+    def for_crawl_job(
+        self, crawl_job_id: CrawlJobId, day: datetime, *, limit: int = 500
+    ) -> list[AttemptByCorrelation]:
+        """STRONG. One UTC day of a job's attempts, newest first; 30-day TTL (V014)."""
         ...
 
     def get(self, fetch_attempt_id: FetchAttemptId) -> FetchAttempt | None: ...
@@ -389,6 +398,40 @@ class FetchAttemptRepository(Protocol):
 
     def for_domain_day(self, domain_id: DomainId, day: datetime) -> list[FetchAttemptSummary]:
         """EC. All attempts of one UTC day, newest first."""
+        ...
+
+
+@dataclass(frozen=True, slots=True)
+class CrawlJob:
+    """One operator-initiated run that admits URLs (V014). Holds no secrets or URLs."""
+
+    crawl_job_id: CrawlJobId
+    kind: str
+    source: str
+    label: str | None
+    started_at: datetime
+    finished_at: datetime | None  # None = unknown, never "running"
+
+
+class CrawlJobRepository(Protocol):
+    def register(
+        self,
+        crawl_job_id: CrawlJobId,
+        *,
+        kind: str,
+        source: str,
+        label: str | None,
+        started_at: datetime,
+    ) -> None:
+        """Idempotent: re-registering rewrites the same cells; ``finished_at`` is untouched."""
+        ...
+
+    def finish(self, crawl_job_id: CrawlJobId, *, finished_at: datetime) -> None: ...
+
+    def get(self, crawl_job_id: CrawlJobId) -> CrawlJob | None: ...
+
+    def get_many(self, crawl_job_ids: Sequence[CrawlJobId]) -> list[CrawlJob]:
+        """Known jobs among the given ids (deliberately no unbounded "list all jobs" scan)."""
         ...
 
 

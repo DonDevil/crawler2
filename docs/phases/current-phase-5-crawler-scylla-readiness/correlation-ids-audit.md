@@ -121,7 +121,7 @@ Everything in sections 1–7 that concerns storage was checked against the code 
 **Tests NitKit will add with V012:** migration registry and the upgrade-path test; the migrator re-run tolerance (unit); two attempts of one task listed in order by `attempts_by_correlation`; legacy rows read back with null new columns; the
 `correlation_uuid` round trip; review-candidate sightings of two attempts of one task (same correlation, different `attempt_id`, both kept).
 
-## 9. `crawl_job_id` design (step 2; PROPOSAL 2026-12-02, awaiting schema-owner review; nothing implemented)
+## 9. `crawl_job_id` design (step 2; schema-owner review done 2026-12-02: envelope field first-class, day bucket agreed; crawler side and V014 storage implemented, repository wiring in the crawler pending)
 
 **Semantics.** A crawl job is **one operator-initiated run that admits URLs**: one `crawler2-discover seeds` run, one `search` run (each `--every` repetition is a new job), or one future API-started run. It is a *grouping above tasks*, nothing else:
 `crawl_job_id` (campaign) ⊃ `task_id`/`correlation_id` (one task lifecycle) ⊃ `attempt_id` (one execution). Not a new correlation for events and not a replacement for any of them.

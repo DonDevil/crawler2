@@ -29,6 +29,7 @@ EXPECTED_TTL = {
     "navigation_blocked_by_domain_v2": TTL_90D,
     "review_candidate_sightings": TTL_180D,
     "attempts_by_correlation": TTL_30D,
+    "attempts_by_crawl_job": TTL_30D,
 }
 # One row per key, overwritten in place; the TTL only expires abandoned keys. TWCS
 # would keep the overwritten cells of every window, so these stay size-tiered.

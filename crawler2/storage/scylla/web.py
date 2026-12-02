@@ -20,6 +20,7 @@ from antipiracy_contracts.events import EventEnvelope, EventPayload
 from antipiracy_contracts.events.web import FetchCompleted, PageObserved, UrlsDiscovered
 from antipiracy_contracts.ids import (
     CorrelationId,
+    CrawlJobId,
     DomainId,
     FetchAttemptId,
     ObservationId,
@@ -97,7 +98,16 @@ def write_authoritative[P: EventPayload](
 
 _FA_INSERT = (
     "INSERT INTO {ks}.fetch_attempts (fetch_attempt_id, url_id, domain_id, finished_at, doc, "
-    "correlation_id, attempt_number) VALUES (?, ?, ?, ?, ?, ?, ?)"
+    "correlation_id, attempt_number, crawl_job_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+)
+_FA_BY_JOB = (
+    "INSERT INTO {ks}.attempts_by_crawl_job (crawl_job_id, day, started_at, fetch_attempt_id, "
+    "url_id, domain_id, correlation_id, attempt_number, outcome, finished_at) "
+    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+)
+_FA_JOB_LIST = (
+    "SELECT fetch_attempt_id, url_id, started_at, finished_at, attempt_number, outcome "
+    "FROM {ks}.attempts_by_crawl_job WHERE crawl_job_id = ? AND day = ? LIMIT ?"
 )
 _FA_BY_CORR = (
     "INSERT INTO {ks}.attempts_by_correlation (correlation_id, started_at, fetch_attempt_id, "
@@ -151,12 +161,14 @@ class ScyllaFetchAttemptRepository:
         event: EventEnvelope[FetchCompleted] | None = None,
         correlation_id: CorrelationId | None = None,
         attempt_number: int | None = None,
+        crawl_job_id: CrawlJobId | None = None,
     ) -> None:
         require_payload(event, lambda p: p.attempt == attempt, "fetch attempt")
         if attempt_number is not None and attempt_number < 1:
             raise InvalidRecordError(f"attempt_number must be >= 1: {attempt_number}")
         url = attempt.requested
         corr = correlation_id.uuid if correlation_id is not None else None
+        job = crawl_job_id.uuid if crawl_job_id is not None else None
         auth = self._s.bind(
             _FA_INSERT,
             AUTH,
@@ -168,6 +180,7 @@ class ScyllaFetchAttemptRepository:
                 attempt.model_dump_json(),
                 corr,
                 attempt_number,
+                job,
             ),
         )
         write_authoritative(self._s, self._outbox, [auth], event)
@@ -218,7 +231,45 @@ class ScyllaFetchAttemptRepository:
                     ),
                 )
             )
+        if job is not None:  # V014: index the attempt by its crawl job (derived, idempotent)
+            derived.append(
+                self._s.bind(
+                    _FA_BY_JOB,
+                    DERIVED,
+                    (
+                        job,
+                        day_bucket(attempt.started_at),
+                        attempt.started_at,
+                        attempt.fetch_attempt_id.uuid,
+                        url.url_id.uuid,
+                        url.domain_id.uuid,
+                        corr,
+                        attempt_number,
+                        attempt.outcome.value,
+                        attempt.finished_at,
+                    ),
+                )
+            )
         self._s.execute_all(derived)
+
+    def for_crawl_job(
+        self, crawl_job_id: CrawlJobId, day: datetime, *, limit: int = 500
+    ) -> list[AttemptByCorrelation]:
+        """STRONG. One UTC day of a job's attempts, newest first; 30-day TTL (V014)."""
+        rows = self._s.execute(
+            self._s.bind(_FA_JOB_LIST, STRONG, (crawl_job_id.uuid, day_bucket(day), limit))
+        )
+        return [
+            AttemptByCorrelation(
+                fetch_attempt_id=FetchAttemptId.from_uuid(r.fetch_attempt_id),
+                url_id=UrlId.from_uuid(r.url_id),
+                started_at=utc(r.started_at),
+                finished_at=utc(r.finished_at),
+                attempt_number=r.attempt_number,
+                outcome=FetchOutcome(r.outcome),
+            )
+            for r in rows
+        ]
 
     def for_correlation(
         self, correlation_id: CorrelationId, *, limit: int = 50

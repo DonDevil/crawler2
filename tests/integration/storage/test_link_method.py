@@ -70,7 +70,7 @@ def test_a_half_applied_v013_can_be_rerun(settings: Settings) -> None:
         )
         assert upto12.migrate() == tuple(range(1, 13))
         session.execute_raw(f"ALTER TABLE {ks}.links_by_page_version ADD (method text)")
-        assert full.migrate() == (13,)
+        assert full.migrate()[:1] == (13,)  # later migrations follow in the same run
         assert full.status().up_to_date
     finally:
         session.execute_raw(f"DROP KEYSPACE IF EXISTS {ks}")

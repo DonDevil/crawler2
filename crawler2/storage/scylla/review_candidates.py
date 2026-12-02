@@ -59,7 +59,7 @@ _LATEST_COLS = (
     "link_id, candidate_url, origin_page_url, candidate_domain, link_kind, strict_mode, "
     "classification_confidence, classification_reasons, anchor_text, source_url_id, "
     "page_observation_id, page_version_id, correlation_id, causation_id, last_seen, "
-    "attempt_id, attempt_number"
+    "attempt_id, attempt_number, crawl_job_id"
 )
 _PUT_LATEST = (
     f"INSERT INTO {{ks}}.review_candidates ({_STATE_KEY}, {_LATEST_COLS}) "
@@ -76,7 +76,7 @@ _PUT_STATUS = (
 _SIGHTING_COLS = (
     "candidate_id, seen_at, sighting_id, origin_domain, link_id, strict_mode, "
     "classification_confidence, classification_reasons, source_url_id, page_observation_id, "
-    "page_version_id, correlation_id, causation_id, attempt_id, attempt_number"
+    "page_version_id, correlation_id, causation_id, attempt_id, attempt_number, crawl_job_id"
 )
 _PUT_SIGHTING = (
     f"INSERT INTO {{ks}}.review_candidate_sightings ({_SIGHTING_COLS}) "
@@ -109,6 +109,7 @@ class ReviewCandidate:
     causation_id: str | None = None
     attempt_id: uuid.UUID | None = None
     attempt_number: int | None = None
+    crawl_job_id: uuid.UUID | None = None
 
     @property
     def candidate_id(self) -> uuid.UUID:
@@ -209,6 +210,7 @@ class ReviewCandidateRow:
     last_seen: datetime | None
     attempt_id: uuid.UUID | None = None
     attempt_number: int | None = None
+    crawl_job_id: uuid.UUID | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -227,6 +229,7 @@ class SightingRow:
     causation_id: str | None
     attempt_id: uuid.UUID | None = None
     attempt_number: int | None = None
+    crawl_job_id: uuid.UUID | None = None
 
 
 def _state_row(r: Any) -> ReviewCandidateRow:
@@ -252,6 +255,7 @@ def _state_row(r: Any) -> ReviewCandidateRow:
         last_seen=utc(r.last_seen) if r.last_seen else None,
         attempt_id=r.attempt_id,
         attempt_number=r.attempt_number,
+        crawl_job_id=r.crawl_job_id,
     )
 
 
@@ -271,6 +275,7 @@ def _sighting_row(r: Any) -> SightingRow:
         causation_id=r.causation_id,
         attempt_id=r.attempt_id,
         attempt_number=r.attempt_number,
+        crawl_job_id=r.crawl_job_id,
     )
 
 
@@ -314,6 +319,7 @@ class ScyllaReviewCandidateRepository:
             seen,
             candidate.attempt_id,
             candidate.attempt_number,
+            candidate.crawl_job_id,
         )
         statements = [
             s.bind(_PUT_LATEST, AUTH, (*key, *latest, latest_wins(seen))),
@@ -338,6 +344,7 @@ class ScyllaReviewCandidateRepository:
                     candidate.causation_id,
                     candidate.attempt_id,
                     candidate.attempt_number,
+                    candidate.crawl_job_id,
                 ),
             ),
         ]
