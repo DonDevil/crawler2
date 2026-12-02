@@ -2,7 +2,7 @@
 --
 -- Contract: docs/phases/current-phase-5-crawler-scylla-readiness/correlation-ids-audit.md section 9. A crawl job is ONE operator-initiated run
 -- that admits URLs (a seeds run, a search run, a future API-started run). It groups tasks: crawl_job_id > task_id/correlation_id > attempt_id.
--- Minted once at the origin command; children inherit; the first admitting job owns the TASK (V015 adds the many-to-many job-to-URL association); absent = NULL (never invented). Every new column is
+-- Minted once at the origin command; children inherit; the first admitting job wins; absent = NULL (never invented). Every new column is
 -- nullable and old rows stay null; nothing reads or writes them until the crawler passes the value.
 --
 -- attempts_by_crawl_job: "everything one job did", one row per fetch attempt. The (crawl_job_id, day) partition bounds a large job to one UTC

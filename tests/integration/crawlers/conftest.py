@@ -71,6 +71,9 @@ class MemoryRecorder:
         *,
         started_at: datetime,
         finished_at: datetime,
+        correlation_id: Any = None,
+        attempt_number: int | None = None,
+        crawl_job_id: Any = None,
     ) -> FetchAttempt | None:
         if self.fail_with is not None:
             raise self.fail_with
