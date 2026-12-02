@@ -34,7 +34,7 @@ from typing import Any, Final, Protocol
 
 from antipiracy_contracts.events import EventEnvelope
 from antipiracy_contracts.events.web import UrlsDiscovered
-from antipiracy_contracts.ids import CorrelationId, ObservationId, UrlId
+from antipiracy_contracts.ids import CorrelationId, CrawlJobId, ObservationId, UrlId
 from antipiracy_contracts.models.web import LinkRelation, UrlRef
 
 from crawler2.core.configuration import DiscoverySettings, ExecutionQueue
@@ -199,6 +199,7 @@ class Admitter:
         *,
         observation_id: ObservationId | None = None,
         revisit_after_s: float | None = None,
+        crawl_job_id: CrawlJobId | None = None,
     ) -> dict[UrlId, Outcome]:
         """Decide and admit; the outcome per URL. Deterministic order (by url_id)."""
         now = self._clock()
@@ -269,6 +270,7 @@ class Admitter:
                         priority=priority,
                         reason=REASON[cand.origin.value],
                         context=cand.context,
+                        crawl_job_id=crawl_job_id,
                     ),
                 )
             )
@@ -429,7 +431,11 @@ class LinkAdmissionService:
             candidates.append(
                 Candidate(link.target, origin, relation=link.relation, source_url=source.url)
             )
-        self._admitter.admit(candidates, observation_id=payload.page_observation_id)
+        self._admitter.admit(
+            candidates,
+            observation_id=payload.page_observation_id,
+            crawl_job_id=envelope.crawl_job_id,
+        )
         self._event("admitted")
 
     def _handle_strict(self, envelope: EventEnvelope[UrlsDiscovered]) -> None:
@@ -475,7 +481,11 @@ class LinkAdmissionService:
             else:
                 self._block_link(policy, source.url, target, host, cls.kind, src_host)
         if candidates:
-            self._admitter.admit(candidates, observation_id=payload.page_observation_id)
+            self._admitter.admit(
+                candidates,
+                observation_id=payload.page_observation_id,
+                crawl_job_id=envelope.crawl_job_id,
+            )
         # Persist leads after admission so a storage outage never delays frontier work; a
         # StorageUnavailableError propagates, the event is redelivered and everything is idempotent.
         self._persist_review_leads(envelope, leads)

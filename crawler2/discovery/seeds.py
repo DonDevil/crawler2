@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
+from antipiracy_contracts.ids import CrawlJobId
 from antipiracy_contracts.models.web import UrlRef
 from antipiracy_contracts.urls import InvalidUrlError
 
@@ -74,6 +75,7 @@ def load_seeds(
     scope: Scope,
     repo: DiscoveryRepository,
     clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+    crawl_job_id: CrawlJobId | None = None,
 ) -> SeedReport:
     """Record provenance (F9), root the seed sites (F11) and admit every valid seed."""
     raw = path.read_bytes()
@@ -117,6 +119,7 @@ def load_seeds(
     outcomes = admitter.admit(
         [Candidate(r.url, Origin.SEED) for r in records],
         revisit_after_s=0.0,
+        crawl_job_id=crawl_job_id,
     )
     report.outcomes = dict(sorted(Counter(o.value for o in outcomes.values()).items()))
     return report

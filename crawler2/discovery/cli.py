@@ -22,6 +22,7 @@ from typing import Any
 
 from antipiracy_contracts.events import ContractError
 from antipiracy_contracts.events.web import UrlsDiscovered
+from antipiracy_contracts.ids import CrawlJobId
 from antipiracy_contracts.models.web import UrlRef
 from pydantic import ValidationError
 
@@ -246,6 +247,7 @@ def cmd_seeds(args: Any, settings: Settings) -> int:
     meta = dict(item.split("=", 1) for item in args.meta)
 
     def run() -> None:
+        job = CrawlJobId.new()  # one run = one crawl job (an --every repetition is a new job)
         report = load_seeds(
             Path(args.file),
             source=args.source,
@@ -253,8 +255,9 @@ def cmd_seeds(args: Any, settings: Settings) -> int:
             admitter=ctx.admitter,
             scope=ctx.scope,
             repo=ctx.storage.discovery,
+            crawl_job_id=job,
         )
-        print(json.dumps(asdict(report), sort_keys=True), flush=True)
+        print(json.dumps(asdict(report) | {"crawl_job_id": str(job)}, sort_keys=True), flush=True)
 
     return _repeat(args.every, run)
 
@@ -277,8 +280,9 @@ def cmd_search(args: Any, settings: Settings) -> int:
     )
 
     def run() -> None:
-        for report in runner.run(queries):
-            doc = asdict(report) | {"query_file_sha256": digest}
+        job = CrawlJobId.new()  # one run = one crawl job (an --every repetition is a new job)
+        for report in runner.run(queries, crawl_job_id=job):
+            doc = asdict(report) | {"query_file_sha256": digest, "crawl_job_id": str(job)}
             print(json.dumps(doc, sort_keys=True), flush=True)
 
     return _repeat(args.every, run)

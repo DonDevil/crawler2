@@ -585,6 +585,7 @@ class Resolver:
             producer=self._producer,
             occurred_at=discovered.occurred_at,
             correlation_id=discovered.correlation_id,
+            crawl_job_id=discovered.crawl_job_id,
             causation_id=discovered.event_id,
         )
 

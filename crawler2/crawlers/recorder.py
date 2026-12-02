@@ -20,6 +20,7 @@ from antipiracy_contracts.events import new_event
 from antipiracy_contracts.events.web import FetchCompleted, PageObserved
 from antipiracy_contracts.ids import (
     CorrelationId,
+    CrawlJobId,
     FetchAttemptId,
     ObservationId,
     PageVersionId,
@@ -97,6 +98,7 @@ class Recorder(Protocol):
         finished_at: datetime,
         correlation_id: CorrelationId | None = None,
         attempt_number: int | None = None,
+        crawl_job_id: CrawlJobId | None = None,
     ) -> FetchAttempt | None: ...
 
 
@@ -207,6 +209,7 @@ class StorageRecorder:
         finished_at: datetime,
         correlation_id: CorrelationId | None = None,
         attempt_number: int | None = None,
+        crawl_job_id: CrawlJobId | None = None,
     ) -> FetchAttempt | None:
         attempt = project_attempt(
             requested, result, worker=self._worker, started_at=started_at, finished_at=finished_at
@@ -223,7 +226,7 @@ class StorageRecorder:
             and attempt.http_status is not None
             and result.outcome is not Outcome.NOT_MODIFIED
         ):
-            observation_id = self._observe(attempt, result, correlation)
+            observation_id = self._observe(attempt, result, correlation, crawl_job_id)
             self._record_interceptions(observation_id, result, finished_at)
         self._attempts.record(
             attempt,
@@ -232,6 +235,7 @@ class StorageRecorder:
                 producer=self._producer,
                 occurred_at=finished_at,
                 correlation_id=correlation,
+                crawl_job_id=crawl_job_id,
             ),
             correlation_id=correlation,
             attempt_number=attempt_number,
@@ -288,7 +292,11 @@ class StorageRecorder:
             _log.warning("interception_summary_not_recorded", observation=str(observation_id))
 
     def _observe(
-        self, attempt: FetchAttempt, result: FetchResult, correlation: CorrelationId
+        self,
+        attempt: FetchAttempt,
+        result: FetchResult,
+        correlation: CorrelationId,
+        crawl_job_id: CrawlJobId | None = None,
     ) -> ObservationId:
         assert result.body is not None  # noqa: S101 -- guarded by record()
         assert result.status is not None  # noqa: S101
@@ -319,6 +327,7 @@ class StorageRecorder:
                 producer=self._producer,
                 occurred_at=attempt.finished_at,
                 correlation_id=correlation,
+                crawl_job_id=crawl_job_id,
             ),
         )
         return observation.observation_id

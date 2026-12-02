@@ -283,5 +283,6 @@ class PageIntelligenceService:
             producer=self._producer,
             occurred_at=cause.payload.observation.observed_at,
             correlation_id=cause.correlation_id,
+            crawl_job_id=cause.crawl_job_id,
             causation_id=cause.event_id,
         )
