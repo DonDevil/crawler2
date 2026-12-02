@@ -1,0 +1,10 @@
+status {'depth': 1, 'eligible_domains': 1}
+dead_letters 0
+pause ['http']
+claim_blocked_while_paused True
+resume []
+claim_after_resume True
+denials_during_real_use []
+negative_controls [('FLUSHALL', 'denied'), ('KEYS', 'denied'), ('SCAN', 'denied'), ('CONFIG GET', 'denied'), ('ACL LIST', 'denied'), ('EVALSHA', 'denied'), ('EVAL', 'denied'), ('PUBLISH', 'denied'), ('XADD events stream', 'denied'), ('XRANGE events stream', 'denied'), ('SET fr key', 'denied'), ('HSET other fr hash', 'denied'), ('HDEL other fr hash', 'denied'), ('DEL fr key', 'denied'), ('HSET foreign key', 'denied'), ('HGETALL foreign key', 'denied'), ('UNLINK paused', 'denied')]
+allowed_writes_still_work_after_negatives True
+VERDICT PASS
