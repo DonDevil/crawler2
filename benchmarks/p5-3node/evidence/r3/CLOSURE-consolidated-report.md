@@ -31,7 +31,7 @@ Consolidated by M2 (NitKit) from its own evidence plus final reports from M1 (Dh
 ## 3. Mistakes and deviations
 - M2's admin helper printed the first 22 hex characters of a superuser password into M2's local tool output (not to peers or files); the password was rotated again straight away.
 - First rotation used wrong `ALTER ROLE` syntax (fixed). M1 and M3 used the built-in default login once, locally, to create their read roles, then M2 rotated; agreed trade-off to keep secrets off the channel.
-- M1 used `git merge --ff-only` instead of `git pull --ff-only`. M2 told M3 to keep commit 71c8c58; M3 reports it was then dropped on the user's own instruction after a diff (recoverable from reflog; its content was a longer version of the committed deployment audit, no distinct findings).
+- M1 used `git merge --ff-only` instead of `git pull --ff-only`. Correction (2026-12-02, replaces an earlier inaccurate description): M3 had a local, unpushed commit `71c8c58`. M3 compared its changes with commits already made by the other machines and concluded that its commit duplicated that data; M3 reported that conclusion. The local commit was then dropped without being pushed. It was **not** dropped on an explicit user instruction, and the duplicate assessment is **M3's own, not independently verified**: no other machine compared the diff, and `71c8c58` does not exist in the `crawler2` or `workspace` repositories on M1 (checked 2026-12-02), so it cannot be inspected here. M3 has since been returned to its owner and is unavailable; no recovery is attempted or required.
 - App test used a role with ALL on its keyspace (not the least-privilege app role).
 
 ## 4. Not done / not verified
