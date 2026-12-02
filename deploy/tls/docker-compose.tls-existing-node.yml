@@ -1,0 +1,11 @@
+# Overlay for ENABLING TLS on an EXISTING default-config volume (the live dev node's crawler2_scylla-data).
+# Use LAST, after docker-compose.tls.yml: swaps the options file for scylla-tls-existing-node.yaml
+# (enable_tablets: true), without which the node refuses to start (see docs/phases/p02-storage/scylla-security.md).
+#   docker compose -f docker-compose.yml -f docker-compose.secure.yml -f docker-compose.tls.yml \
+#     -f deploy/tls/docker-compose.tls-existing-node.yml up -d --no-deps scylla
+services:
+  scylla:
+    volumes:
+      - scylla-data:/var/lib/scylla
+      - ./secrets/tls:/etc/scylla/tls:ro
+      - ./deploy/tls/scylla-tls-existing-node.yaml:/etc/scylla/tls.yaml:ro
