@@ -523,6 +523,9 @@ class LinkAdmissionService:
                         causation_id=str(envelope.event_id),
                         attempt_id=attempt_id,
                         attempt_number=attempt_number,
+                        crawl_job_id=(
+                            envelope.crawl_job_id.uuid if envelope.crawl_job_id else None
+                        ),
                     ),
                     observed_at=envelope.occurred_at,
                 )

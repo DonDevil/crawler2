@@ -152,6 +152,7 @@ class NavigationSink(Protocol):
         recorded_at: datetime,
         fetch_attempt_id: FetchAttemptId | None = None,
         correlation_id: CorrelationId | None = None,
+        crawl_job_id: CrawlJobId | None = None,
     ) -> None: ...
 
 
@@ -239,9 +240,12 @@ class StorageRecorder:
             ),
             correlation_id=correlation,
             attempt_number=attempt_number,
+            crawl_job_id=crawl_job_id,
         )
         if self._navigation is not None and result.navigation is not None:
-            self._persist_navigation(result.navigation, attempt, finished_at, correlation)
+            self._persist_navigation(
+                result.navigation, attempt, finished_at, correlation, crawl_job_id
+            )
         return attempt
 
     def _persist_navigation(
@@ -250,6 +254,7 @@ class StorageRecorder:
         attempt: FetchAttempt,
         finished_at: datetime,
         correlation: CorrelationId,
+        crawl_job_id: CrawlJobId | None = None,
     ) -> None:
         """After the attempt is durable. A ``StorageError`` propagates (the runtime defers the
         task without charging the target; the re-fetch is a new attempt with its own time and
@@ -263,6 +268,7 @@ class StorageRecorder:
                 recorded_at=completed_at(record, finished_at),
                 fetch_attempt_id=attempt.fetch_attempt_id,
                 correlation_id=correlation,
+                crawl_job_id=crawl_job_id,
             )
         except InvalidRecordError as exc:
             _log.error(
