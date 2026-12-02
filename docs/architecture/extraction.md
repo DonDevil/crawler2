@@ -114,8 +114,11 @@ re-sights the same content revision and never creates one. What changed is kept 
   that was current at that observation. The key includes the observation id, so a replay rewrites the same row; an identical transition seen
   again in a later observation (A→B→A→B) is a new fact. Rows are never updated or deleted by the crawler.
 * A genuine content change still goes through the revision mechanism; if the title also changed, both are recorded and the change row links
-  to the new revision. The write happens in `PageIntelligenceService` after the sighting (`metadata=` sink), and a failure propagates so the
-  event is redelivered (idempotent). Concurrent consumers of one URL can race on the baseline; the worst case is a duplicate or missing
-  intermediate change row, never a changed revision.
-* Deployment: the extraction worker writes these tables with the application role; V016 must be applied (NitKit) and `crawler2_app`
-  granted MODIFY on both tables before this code reaches a live extraction worker.
+  to the new revision. The write happens in `PageIntelligenceService` after the sighting (`metadata=` sink); a failure propagates so the
+  event is redelivered.
+* Concurrency: the baseline moves by a conditional write (`IF observation_id = <read>`); the loser re-reads and re-decides, an older
+  observation never replaces a newer baseline. The baseline keeps the value it replaced, so a redelivered event for the observation that
+  set it rewrites its change row (crash between the baseline write and the row write is repaired). Residual: if a *later* observation
+  overwrites the baseline before that redelivery, the earlier change row is not recoverable (crash-only window). Values are capped at 1000
+  characters (the extractor already bounds titles to its text limit).
+* Deployment: V016 must be applied (NitKit) before this code reaches a live extraction worker; grants are keyspace-level.

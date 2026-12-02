@@ -1,10 +1,13 @@
 """Page metadata change records (V016): a title-only edit is a metadata change, not a revision.
 
 ``observe`` compares a newly extracted field value with the last observed one for the URL. Equal:
-nothing is written beyond the first-ever baseline. Different: one immutable change row (old, new,
-observed time, observation/page-version provenance, the content revision current at that time) and
-a new baseline. Replaying an observation rewrites the same rows. The content-revision path is never
-touched, so a genuine content change keeps using it unchanged.
+nothing is written beyond the first-ever baseline. Different: the baseline moves by a conditional
+write (``IF observation_id = <read>``; the loser re-reads and re-decides), then one immutable change
+row (old, new, observed time, provenance, the content revision current at that time) is written.
+The baseline stores the value it replaced, so replaying the observation that set it repairs a change
+row lost to a crash between the two writes. The content-revision path is never touched.
+
+Values are capped at ``MAX_VALUE_CHARS``; the extractor already bounds titles (``_TEXT_LIMIT``).
 """
 
 from __future__ import annotations
@@ -18,14 +21,22 @@ from crawler2.storage.scylla.session import Consistency, ScyllaSession, utc
 
 AUTH = Consistency.AUTHORITATIVE_WRITE
 STRONG = Consistency.STRONG_READ
+SERIAL = Consistency.SERIAL
+MAX_VALUE_CHARS = 1000
+_CAS_ATTEMPTS = 5
 
 _CURRENT_GET = (
-    "SELECT value, observed_at, observation_id FROM {ks}.page_metadata_current "
-    "WHERE url_id = ? AND field = ?"
+    "SELECT value, observed_at, observation_id, previous_value, previous_observation_id, "
+    "page_version_id, revision_id FROM {ks}.page_metadata_current WHERE url_id = ? AND field = ?"
 )
-_CURRENT_SET = (
+_CURRENT_FIRST = (
     "INSERT INTO {ks}.page_metadata_current (url_id, field, value, observed_at, observation_id, "
-    "page_version_id, revision_id) VALUES (?, ?, ?, ?, ?, ?, ?)"
+    "page_version_id, revision_id) VALUES (?, ?, ?, ?, ?, ?, ?) IF NOT EXISTS"
+)
+_CURRENT_MOVE = (
+    "UPDATE {ks}.page_metadata_current SET value = ?, observed_at = ?, observation_id = ?, "
+    "page_version_id = ?, revision_id = ?, previous_value = ?, previous_observation_id = ? "
+    "WHERE url_id = ? AND field = ? IF observation_id = ?"
 )
 _CHANGE_SET = (
     "INSERT INTO {ks}.page_metadata_changes (url_id, field, observed_at, observation_id, "
@@ -54,6 +65,10 @@ class MetadataChange:
     normalization: str
 
 
+def _cap(value: str | None) -> str | None:
+    return value[:MAX_VALUE_CHARS] if value is not None else None
+
+
 class ScyllaPageMetadataRepository:
     def __init__(self, session: ScyllaSession) -> None:
         self._s = session
@@ -76,67 +91,99 @@ class ScyllaPageMetadataRepository:
         normalization: str,
         field: str = "title",
     ) -> MetadataChange | None:
-        """The change this observation reveals, or None (baseline, unchanged, stale or replayed)."""
-        rows = self._s.execute(self._s.bind(_CURRENT_GET, STRONG, (url_id.uuid, field)))
-        change: MetadataChange | None = None
-        previous: ObservationId | None = None
-        if rows:
-            prev = rows[0]
-            previous = ObservationId.from_uuid(prev.observation_id)
-            if prev.observation_id == observation_id.uuid:
-                return None  # this very observation was already applied
-            if utc(prev.observed_at) > observed_at:
-                return None  # an older observation never rewrites a newer baseline
-            if prev.value == value:
-                return None  # repeated identical observation: nothing to record
-            change = MetadataChange(
+        """The change this observation reveals, or None (baseline, unchanged or stale)."""
+        value = _cap(value)
+        u = url_id.uuid
+
+        def change(
+            old: str | None, prev_obs: ObservationId | None, rev: PageRevisionId, pv: PageVersionId
+        ) -> MetadataChange:
+            return MetadataChange(
                 url_id,
                 field,
                 observed_at,
                 observation_id,
-                prev.value,
+                old,
                 value,
-                revision_id,
-                page_version_id,
-                previous,
+                rev,
+                pv,
+                prev_obs,
                 extractor,
                 normalization,
             )
-            self._s.execute(
-                self._s.bind(
-                    _CHANGE_SET,
-                    AUTH,
-                    (
-                        url_id.uuid,
-                        field,
-                        observed_at,
-                        observation_id.uuid,
-                        prev.value,
-                        value,
-                        revision_id.uuid,
-                        page_version_id.uuid,
-                        prev.observation_id,
-                        extractor,
-                        normalization,
-                    ),
-                )
-            )
-        self._s.execute(
-            self._s.bind(
-                _CURRENT_SET,
-                AUTH,
-                (
-                    url_id.uuid,
+
+        for _ in range(_CAS_ATTEMPTS):
+            rows = self._s.execute(self._s.bind(_CURRENT_GET, SERIAL, (u, field)))
+            if not rows:
+                first = (
+                    u,
                     field,
                     value,
                     observed_at,
                     observation_id.uuid,
                     page_version_id.uuid,
                     revision_id.uuid,
+                )
+                if self._s.execute(self._s.bind(_CURRENT_FIRST, SERIAL, first))[0].applied:
+                    return None  # the baseline
+                continue  # another observer set it first: decide against theirs
+            cur = rows[0]
+            if cur.observation_id == observation_id.uuid:  # replay of the observation that set it
+                if cur.previous_observation_id is None:
+                    return None
+                ch = change(
+                    cur.previous_value,
+                    ObservationId.from_uuid(cur.previous_observation_id),
+                    revision_id,
+                    page_version_id,
+                )
+                self._write_change(ch)  # idempotent: the same key is rewritten
+                return ch
+            if utc(cur.observed_at) > observed_at or cur.value == value:
+                return None  # stale, or a repeated identical observation
+            move = (
+                value,
+                observed_at,
+                observation_id.uuid,
+                page_version_id.uuid,
+                revision_id.uuid,
+                cur.value,
+                cur.observation_id,
+                u,
+                field,
+                cur.observation_id,
+            )
+            if self._s.execute(self._s.bind(_CURRENT_MOVE, SERIAL, move))[0].applied:
+                ch = change(
+                    cur.value,
+                    ObservationId.from_uuid(cur.observation_id),
+                    revision_id,
+                    page_version_id,
+                )
+                self._write_change(ch)
+                return ch
+        raise RuntimeError("page metadata baseline contended beyond the retry bound")
+
+    def _write_change(self, c: MetadataChange) -> None:
+        self._s.execute(
+            self._s.bind(
+                _CHANGE_SET,
+                AUTH,
+                (
+                    c.url_id.uuid,
+                    c.field,
+                    c.observed_at,
+                    c.observation_id.uuid,
+                    c.old_value,
+                    c.new_value,
+                    c.revision_id.uuid,
+                    c.page_version_id.uuid,
+                    c.previous_observation_id.uuid if c.previous_observation_id else None,
+                    c.extractor,
+                    c.normalization,
                 ),
             )
         )
-        return change
 
     def changes(
         self, url_id: UrlId, field: str = "title", limit: int = 100

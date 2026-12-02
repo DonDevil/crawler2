@@ -5,7 +5,10 @@
 -- linked to the page identity (url_id) and to the content revision that was current when the new value was observed.
 --
 -- page_metadata_current: the last observed value per (URL, field), the baseline the next observation is compared with. A value of NULL
--- means "observed, absent". A missing row means "never observed". Only an observation newer than observed_at replaces it.
+-- means "observed, absent". A missing row means "never observed". Only an observation newer than observed_at replaces it, by a
+-- conditional write (IF observation_id = <the one read>), so concurrent observers cannot overwrite each other or move the baseline back.
+-- previous_value / previous_observation_id keep the value this baseline replaced, so a replay of the observation that set it can rewrite
+-- its change row (the row write follows the baseline write; a crash between the two is repaired by the redelivered event).
 CREATE TABLE IF NOT EXISTS ${keyspace}.page_metadata_current (
     url_id uuid,
     field text,
@@ -14,6 +17,8 @@ CREATE TABLE IF NOT EXISTS ${keyspace}.page_metadata_current (
     observation_id uuid,
     page_version_id uuid,
     revision_id uuid,
+    previous_value text,
+    previous_observation_id uuid,
     PRIMARY KEY ((url_id), field)
 );
 

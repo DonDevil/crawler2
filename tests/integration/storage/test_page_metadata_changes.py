@@ -7,7 +7,9 @@ from datetime import timedelta
 from typing import Any
 
 import pytest
+from antipiracy_contracts.digests import ContentDigest
 from antipiracy_contracts.events.web import PageObserved
+from antipiracy_contracts.ids import ObservationId, PageRevisionId, PageVersionId
 from antipiracy_contracts.models.web import UrlRef
 from antipiracy_contracts.ownership import Component
 
@@ -19,6 +21,11 @@ from tests.fixtures.contracts import T0, event_of, page_observation
 
 pytestmark = pytest.mark.integration
 INSTANCE = "dev-1:extraction:1:" + "0" * 32
+
+
+def _ids(page: UrlRef) -> tuple[PageRevisionId, PageVersionId]:
+    d = ContentDigest.of_bytes(uuid.uuid4().bytes)
+    return PageRevisionId.of(page.url_id, "n", d), PageVersionId.of(page.url_id, d)
 
 
 def _page() -> UrlRef:
@@ -144,3 +151,45 @@ def test_title_removed_and_added_are_changes(env: Env) -> None:
         (None, "Back"),
         ("Has title", None),
     ]
+
+
+def test_concurrent_observers_never_move_the_baseline_back_and_keep_a_consistent_chain(
+    storage: ScyllaStorage,
+) -> None:
+    import threading
+
+    repo, page = storage.page_metadata, _page()
+    rev, pv = _ids(page)
+
+    def obs(i: int) -> None:
+        repo.observe(
+            page.url_id, f"T{i}", observed_at=T0 + timedelta(minutes=i),
+            observation_id=ObservationId.new(), page_version_id=pv, revision_id=rev,
+            extractor="x", normalization="n",
+        )  # fmt: skip
+
+    threads = [threading.Thread(target=obs, args=(i,)) for i in range(8)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert repo.current(page.url_id) == (True, "T7")  # the newest observation wins, in any order
+    ch = repo.changes(page.url_id)
+    olds = {c.old_value for c in ch}
+    news = [c.new_value for c in ch]
+    assert len(news) == len(set(news))  # one row per accepted observation
+    assert "T7" in news
+    assert olds <= {f"T{i}" for i in range(8)}  # every old value was a real earlier baseline
+
+
+def test_stored_values_are_capped(storage: ScyllaStorage) -> None:
+    repo, page = storage.page_metadata, _page()
+    rev, pv = _ids(page)
+    for i, title in enumerate(["short", "x" * 5000]):
+        repo.observe(
+            page.url_id, title, observed_at=T0 + timedelta(minutes=i),
+            observation_id=ObservationId.new(), page_version_id=pv, revision_id=rev,
+            extractor="x", normalization="n",
+        )  # fmt: skip
+    (c,) = repo.changes(page.url_id)
+    assert len(c.new_value or "") == 1000
