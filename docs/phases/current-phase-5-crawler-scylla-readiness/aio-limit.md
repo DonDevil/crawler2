@@ -35,4 +35,10 @@ At 65536 a single shard (51 026) fits, but the live node (2 shards, 102 052) and
 2. To persist, a drop-in is cleaner than editing `/etc/sysctl.conf`: `echo 'fs.aio-max-nr = 1048576' | sudo tee /etc/sysctl.d/99-crawler2-scylla.conf && sudo sysctl --system` (owner approved persisting; apply on Dhanush by M1).
 3. Re-run the check; a reboot is the only full proof.
 
-Open: M1's confirmation; a deliberate reboot test is not planned.
+## Dhanush: reported by M1 (2026-12-02), **not verified by M2**
+
+M1 reports: before, limit 65536 and in use 65536 (its dev Scylla, `--smp 2`, saturated the whole budget, so a restart or a second instance would have failed); after, `/etc/sysctl.d/99-crawler2-scylla.conf` with `fs.aio-max-nr = 1048576`, `sudo sysctl --system`, runtime 1048576, in use 65536, defined in exactly one place. A reboot was **not** done, so persistence there is stated, not tested. `check-aio.sh` was not run (not pushed yet at the time); M1 will run `--shards 2` and report.
+
+Note: M1's `--smp 2` node holds about 32 768 slots per shard, versus 51 026 measured on NitKit's `--smp 1` scratch node. Per-shard use depends on the node's configuration, so treat 51 026 as the NitKit figure and the script's `--per-shard` as a setting, not a constant.
+
+Open: M1's `check-aio.sh` output; a deliberate reboot test is not planned on either machine.
