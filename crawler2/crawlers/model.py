@@ -169,6 +169,33 @@ class ErrorInfo:
 
 
 @dataclass(frozen=True, slots=True)
+class ClickRecord:
+    """One click-discovery candidate: what it was, why it was (not) clicked, what it revealed."""
+
+    source_page: str
+    selector: str
+    """Identifying evidence: ``tag#id.class`` plus the enumeration index."""
+    text: str
+    kind: str
+    """``download`` | ``wait`` | ``reveal`` | ``redirect`` | ``unknown`` | ``unsafe``."""
+    clicked: bool
+    skip_reason: str | None = None
+    outcome: str = "skipped"
+    """``destination_found`` | ``no_effect`` | ``timeout`` | ``error`` | ``skipped``."""
+    destinations: tuple[str, ...] = ()
+    """Absolute URLs this click made the page open or navigate to, in order (SSRF-screened)."""
+    rejected: tuple[str, ...] = ()
+    """Destinations seen but refused (unsafe address); never exposed to extraction."""
+    navigations: int = 0
+    popups: int = 0
+    new_links: int = 0
+    """Links that appeared in the DOM after the click."""
+    delayed: bool = False
+    """First destination appeared after the initial burst (countdown, delayed redirect)."""
+    elapsed_s: float = 0.0
+
+
+@dataclass(frozen=True, slots=True)
 class FetchResult:
     outcome: Outcome
     capability: FetchCapability
@@ -194,6 +221,8 @@ class FetchResult:
     """Markers behind needs_js/captcha/blocked, for P7 and debugging."""
     navigation: NavigationRecord | None = None
     """Set only when a strict navigation policy was enforced for this attempt."""
+    interactions: tuple[ClickRecord, ...] = ()
+    """Click-discovery candidates of a browser fetch (clicked and skipped), in order."""
 
     @property
     def detail(self) -> str:
