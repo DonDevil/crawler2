@@ -1,7 +1,7 @@
 # crawler2 development/application image.
 # Dependencies come from the pinned exports of uv.lock (requirements*.txt);
 # regenerate them with `make requirements` after changing pyproject.toml.
-FROM docker.io/library/python:3.12.11-slim-bookworm AS build
+FROM docker.io/library/python:3.12.11-slim-bookworm@sha256:519591d6871b7bc437060736b9f7456b8731f1499a57e22e6c285135ae657bf7 AS build
 
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 RUN python -m venv /opt/venv
@@ -17,7 +17,7 @@ COPY pyproject.toml README.md ./
 COPY crawler2/ crawler2/
 RUN pip install --no-deps .
 
-FROM docker.io/library/python:3.12.11-slim-bookworm AS runtime
+FROM docker.io/library/python:3.12.11-slim-bookworm@sha256:519591d6871b7bc437060736b9f7456b8731f1499a57e22e6c285135ae657bf7 AS runtime
 
 ARG APP_UID=10001
 # Ties a running image to a commit (`docker inspect`); the Makefile passes `git rev-parse`.

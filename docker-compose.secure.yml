@@ -23,7 +23,7 @@ services:
   # One-shot: installs the ACL file where the unprivileged redis user can read it (the host copy
   # is 0600 and owned by the operator).
   redis-acl-init:
-    image: docker.io/library/redis:7.4.2-alpine
+    image: docker.io/library/redis:7.4.2-alpine@sha256:02419de7eddf55aa5bcf49efb74e88fa8d931b4d77c07eff8a6b2144472b6952
     user: root
     entrypoint:
       - sh

@@ -52,7 +52,7 @@ x-app-env: &app-env
 
 services:
   redis:
-    image: docker.io/library/redis:7.4.2-alpine
+    image: docker.io/library/redis:7.4.2-alpine@sha256:02419de7eddf55aa5bcf49efb74e88fa8d931b4d77c07eff8a6b2144472b6952
     command:
       - redis-server
       - --appendonly
@@ -76,7 +76,7 @@ services:
     networks: [backend]
 
   scylla:
-    image: docker.io/scylladb/scylla:6.2.3
+    image: docker.io/scylladb/scylla:6.2.3@sha256:a9d904089abe9a4f8b5b893ebb5b5bf8b5a1bd0dc6658921cf05f89d3712289c
     command:
       - --smp
       - "2"
@@ -107,7 +107,7 @@ services:
     networks: [backend]
 
   minio:
-    image: docker.io/pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+    image: docker.io/pgsty/minio:RELEASE.2026-08-04T00-00-00Z@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372
     command: ["server", "/data", "--console-address", ":9001"]
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set in .env}
