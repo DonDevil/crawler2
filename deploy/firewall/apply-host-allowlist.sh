@@ -2,18 +2,37 @@
 # Render, check and (optionally) load the host allowlist with an AUTOMATIC REVERT, so a bad rule set cannot
 # lock the machine out. Nothing is changed unless you pass --apply. Needs root (uses `sudo -A` when SUDO_ASKPASS is set).
 #
-#   deploy/firewall/apply-host-allowlist.sh --lan-iface wlp45s0 --db-client 192.168.29.126 --ssh-from 192.168.29.0/24 --check
+#   deploy/firewall/apply-host-allowlist.sh --config deploy/firewall/firewall.conf --check   # or pass --db-client/--ssh-from/--db-port directly
 #   deploy/firewall/apply-host-allowlist.sh ... --apply [--revert-after 180]   # then verify and run: ... --keep
 #   deploy/firewall/apply-host-allowlist.sh --remove                            # delete the table now
 #
-# Options: --db-client IP-or-CIDR (repeatable; REQUIRED unless --no-db: crawler host, input chain only), --db-port N (default 29042; the live node uses 19042), --lan-iface IF (optional, unused),
+# Options: --config FILE (see firewall.conf.example; every option below can live there), --db-client IP-or-CIDR (repeatable; REQUIRED unless --no-db: crawler host, input chain only), --db-port N (default 29042; the live node uses 19042), --lan-iface IF (optional, unused),
 #   --ssh-from CIDR (repeatable) | --no-ssh (explicitly block ssh), --allow-kdeconnect, --allow-mdns.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 clients=(); no_db=0; ssh_from=(); no_ssh=0; kde=0; mdns=0; iface=""; port=29042; mode=""; revert=180
+# Configuration file (no addresses or ports are hardcoded): --config FILE, else $C2_FIREWALL_CONF, else deploy/firewall/firewall.conf
+# if present. KEY=VALUE lines, parsed (never sourced); command-line options override the file. See firewall.conf.example.
+conf="${C2_FIREWALL_CONF:-}"; args=("$@"); for ((i=0;i<${#args[@]};i++)); do [ "${args[i]}" = "--config" ] && conf="${args[i+1]:-}"; done
+[ -z "$conf" ] && [ -f "$here/firewall.conf" ] && conf="$here/firewall.conf"
+cli_clients=0; cli_ssh=0
+if [ -n "$conf" ]; then
+  [ -f "$conf" ] || { echo "config file not found: $conf" >&2; exit 2; }
+  while IFS='=' read -r k v; do
+    k=${k//[[:space:]]/}; v=${v%%#*}; v=$(echo "$v" | xargs 2>/dev/null || true)
+    case "$k" in ""|\#*) continue;; esac
+    case "$k" in
+      DB_CLIENTS) read -r -a clients <<<"$v";; SSH_FROM) read -r -a ssh_from <<<"$v";; DB_PORT) port=$v;; LAN_IFACE) iface=$v;;
+      NO_DB) [ "$v" = 1 ] && no_db=1;; NO_SSH) [ "$v" = 1 ] && no_ssh=1;; ALLOW_MDNS) [ "$v" = 1 ] && mdns=1;;
+      ALLOW_KDECONNECT) [ "$v" = 1 ] && kde=1;; REVERT_AFTER) revert=$v;;
+      *) echo "unknown key in $conf: $k" >&2; exit 2;;
+    esac
+  done <"$conf"
+fi
 while [ $# -gt 0 ]; do case "$1" in
-  --db-client) clients+=("$2"); shift 2;; --db-port) port=$2; shift 2;; --lan-iface) iface=$2; shift 2;;
-  --ssh-from) ssh_from+=("$2"); shift 2;; --no-ssh) no_ssh=1; shift;; --allow-kdeconnect) kde=1; shift;;
+  --config) shift 2;;
+  --db-client) [ "$cli_clients" -eq 0 ] && clients=(); cli_clients=1; clients+=("$2"); shift 2;; --db-port) port=$2; shift 2;; --lan-iface) iface=$2; shift 2;;
+  --ssh-from) [ "$cli_ssh" -eq 0 ] && ssh_from=(); cli_ssh=1; ssh_from+=("$2"); shift 2;; --no-ssh) no_ssh=1; shift;; --allow-kdeconnect) kde=1; shift;;
   --allow-mdns) mdns=1; shift;; --no-db) no_db=1; shift;; --revert-after) revert=$2; shift 2;;
   --check|--apply|--keep|--remove) mode=${1#--}; shift;; *) echo "unknown option $1" >&2; exit 2;; esac; done
 [ -n "$mode" ] || { echo "choose --check, --apply, --keep or --remove" >&2; exit 2; }

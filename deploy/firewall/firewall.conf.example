@@ -1,0 +1,12 @@
+# Firewall settings for deploy/firewall/apply-host-allowlist.sh. Copy to firewall.conf (git-ignored) and edit.
+# Nothing here is hardcoded in the script: addresses and ports are yours to set per machine and per network.
+# Lists are space separated; each entry is an address or a CIDR block. Command-line options override this file.
+
+DB_CLIENTS=192.168.0.0/24      # who may reach the published database port (a subnet survives DHCP changes)
+DB_PORT=9042                   # published database port on this host
+SSH_FROM=192.168.0.0/24        # who may reach ssh (tcp 22)
+# NO_SSH=1                     # block ssh entirely instead (an explicit choice is required: SSH_FROM or NO_SSH)
+# NO_DB=1                      # crawler host: no published database port, so only the input chain is rendered
+ALLOW_MDNS=1                   # udp 5353
+# ALLOW_KDECONNECT=1           # tcp/udp 1714-1764; leave off unless you use it
+REVERT_AFTER=180               # seconds until the automatic revert

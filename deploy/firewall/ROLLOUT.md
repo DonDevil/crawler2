@@ -36,7 +36,7 @@ in an isolated network namespace (section 7). Dhanush facts come from M1's read-
 | 5 | Control Center host | NitKit | tcp 8765 (configurable) | `crawler2-ops` operational API, TLS required off loopback | only if the API is bound off loopback; default is loopback |
 | 6 | Dhanush workers | Redis | tcp 6379 | frontier, event bus | **not open and not recommended while Redis has no TLS** (below) |
 | 7 | Dhanush workers | MinIO | tcp 9000 | evidence/raw objects (S3 API, plain HTTP today) | same as 6 |
-| 8 | any | NitKit | tcp/udp **1716** | KDE Connect | **not needed: stays blocked** |
+| 8 | any | NitKit | tcp/udp **1716** | KDE Connect | **not needed: stays blocked** (the user stopped the KDE Connect daemon on NitKit 2026-12-02; Dhanush not touched) |
 | 9 | NitKit and Dhanush | Internet | tcp 80/443 and DNS | package/image pulls (NitKit); crawl traffic (Dhanush workers, in-process egress proxy and netguard) | outbound is **not filtered** by this package; the application's SSRF guard already restricts crawl egress |
 
 **Gap to resolve before rows 6/7 are ever opened:** the crawler's Redis and MinIO connections are not encrypted (Redis ACL password over plain TCP,
@@ -64,11 +64,14 @@ Scylla is the only service that currently needs a cross-host rule.
 * Forward chain: the DB port only from `db_clients`, an **interval set** (single addresses or CIDR blocks; overlaps merged, because a client's DHCP address changes).
 * No output filtering, no IPv6 rules for SSH, no KDE Connect (`--allow-kdeconnect` exists and must not be used).
 
+All addresses, ports and options come from a **config file** (`deploy/firewall/firewall.conf`, git-ignored; template `firewall.conf.example`) or command-line
+options, which override it. Nothing is hardcoded and no individual device address is required: a subnet, a single address or several entries all work.
+
 Render and syntax-check (loads nothing; asks for sudo through the zenity askpass):
 
 ```
-SUDO_ASKPASS=<zenity script> deploy/firewall/apply-host-allowlist.sh \
-  --db-client 192.168.29.0/24 --db-port 19042 --ssh-from 192.168.29.0/24 --allow-mdns --check
+cp deploy/firewall/firewall.conf.example deploy/firewall/firewall.conf   # then edit DB_CLIENTS, DB_PORT, SSH_FROM, ...
+SUDO_ASKPASS=<zenity script> deploy/firewall/apply-host-allowlist.sh --check
 ```
 
 Choose the CIDRs on the day: the **LAN's current subnet** for SSH and the DB client set. A /24 is wider than one host; a /32 breaks when DHCP renews. That
