@@ -35,6 +35,10 @@ _GET = (
     "FROM {ks}.crawl_jobs WHERE crawl_job_id = ?"
 )
 MAX_GET_MANY = 100
+MAX_SCAN = 1000
+_SCAN = (
+    "SELECT crawl_job_id, kind, source, label, started_at, finished_at FROM {ks}.crawl_jobs LIMIT ?"
+)
 
 
 class ScyllaCrawlJobRepository:
@@ -87,3 +91,26 @@ class ScyllaCrawlJobRepository:
             raise InvalidRecordError(f"at most {MAX_GET_MANY} job ids per call")
         found = (self.get(j) for j in crawl_job_ids)
         return [j for j in found if j is not None]
+
+    def recent(self, *, limit: int = 50) -> list[CrawlJob]:
+        """Most recently started jobs, newest first.
+
+        The registry is tiny by design (one row per operator run): at most ``MAX_SCAN``
+        rows are read and sorted client-side. Beyond that many jobs the answer is the newest of
+        the first ``MAX_SCAN`` read; the bound is explicit and no unbounded scan exists.
+        """
+        rows = self._s.execute(self._s.bind(_SCAN, STRONG, (MAX_SCAN,)))
+        jobs = [
+            CrawlJob(
+                crawl_job_id=CrawlJobId.from_uuid(r.crawl_job_id),
+                kind=r.kind,
+                source=r.source,
+                label=r.label,
+                started_at=utc(r.started_at),
+                finished_at=utc(r.finished_at) if r.finished_at is not None else None,
+            )
+            for r in rows
+            if r.kind is not None
+        ]
+        jobs.sort(key=lambda j: j.started_at, reverse=True)
+        return jobs[: max(1, min(limit, 200))]

@@ -35,6 +35,7 @@ crawler2-soak = "crawler2.soak.cli:main"
 crawler2-exporter = "crawler2.diagnostics.exporter:main"
 crawler2-backup = "crawler2.ops.cli:main"
 crawler2-trace = "crawler2.diagnostics.trace:main"
+crawler2-ops = "crawler2.ops_api.cli:main"
 
 [dependency-groups]
 dev = [

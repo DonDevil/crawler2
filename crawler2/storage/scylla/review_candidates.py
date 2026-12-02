@@ -50,6 +50,7 @@ MAX_ANCHOR_CHARS = 512
 MAX_REASONS = 16
 MAX_REASON_CHARS = 200
 INITIAL_STATUS = "new"
+REVIEW_STATUSES = frozenset({"new", "confirmed", "rejected", "ignored"})
 
 _CANDIDATE_NS = uuid.UUID("3b0f5c92-6d7e-4a41-8f55-1c2a9d7e4b66")
 _SIGHTING_NS = uuid.UUID("c4a2e8d1-0b93-4f6a-a7d5-52e1f3b9c077")
@@ -352,6 +353,29 @@ class ScyllaReviewCandidateRepository:
         s.execute(s.logged_batch(statements, AUTH))
 
     # --- reads ---------------------------------------------------------------------------------
+
+    def set_review_status(
+        self, origin_domain: str, candidate_id: uuid.UUID, status: str, *, decided_at: datetime
+    ) -> bool:
+        """Record a reviewer decision on an EXISTING lead; ``False`` if the lead does not exist.
+
+        The write timestamp is ``decided_at`` in microseconds, so it supersedes the initial ``new``
+        (timestamp 1) and a later decision supersedes an earlier one; replaying the same decision is
+        idempotent. ``InvalidRecordError`` for a status outside ``REVIEW_STATUSES``.
+        """
+        if status not in REVIEW_STATUSES:
+            raise InvalidRecordError(f"review status must be one of {sorted(REVIEW_STATUSES)}")
+        if self.get(origin_domain, candidate_id) is None:
+            return False
+        shard = shard_for(candidate_id)
+        self._s.execute(
+            self._s.bind(
+                _PUT_STATUS,
+                AUTH,
+                (latest_wins(decided_at), status, origin_domain, shard, candidate_id),
+            )
+        )
+        return True
 
     def get(self, origin_domain: str, candidate_id: uuid.UUID) -> ReviewCandidateRow | None:
         """One lead by id. Read-after-write."""

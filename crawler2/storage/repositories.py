@@ -430,6 +430,10 @@ class CrawlJobRepository(Protocol):
 
     def get(self, crawl_job_id: CrawlJobId) -> CrawlJob | None: ...
 
+    def recent(self, *, limit: int = 50) -> list[CrawlJob]:
+        """Newest first; bounded read of the small registry."""
+        ...
+
     def get_many(self, crawl_job_ids: Sequence[CrawlJobId]) -> list[CrawlJob]:
         """Known jobs among the given ids (deliberately no unbounded "list all jobs" scan)."""
         ...
