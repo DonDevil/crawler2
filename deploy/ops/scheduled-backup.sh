@@ -52,18 +52,31 @@ grep -q '"verify_ok": true' "$LOCAL_DIR/.last-create.json" || { echo "backup ver
 for ks in $KEYSPACES; do docker exec "$CONTAINER" curl -sfS -X DELETE "http://127.0.0.1:10000/storage_service/snapshots?tag=$tag&kn=$ks" >/dev/null || echo "warning: could not clear snapshot $tag/$ks" >&2; done
 offbox="skipped (REMOTE not set)"
 if [ -n "$REMOTE" ]; then
-  host=${REMOTE%%:*}; rpath=${REMOTE#*:}
+  # REMOTE=user@host (the restricted key's forced command, deploy/ops/c2-backup-recv.py, chooses the directory). The key can only:
+  # rsync-push into the backup base, verify a tag against its MANIFEST.json, list, and prune (keeps >= 3 verified sets).
+  host=${REMOTE%%:*}
   # shellcheck disable=SC2086
-  ssh $REMOTE_SSH_OPTS "$host" "mkdir -p '$rpath'" && rsync -a -e "ssh $REMOTE_SSH_OPTS" "$dest" "$host:$rpath/" \
-    && ssh $REMOTE_SSH_OPTS "$host" "cd '$rpath' && ls -1d bk* 2>/dev/null | sort | head -n -$KEEP_REMOTE | xargs -r rm -rf --" \
-    && offbox="ok ($host)" || offbox="FAILED"
+  if rsync -a -e "ssh $REMOTE_SSH_OPTS" "$dest" "$host:./" \
+     && ssh $REMOTE_SSH_OPTS "$host" "verify $tag" >"$LOCAL_DIR/.last-remote-verify" 2>&1; then
+    offbox="ok, remote-verified ($host)"
+    ssh $REMOTE_SSH_OPTS "$host" "prune $KEEP_REMOTE" >/dev/null 2>&1 || echo "warning: remote prune failed" >&2
+  else
+    offbox="FAILED"; cat "$LOCAL_DIR/.last-remote-verify" >&2 2>/dev/null || true
+  fi
 fi
 "$BACKUP_BIN" prune "$LOCAL_DIR" --keep "$KEEP_LOCAL" --yes >/dev/null
 size=$(du -sb "$dest" | cut -f1)
-python3 - "$status" "$tag" "$size" "$(( $(date +%s) - t0 ))" "$offbox" <<'PY'
+python3 - "$status" "$tag" "$size" "$(( $(date +%s) - t0 ))" "$offbox" "${REMOTE:+1}" <<'PY'
 import json, sys, datetime as d
-json.dump({"last_success_utc": d.datetime.now(d.UTC).isoformat(timespec="seconds"), "tag": sys.argv[2], "bytes": int(sys.argv[3]),
-           "seconds": int(sys.argv[4]), "offbox": sys.argv[5]}, open(sys.argv[1], "w"), indent=2)
+path, tag, size, secs, offbox, remote_required = sys.argv[1:7]
+now = d.datetime.now(d.UTC).isoformat(timespec="seconds")
+try: st = json.load(open(path))
+except Exception: st = {}
+st.update({"last_attempt_utc": now, "last_attempt_tag": tag, "last_attempt_offbox": offbox})
+# success = verified locally AND (no off-box configured OR verified off-box). A local-only archive never counts when REMOTE is set.
+if offbox != "FAILED" and (offbox.startswith("ok") or not remote_required):
+    st.update({"last_success_utc": now, "tag": tag, "bytes": int(size), "seconds": int(secs), "offbox": offbox})
+json.dump(st, open(path, "w"), indent=2)
 PY
 echo "backup $tag done: $size bytes, $(( $(date +%s) - t0 )) s, off-box: $offbox"
 [ "$offbox" != "FAILED" ] || exit 4

@@ -1,6 +1,8 @@
 [Unit]
 Description=crawler2 backup freshness check (fails if the newest verified backup is too old)
 
+OnFailure=crawler2-backup-alert.service
+
 [Service]
 Type=oneshot
 WorkingDirectory=%h/anti_piracy/crawler2

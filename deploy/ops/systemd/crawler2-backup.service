@@ -4,6 +4,8 @@
 [Unit]
 Description=crawler2 scheduled Scylla backup
 
+OnFailure=crawler2-backup-alert.service
+
 [Service]
 Type=oneshot
 # Absolute path of the repository checkout. Settings come from deploy/ops/backup.conf (or Environment=C2_BACKUP_CONF=...).

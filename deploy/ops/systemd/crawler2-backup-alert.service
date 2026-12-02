@@ -1,0 +1,7 @@
+# Runs when the backup or the freshness check fails. Writes an actionable line to the journal (priority err) and, if a desktop session exists, a notification.
+[Unit]
+Description=crawler2 backup ALERT
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'echo "ALERT crawler2 backup: a backup run failed or the newest verified off-box backup is older than 26 h. Inspect: journalctl --user -u crawler2-backup.service -u crawler2-backup-check.service -n 50; cat ~/anti_piracy/backups/scheduled/status.json" | systemd-cat -t crawler2-backup-alert -p err; notify-send -u critical "crawler2 backup FAILED" "See journalctl --user -u crawler2-backup.service" 2>/dev/null || true'

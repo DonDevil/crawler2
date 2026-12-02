@@ -1,6 +1,6 @@
 # Two-machine Scylla topology and reliability (Current Phase 5)
 
-Status: **assessed 2026-12-02 by M2 (NitKit); recommendation proposed, awaiting the owner's confirmation.** Nothing in this document
+Status: **Option A decided by the owner on 2026-12-02 (single node on NitKit, RF=1; RF=3 later, see [rf3-migration.md](rf3-migration.md)).** Nothing in this document
 changes the running system. Facts marked *(measured)* were observed in this window; *(not tested)* means no evidence exists yet.
 
 ## 1. Position

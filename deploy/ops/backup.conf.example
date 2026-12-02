@@ -10,7 +10,8 @@ BACKUP_BIN=env/bin/crawler2-backup
 LOCAL_DIR=../backups/scheduled              # backup sets: <LOCAL_DIR>/bk<UTC timestamp>/
 KEEP_LOCAL=7                                # newest sets kept locally
 # Off-box copy (a different machine and disk is what makes the backup survive loss of this host).
-# REMOTE=user@host:/path/backups/crawler2   # empty = skipped, and the status file says so
-# REMOTE_SSH_OPTS=-o BatchMode=yes -o ConnectTimeout=15
-KEEP_REMOTE=14
+# REMOTE=backupuser@<host-or-ip>   # empty = skipped, and the status file says so. The directory is fixed by the receiver on that host
+#   (/mnt/data/backups/crawler2). The address changes with DHCP: edit this one line.
+# REMOTE_SSH_OPTS=-i ~/.ssh/c2backup/id_ed25519 -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15 -o HostKeyAlias=c2backup-dhanush -o UserKnownHostsFile=~/.ssh/c2backup/known_hosts -o StrictHostKeyChecking=yes
+KEEP_REMOTE=14                              # newest verified sets kept off-box (minimum 3 enforced by the receiver)
 MAX_AGE_HOURS=26                            # --check fails when the newest verified set is older (RPO alarm)
