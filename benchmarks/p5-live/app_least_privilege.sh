@@ -27,7 +27,7 @@ RUN=live-app-$(date -u +%Y%m%dT%H%M%SZ); echo "RUN=$RUN START=$(date -u +%FT%TZ)
 SEEDS=$(mktemp); for i in 26 96 6 11; do printf 'http://filmhub.test/movie/movie-%03d\n' "$i"; done > "$SEEDS"
 printf 'http://filmhub.test:9/retry-probe\n' >> "$SEEDS"   # connection refused -> network_error -> retry with backoff
 cp "$SEEDS" "/tmp/$RUN.seeds"
-"$B/crawler2-discover" seeds "$SEEDS" --source "$RUN" | python3 -c 'import json,sys; d=json.loads(sys.stdin.read().splitlines()[-1]); print("seeds:", d["outcomes"])'
+"$B/crawler2-discover" seeds "$SEEDS" --source "$RUN" | python3 -c 'import json,sys; d=json.loads(sys.stdin.read().splitlines()[-1]); print("seeds:", d["outcomes"]); print("CRAWL_JOB_ID=" + d["crawl_job_id"])'
 # NOT run here: relay / extract / admit. The outbox relay uses the SHARED outbox_relay_checkpoints of the live keyspace
 # (the 2026-12-02 first run advanced shards 0-13 and published pre-existing rows into a throwaway Redis). Never start them
 # from M1 against the live keyspace.
