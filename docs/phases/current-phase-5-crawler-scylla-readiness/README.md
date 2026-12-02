@@ -325,3 +325,14 @@ Verified results only. Status words per `docs/README.md`.
 4. Reading the runtime diff: `_report` now returns `JobUrlState | None`; `_record_job_outcome` is best effort (logged, not retried), so a lost write loses only the job summary. `admit.lua` returns a third element (owning job); this changes script output shape and must reach live Redis with the code.
 5. Test evidence from M1 for `_record_job_outcome` and the runtime integration tests: **requested, not yet received**.
 6. Backup position: newest verified set `bk20261202T115239Z` (11:56 UTC, 1.0 GB, remote-verified). A fresh backup should be taken immediately before applying V015.
+
+### V015 rehearsal on a throwaway node (NitKit, 2026-12-02, before any live change)
+Update to the review above: M1 restored V014 byte-identical in `7e75e19` (sha256 `4e10617a…` = live checksum; re-verified by M2). Blocker 1 is cleared; test evidence from M1 received (16 new tests, 37 with the existing job-URL files, `test_runtime.py` 5/5 after a stale fixture fix).
+Rehearsal, all on a disposable plain Scylla 6.2.3 container (`c2-rehearsal`, removed afterwards), **never touching the live node**:
+1. Restored the live backup `bk20261202T115239Z` into keyspace `c2_rehearsal` with `crawler2-backup restore` (46 s, 76 tables).
+2. Branch `7e75e19` `crawler2-storage status`: version 14, `problems: []` (V014 checksum accepted), V015 pending.
+3. `migrate`: V015 applied (version 15, `crawl_job_urls`, 2 new tables, 78 total). The command then stopped at the raw-bucket step because the rehearsal had no MinIO credentials; the schema part was complete. A second `migrate` made no further schema change. **The live run must use the established process with object-store credentials, or `status` afterwards.**
+4. Data intact: the 76 pre-existing tables were compared by `count(*)` against live. 59 identical; 16 differ only because live received writes after the 11:56 UTC backup (live count higher in every case); `schema_migrations` 14 vs 15 as expected. Counts, not row contents.
+5. Tests against the scratch node (`RUN_INTEGRATION_TESTS=1`): `test_crawl_job_urls`, `test_runtime_job_outcome`, `test_migrations`, unit `test_runtime_job_outcome` and `test_job_url_association`: **37 passed, 0 failed**. The Redis-dependent `test_job_recrawl` was not run by M2.
+6. Rollback rehearsed: `DROP TABLE` both tables + `DELETE` the version-15 row → status version 14, no problems; `migrate` re-applied V015 cleanly.
+Not rehearsed: TLS/auth path with the real migrator role, and the live crawler writing during migration.
