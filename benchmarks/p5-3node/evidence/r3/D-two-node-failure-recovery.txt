@@ -1,0 +1,5 @@
+# R3 D: two-node failure and recovery
+M3 stop 07:41:16.249-07:41:21.438 IST exit0; M1 stop 02:11:17-02:11:20Z exit0; only M2 UN
+QUORUM write 0/20 NoHostAvailable; QUORUM read 0/20 NoHostAvailable (expected, not data loss); CL=ONE read on M2 100/100 sha fea9895c99771f7d
+M1 restart 02:11:42Z UN 11 s; M3 restart 07:41:43 UN 37 s; 3 UN one schema version a65f85aa-edf2-11f1-2fc4-b6be594fcd66
+repair p5q 9 s (session 2 finished); CL=ALL 4000/4000 0 errors sha c7aa58d6c181ddaa; QUORUM 4000/4000 sha c7aa58d6c181ddaa; M3 earlier local sstable 0..3999, CL=ONE local 4000 sha c7aa58d6c181ddaa

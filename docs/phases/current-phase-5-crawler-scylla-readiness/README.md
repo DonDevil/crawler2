@@ -239,3 +239,7 @@ Live Scylla migration (authentication, TLS, roles, V012/V013 on `crawler2`); hos
 
 ### 18.10 Phase 5 closure assessment
 **Phase 5 remains open — qualification incomplete.** The mandatory three-physical-machine RF=3 qualification could not be performed (one host could not start a node), `crawl_job_id` is not propagated, the Fingerprinter v2 ACL path is untested, deployment is neither digest- nor hash-pinned, and the live node is unchanged. No production-readiness claim is made.
+
+### 18.11 Three-physical-host RF=3 qualification (follow-up window, 2026-12-02)
+
+The blocker in 18.1 is resolved: `fs.aio-max-nr` was raised at runtime on all three machines and a real cluster of one node per physical host (NitKit r2, Dhanush-Ubuntu r1, HDD-Ubuntu r3 on the external USB HDD) was formed, RF=3, TLS and auth active. Results: 3000 rows at QUORUM with identical checksums from three independent CQL readbacks plus per-replica sstable checks; one-node (graceful) failure kept QUORUM reads/writes working (2 read timeouts on the first read run, recorded) and hints caught the node up without repair; two-node failure refused QUORUM as expected; repair 9 s; application run on the real crawler2 code against the cluster matched an independent M2 readback (V012 and V013 rows present). **Limitations:** graceful stops only on this cluster, no multi-attempt retry correlation on it, app run used ALL on its keyspace rather than the least-privilege app role. Full report: `benchmarks/p5-3node/evidence/r3/REPORT-three-host-rf3.md`. Phase 5 remains open for the other items in 18.10.

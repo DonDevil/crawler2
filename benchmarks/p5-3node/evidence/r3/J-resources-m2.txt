@@ -1,0 +1,11 @@
+# R3 resource snapshot M2 2026-12-02T07:50:35+05:30
+p5r3-m2 cpu=0.61% mem=89.49MiB / 2GiB
+aio-nr/max: 255130/1048576
+Mem:           15725        6004         782         602        9650        9720
+/dev/nvme0n1p7  147G   89G   51G  64% /
+707M	/home/darkdevil/anti_piracy/p5-3node-data/r3-m2
+Model name:                              11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz
+6.2.3-0.20250119.bff9ddde1283
+6.2.3 sha256:a9d904089abe9a4f8b5b893ebb5b5bf8b5a1bd0dc6658921cf05f89d3712289c
+f1a36f7
+88a892830a1ba6d4
