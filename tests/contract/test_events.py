@@ -16,7 +16,7 @@ from antipiracy_contracts.events import (
 )
 from antipiracy_contracts.events.fingerprinting import EncodeRequested, RepresentationReady
 from antipiracy_contracts.events.web import CrawlReason, CrawlRequested
-from antipiracy_contracts.ids import CorrelationId, EventId
+from antipiracy_contracts.ids import CorrelationId, CrawlJobId, EventId
 from antipiracy_contracts.models.web import UrlRef
 from antipiracy_contracts.ownership import Component, Producer, ServiceName
 from pydantic import ValidationError
@@ -162,3 +162,35 @@ def test_metadata_is_bounded(metadata: dict[str, str]) -> None:
 def test_priority_bounds() -> None:
     with pytest.raises(ValidationError):
         CrawlRequested(url=UrlRef.of("https://e.x/"), reason=CrawlReason.SEED, priority=101)
+
+
+def test_crawl_job_id_round_trips_and_is_distinct_from_the_task_correlation() -> None:
+    job, correlation = CrawlJobId.new(), CorrelationId.new()
+    envelope = new_event(
+        _crawl_request(),
+        producer=INTELLIGENCE,
+        occurred_at=NOW,
+        correlation_id=correlation,
+        crawl_job_id=job,
+    )
+    decoded = decode_event(encode_event(envelope))
+    assert decoded.crawl_job_id == job
+    assert decoded.correlation_id == correlation
+    assert str(job) != str(correlation)
+
+
+def test_absent_crawl_job_id_is_not_serialized_and_old_envelopes_still_parse() -> None:
+    envelope = new_event(_crawl_request(), producer=INTELLIGENCE, occurred_at=NOW)
+    assert envelope.crawl_job_id is None
+    assert "crawl_job_id" not in json.loads(encode_event(envelope))
+    # An envelope written before the field existed (released fixture bytes) parses to None.
+    old = next(f for f in event_fixtures() if f.name == "crawl.requested.v1")
+    assert "crawl_job_id" not in json.loads(old.raw)
+    assert decode_event(old.raw).crawl_job_id is None
+
+
+def test_two_jobs_are_distinguishable_on_otherwise_identical_events() -> None:
+    a, b = CrawlJobId.new(), CrawlJobId.new()
+    ea = new_event(_crawl_request(), producer=INTELLIGENCE, occurred_at=NOW, crawl_job_id=a)
+    eb = new_event(_crawl_request(), producer=INTELLIGENCE, occurred_at=NOW, crawl_job_id=b)
+    assert ea.crawl_job_id != eb.crawl_job_id

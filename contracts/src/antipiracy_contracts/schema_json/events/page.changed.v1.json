@@ -199,6 +199,19 @@
       "default": null,
       "title": "Correlation Id"
     },
+    "crawl_job_id": {
+      "anyOf": [
+        {
+          "pattern": "^job_[0-9a-f]{12}7[0-9a-f]{3}[89ab][0-9a-f]{15}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Crawl Job Id"
+    },
     "envelope_version": {
       "const": 1,
       "title": "Envelope Version",

@@ -308,3 +308,14 @@ class CorrelationId(AllocatedId):
     """Groups every event caused, directly or transitively, by one originating request."""
 
     PREFIX = "cor"
+
+
+class CrawlJobId(AllocatedId):
+    """One operator-initiated crawl run (a seeds or search run) that admits URLs.
+
+    A grouping above tasks: many ``CorrelationId`` (task lifecycles) belong to one job, and each
+    has many attempts. Minted once by the originating command; discovered children inherit it.
+    Absent (``None``) for anything admitted before jobs existed.
+    """
+
+    PREFIX = "job"

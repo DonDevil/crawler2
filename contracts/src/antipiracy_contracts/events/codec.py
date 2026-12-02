@@ -24,7 +24,7 @@ from antipiracy_contracts.events.envelope import (
     EventPayload,
     envelope_model,
 )
-from antipiracy_contracts.ids import CorrelationId, EventId
+from antipiracy_contracts.ids import CorrelationId, CrawlJobId, EventId
 from antipiracy_contracts.ownership import Producer
 
 
@@ -35,6 +35,7 @@ def new_event[P: EventPayload](
     occurred_at: datetime,
     correlation_id: CorrelationId | None = None,
     causation_id: EventId | None = None,
+    crawl_job_id: CrawlJobId | None = None,
     metadata: dict[str, str] | None = None,
     event_id: EventId | None = None,
 ) -> EventEnvelope[P]:
@@ -50,6 +51,7 @@ def new_event[P: EventPayload](
         producer=producer,
         correlation_id=correlation_id,
         causation_id=causation_id,
+        crawl_job_id=crawl_job_id,
         metadata=metadata or {},
         payload=payload,
     )
