@@ -260,12 +260,35 @@ same single denial and created keys only under `crawler2:fr:*` and `events:*`. T
 `Frontier.clear()` and `Frontier.audit()`, used by benchmarks and operators, never by a worker (operator user keeps it); `+memory|usage` **kept**
 — the stream publisher calls it before every batch to enforce the retention budget.
 
-**Not yet verified / open:** a real long-running worker/admission pair and heartbeat endurance under the restricted user; and the
-**fingerprinter**, which shares the `events:` prefix and issues its own stream commands (XADD, XINFO, XLEN, XPENDING, XTRIM, PUBLISH, and a
-`KEYS` call that the default ACL would deny). It needs its own ACL user derived from a capture like the crawler's, not a guess; until then,
-enabling this ACL would break it. `EVAL` is deliberately not allowed (the client uses `EVALSHA`). **Limits:** ACLs do not filter `SCAN`
-for users that hold it; they do not replace network isolation (Redis stays on loopback or a private network); and `operator` remains an
-unrestricted break-glass user that no service may hold.
+**Not yet verified / open:** a real long-running worker/admission pair and heartbeat endurance under the restricted user. `EVAL` is
+deliberately not allowed (the client uses `EVALSHA`). **Limits:** ACLs do not filter `SCAN` for users that hold it; they do not replace network
+isolation (Redis stays on loopback or a private network); and `operator` remains an unrestricted break-glass user that no service may hold.
+
+### Redis ACL for the Fingerprinter V2 (Dhanush-Ubuntu, 2026-12-02)
+
+The Fingerprinter V2 gets its own user `fingerprinter` (template line in `redis.acl.template`, password in `secrets/fingerprinter.redis.env`
+rendered by `provision-secrets.sh`). It shares the `events:` prefix only through five named streams and owns the `fp:` prefix. An earlier
+draft of this section said V2 uses PUBLISH and KEYS: **it does not** (checked in source and by the command capture; neither appears).
+
+* **Scope:** `~fp:*`; read/write on `events:representation.ready.v1`, `encode.failed.v1`, `target.registered.v1`, `target.retired.v1`,
+  `match.found.v1`; **read-only** on `events:encode.requested.v1` (crawler2's stream: V2 must not write or trim it); `resetchannels`.
+* **Commands (22, `-@all` first):** `client|setinfo del evalsha exec exists get memory|usage multi pexpire script|load set time xadd
+  xinfo|groups xinfo|stream xlen xpending xrange xtrim zadd zcard zpopmin`. `xpending` is in `publish.py` but no test reaches it, so it is
+  **static, not observed**.
+* **Method:** discovery run with broad commands and scoped keys (the whole V2 suite: 210 passed, 2 skipped, 6 deselected; `test_precision_tp3`
+  excluded because it needs a precision corpus) and the commands taken from `INFO commandstats`; then an enforcement run as the real
+  allowlist plus the grants only tests need (`scan xack xdel xgroup|create xreadgroup`, which V2 source never calls): same 210 passed with
+  **0 ACL denials**. A production-only run (no test grants) fails 45 tests, all explained: tests that play crawler2 write to its intake
+  stream, which V2 correctly cannot.
+* **Negative controls (all denied):** FLUSHALL, FLUSHDB, KEYS, CONFIG, ACL, DEBUG (via ACL DRYRUN), keys outside `fp:`, writes and trims of
+  crawler2's intake stream and of crawler2's frontier keys. The `default` user is refused; a password **without** a username authenticates
+  nothing, so there is no silent fallback to a wider account.
+* **Dependency:** V2 can only log in as a named user with the `fp/credential-support` change (`RedisConfig.username`). That branch was
+  reviewed by running its code from a separate clone; **it is not merged**, and `main` of the Fingerprinter cannot use this user yet.
+* **Evidence:** `benchmarks/p5-redis-acl/evidence/fp-v2-20261202T110746Z.json` (Redis 7.4.2-alpine, crawler2 71b9810, Fingerprinter f41c9d3).
+  One earlier run had a single unexplained transient in `test_targets` with no ACL denial; it passed 10/10 in isolation and 0 failures
+  occurred in either full run above. It is recorded, not explained.
+* **Limit:** a throwaway Redis, not a long-running production deployment; the Fingerprinter's own matching workload at scale is untested here.
 
 ### Egress proxy — independent verification and review (NitKit, 2026-12-01, on 6229a14)
 
