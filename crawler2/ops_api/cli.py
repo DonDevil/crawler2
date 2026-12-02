@@ -20,8 +20,11 @@ import structlog
 from pydantic import SecretStr
 
 from crawler2.core.configuration import Settings
+from crawler2.frontier.redis import RedisFrontier
+from crawler2.frontier.redis.frontier import connect_redis
 from crawler2.ops_api.auth import SCOPES, TokenStore, issue_token
-from crawler2.ops_api.backend import ScyllaOpsBackend
+from crawler2.ops_api.backend import CombinedBackend, ScyllaOpsBackend
+from crawler2.ops_api.redis_backend import RedisOpsBackend
 from crawler2.ops_api.sandbox import SandboxConfig, SandboxResetter, delete_redis_namespace
 from crawler2.ops_api.server import build_server
 from crawler2.storage.scylla import Migrator, ScyllaSession, ScyllaStorage
@@ -106,11 +109,17 @@ def main(argv: list[str] | None = None) -> int:
 
     settings = Settings()
     reader = ScyllaStorage.open(settings.scylla, instance="ops-api")
-    backend = ScyllaOpsBackend(
+    scylla_backend = ScyllaOpsBackend(
         reader,
         writer=_writer(settings),
         migrator_settings=settings.scylla,
         sandbox=_sandbox(settings),
+    )
+    frontier = RedisFrontier(
+        connect_redis(settings.redis), settings.frontier, namespace=settings.redis.namespace
+    )
+    backend = CombinedBackend(
+        scylla_backend, RedisOpsBackend(frontier, strict=settings.workers.fetch.strict)
     )
     server = build_server(
         backend,

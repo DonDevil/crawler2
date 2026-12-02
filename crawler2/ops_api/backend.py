@@ -55,6 +55,18 @@ def _guard[**P, R](fn: Callable[P, R]) -> Callable[P, R]:
     return wrapper
 
 
+class CombinedBackend:
+    """The Scylla-backed and Redis-backed halves behind one ``Backend``: each call is routed to exactly one of them."""
+
+    def __init__(self, scylla: ScyllaOpsBackend, redis: Any) -> None:
+        self._s, self._r = scylla, redis
+
+    def __getattr__(self, name: str) -> Any:
+        if name in {"frontier_status", "dead_letters", "pause", "resume", "config_strict"}:
+            return getattr(self._r, name)
+        return getattr(self._s, name)
+
+
 class ScyllaOpsBackend:
     def __init__(
         self,

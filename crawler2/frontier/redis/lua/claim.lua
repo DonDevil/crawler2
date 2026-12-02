@@ -6,6 +6,10 @@ local q, token = ARGV[4], ARGV[5]
 local ttl, default_interval, batch = tonumber(ARGV[6]), tonumber(ARGV[7]), tonumber(ARGV[8])
 local default_limit = tonumber(ARGV[9])
 
+-- Operator pause (ops API): a field of the `paused` hash, either this queue or '*' (all). Nothing new is claimed;
+-- leases already held keep heartbeating and finishing, and promotion resumes with the next unpaused claim.
+if redis.call('HGET', P .. 'paused', q) or redis.call('HGET', P .. 'paused', '*') then return false end
+
 promote_scheduled(batch)
 promote_gates(batch, default_interval)
 promote_yields(batch)

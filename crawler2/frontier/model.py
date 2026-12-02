@@ -208,6 +208,8 @@ class FrontierStats:
     counters: dict[str, int] = field(default_factory=dict)
     saturated_domains: int = 0
     """Domains at their in-flight limit (not claimable until a lease ends)."""
+    paused: tuple[str, ...] = ()
+    """Queue names an operator has paused, or ``*`` for all (nothing new is claimed there)."""
 
     @property
     def active_tasks(self) -> int:

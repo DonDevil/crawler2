@@ -59,6 +59,21 @@ class FakeBackend:
     ) -> dict[str, Any]:
         return self._rec("review_set_status", domain, candidate_id, status, actor)
 
+    def frontier_status(self) -> dict[str, Any]:
+        return self._rec("frontier")
+
+    def dead_letters(self, limit: int) -> dict[str, Any]:
+        return self._rec("dead_letters", limit)
+
+    def pause(self, queue: str | None, reason: str, actor: str) -> dict[str, Any]:
+        return self._rec("pause", queue, reason, actor)
+
+    def resume(self, queue: str | None, actor: str) -> dict[str, Any]:
+        return self._rec("resume", queue, actor)
+
+    def config_strict(self) -> dict[str, Any]:
+        return self._rec("config_strict")
+
     def sandbox_reset(self, confirm: str, actor: str) -> dict[str, Any]:
         if self.sandbox is None:
             raise OpsError(
@@ -234,7 +249,8 @@ def test_a_valid_status_change_reaches_the_backend_with_the_authenticated_actor(
 def test_unknown_paths_and_wrong_methods(service: Any) -> None:
     url, _, t = service
     assert httpx.get(f"{url}/v1/nope", headers=auth(t["read"])).status_code == 404
-    assert httpx.get(f"{url}/v1/pause", headers=auth(t["read"])).status_code == 404  # not offered
+    assert httpx.get(f"{url}/v1/workers", headers=auth(t["read"])).status_code == 404  # not offered
+    assert httpx.get(f"{url}/v1/pause", headers=auth(t["read"])).status_code == 405  # POST only
     assert httpx.post(f"{url}/v1/jobs", json={}, headers=auth(t["control"])).status_code == 405
     for method in ("PUT", "DELETE", "PATCH"):
         assert (
@@ -430,3 +446,59 @@ def test_redis_deletion_touches_only_the_sandbox_namespace() -> None:
         with pytest.raises(ValueError):
             delete_redis_namespace(client, bad)
     assert sorted(client.unlinked) == ["demo:a", "demo:b"]
+
+
+# --- Redis-side routes ------------------------------------------------------------------------
+
+
+def test_frontier_reads_need_read_scope_and_pause_needs_control(service: Any) -> None:
+    url, backend, t = service
+    for path in ("/v1/frontier", "/v1/frontier/dead-letters", "/v1/config/strict"):
+        assert httpx.get(url + path).status_code == 401
+        assert httpx.get(url + path, headers=auth(t["read"])).status_code == 200
+    for path in ("/v1/pause", "/v1/resume"):
+        r = httpx.post(url + path, headers=auth(t["read"]), json={})
+        assert r.status_code == 403  # read scope does not imply control
+    assert [c[0] for c in backend.calls] == ["frontier", "dead_letters", "config_strict"]
+
+
+def test_pause_and_resume_pass_validated_arguments_and_the_actor(service: Any) -> None:
+    url, backend, t = service
+    h = auth(t["control"])
+    assert (
+        httpx.post(
+            url + "/v1/pause", headers=h, json={"queue": "browser", "reason": "deploy"}
+        ).status_code
+        == 200
+    )
+    assert httpx.post(url + "/v1/pause", headers=h, json={}).status_code == 200
+    assert httpx.post(url + "/v1/resume", headers=h, json={"queue": "tor"}).status_code == 200
+    assert backend.calls == [
+        ("pause", ("browser", "deploy", "controller")),
+        ("pause", (None, "", "controller")),
+        ("resume", ("tor", "controller")),
+    ]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [{"queue": "nope"}, {"queue": 3}, {"reason": "x" * 201}, {"reason": 5}, {"extra": 1}],
+)
+def test_pause_rejects_bad_bodies_before_the_backend(service: Any, body: dict[str, Any]) -> None:
+    url, backend, t = service
+    r = httpx.post(url + "/v1/pause", headers=auth(t["control"]), json=body)
+    assert r.status_code == 400 and r.json()["error"]["code"] == "invalid_request"
+    assert backend.calls == []
+
+
+def test_dead_letter_limit_is_bounded(service: Any) -> None:
+    url, backend, t = service
+    assert (
+        httpx.get(url + "/v1/frontier/dead-letters?limit=201", headers=auth(t["read"])).status_code
+        == 400
+    )
+    assert (
+        httpx.get(url + "/v1/frontier/dead-letters?limit=7", headers=auth(t["read"])).status_code
+        == 200
+    )
+    assert backend.calls == [("dead_letters", (7,))]

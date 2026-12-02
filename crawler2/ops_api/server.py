@@ -14,6 +14,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import structlog
 
+from crawler2.core.configuration import ExecutionQueue
 from crawler2.ops_api.auth import Consumer, TokenStore
 
 log = structlog.get_logger("crawler2.ops_api")
@@ -50,6 +51,11 @@ class Backend(Protocol):
         self, domain: str, candidate_id: str, status: str, actor: str
     ) -> dict[str, Any]: ...
     def sandbox_reset(self, confirm: str, actor: str) -> dict[str, Any]: ...
+    def frontier_status(self) -> dict[str, Any]: ...
+    def dead_letters(self, limit: int) -> dict[str, Any]: ...
+    def pause(self, queue: str | None, reason: str, actor: str) -> dict[str, Any]: ...
+    def resume(self, queue: str | None, actor: str) -> dict[str, Any]: ...
+    def config_strict(self) -> dict[str, Any]: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,10 +87,16 @@ ROUTES: tuple[Route, ...] = (
         mutating=True,
     ),
     _r("POST", r"/v1/sandbox/reset", "ops:admin", "sandbox_reset", mutating=True),
+    _r("GET", r"/v1/frontier", "ops:read", "frontier"),
+    _r("GET", r"/v1/frontier/dead-letters", "ops:read", "dead_letters"),
+    _r("GET", r"/v1/config/strict", "ops:read", "config_strict"),
+    _r("POST", r"/v1/pause", "ops:control", "pause", mutating=True),
+    _r("POST", r"/v1/resume", "ops:control", "resume", mutating=True),
 )
 
 _DOMAIN = re.compile(r"^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$")
 _STATUSES = frozenset({"new", "confirmed", "rejected", "ignored"})
+_QUEUES = frozenset(q.value for q in ExecutionQueue)
 
 
 def _limit(query: dict[str, list[str]], default: int, maximum: int) -> int:
@@ -160,6 +172,24 @@ def _dispatch(
             if unknown or not isinstance(body.get("confirm"), str):
                 raise bad_request('body must be exactly {"confirm": "<phrase>"}')
             return backend.sandbox_reset(body["confirm"], actor)
+        case "frontier":
+            return backend.frontier_status()
+        case "dead_letters":
+            return backend.dead_letters(_limit(query, 50, 200))
+        case "config_strict":
+            return backend.config_strict()
+        case "pause" | "resume":
+            body = body or {}
+            unknown = set(body) - {"queue", "reason"}
+            queue = body.get("queue")
+            reason = body.get("reason", "")
+            if unknown or (queue is not None and queue not in _QUEUES):
+                raise bad_request(f"body may hold only queue (one of {sorted(_QUEUES)}) and reason")
+            if not isinstance(reason, str) or len(reason) > 200:
+                raise bad_request("reason must be a string of at most 200 characters")
+            if route.handler == "pause":
+                return backend.pause(queue, reason, actor)
+            return backend.resume(queue, actor)
     raise OpsError(500, "internal_error", "unrouted handler")  # pragma: no cover
 
 

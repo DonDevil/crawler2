@@ -307,10 +307,13 @@ class RedisFrontier:
         pipe.zcard(p + "dead")
         pipe.hgetall(p + "stats")
         pipe.scard(p + "full")
+        pipe.hkeys(p + "paused")
         for q in self._queues:
             pipe.zcard(p + f"ready:{q.value}")
         try:
-            depth, scheduled, leased, gated, dead, counters, full, *eligible = pipe.execute()
+            depth, scheduled, leased, gated, dead, counters, full, paused, *eligible = (
+                pipe.execute()
+            )
         except redis.RedisError as exc:
             raise FrontierUnavailableError(f"stats: {exc}") from exc
         return FrontierStats(
@@ -322,7 +325,33 @@ class RedisFrontier:
             dead_letters=dead,
             counters={k: int(v) for k, v in counters.items()},
             saturated_domains=int(full),
+            paused=tuple(sorted(paused)),
         )
+
+    # -- operator control (ops API) ----------------------------------------
+
+    def pause(self, queue: ExecutionQueue | None = None, *, reason: str = "") -> None:
+        """Stop new claims on ``queue`` (all when ``None``). Idempotent; held leases go on."""
+        field = "*" if queue is None else queue.value
+        try:
+            self._r.hset(self._prefix + "paused", field, reason[:200] or "paused")
+        except redis.RedisError as exc:
+            raise FrontierUnavailableError(f"pause: {exc}") from exc
+
+    def resume(self, queue: ExecutionQueue | None = None) -> None:
+        """Undo one ``pause`` (the same ``queue``, or the global one for ``None``). Idempotent."""
+        field = "*" if queue is None else queue.value
+        try:
+            self._r.hdel(self._prefix + "paused", field)
+        except redis.RedisError as exc:
+            raise FrontierUnavailableError(f"resume: {exc}") from exc
+
+    def paused(self) -> dict[str, str]:
+        """Paused fields (queue name or ``*``) with the reason given."""
+        try:
+            return dict(cast(dict[str, str], self._r.hgetall(self._prefix + "paused")))
+        except redis.RedisError as exc:
+            raise FrontierUnavailableError(f"paused: {exc}") from exc
 
     def dead_letters(self, limit: int = 100) -> list[dict[str, str]]:
         """Most recent recovery-exhausted tasks (task fields incl. ``url``, ``err``)."""
