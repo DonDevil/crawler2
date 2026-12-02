@@ -302,3 +302,26 @@ Status words: *Deployed* = running on the live host. *Tested* = my own test with
 2. Restore test from the off-machine copy; a timer-fired backup and reboot test; Redis/MinIO/Qdrant backup methods.
 3. Dhanush: its own report consolidation (images it builds, `localhost/crawler2-app:dev` and `localhost/crawler2-browser:dev`, have no digest by nature; `piracy-website` FROM pins unaudited); M1's Redis/MinIO hardening on its own host (M1's results above are marked independently verified only where M2 read them back).
 4. Firewall rollout (last).
+
+## 21. Review pass (NitKit, 2026-12-02 evening, IST ~19:00)
+
+Verified results only. Status words per `docs/README.md`.
+
+| Item | Status | Evidence |
+|---|---|---|
+| Git reconciliation | **Completed and verified** | Fetched `origin`. Local `main` was 4 commits ahead (`76df2b4`, `6fdfbfe`, `286a8e5`, `b74b189`), none behind; `origin/main` (`08a529d`) is an ancestor, so the push was a fast-forward `08a529d..b74b189`. Diff vs origin = 12 ops/docs files, scanned: no secrets, no ignored files. `p5/job-url-association` (`cff60a9`, M1) is based on `08a529d`, not merged |
+| V015 review | **Not ready: one blocker, awaiting M1 and owner approval** | See below. Nothing applied to live Scylla |
+| Live schema | Verified (reader role, read-only) | `schema_migrations` has versions 1..14, V014 checksum `4e10617a…`; `crawler2`, `fingerprinter`, `system_auth` are NTS `datacenter1:1`; no tablets row for `crawler2` (LWT available) |
+| Backup timer, linger, alert | **Completed and verified** | `crawler2-backup.timer` next 03:34 IST, `crawler2-backup-check.timer` hourly (last run 18:00 OK), `Linger=yes`. `check` against a copy of the status file: 25 h old → OK (rc 0), 27 h old → FAIL (rc 1), so the alert fires at the 26 h limit; `crawler2-backup-check.service` has `OnFailure=crawler2-backup-alert.service` |
+| Backup failure handling | Verified by code reading only | `scheduled-backup.sh`: `last_success_utc` is written only when local verification passed and, with `REMOTE` set, the off-box copy was remote-verified; a failed off-box copy exits 4 and records only `last_attempt_*`. A failing run was **not** induced |
+| Off-machine restore | **Pending** | The write-only key cannot read the copy back. A read path from Dhanush was requested; local-set restore (123/123 tables, 0 count differences) remains the only restore evidence |
+| TLS errors in Scylla log | **Unattributed** | The container was recreated at 11:51 UTC, so the earlier log is gone. The current log has four `cql_server` lines: GnuTLS -15 "unexpected TLS packet" ×2 at 11:57:35 and -24 "Decryption has failed" ×2 at 11:59:21 UTC. No client identity is logged; source unknown |
+| Scylla container | Verified | non-default caps: drop ALL, add 5; `no-new-privileges`; root fs writable (Scylla needs it); image `sha256:a9d90408…` |
+
+### V015 review findings
+1. **Blocker: `V014__crawl_job_id.cql` is edited on the branch** (a comment line). Checksums are sha256 of the file; live V014 was applied with `4e10617a…`, the branch file hashes to `16b975c7…`. `status()` would report "V014 changed after it was applied" and `migrate` would refuse. Fix: restore V014 byte-identical to main in a follow-up commit.
+2. V015 itself is additive (`CREATE TABLE IF NOT EXISTS` ×2: `crawl_job_urls`, `crawl_jobs_by_url`), re-runnable, touches no V001-V014 object. Grants are keyspace-level in `provision-scylla-roles.sh`, so the app (SELECT/MODIFY) and reader roles cover the new tables with no extra grant. The code uses LWT (`IF NOT EXISTS`/`IF EXISTS`, SERIAL); live keyspace has no tablets and RF=1, so LWT works.
+3. Rollback: drop the two tables and delete the `schema_migrations` row for 15 (migrator role); no V014 data is involved. A V015-aware crawler must not run against a pre-V015 schema (its admission writes would fail), and a V014-only crawler against V015 is harmless (new tables ignored). So: apply V015 first, then deploy the branch code.
+4. Reading the runtime diff: `_report` now returns `JobUrlState | None`; `_record_job_outcome` is best effort (logged, not retried), so a lost write loses only the job summary. `admit.lua` returns a third element (owning job); this changes script output shape and must reach live Redis with the code.
+5. Test evidence from M1 for `_record_job_outcome` and the runtime integration tests: **requested, not yet received**.
+6. Backup position: newest verified set `bk20261202T115239Z` (11:56 UTC, 1.0 GB, remote-verified). A fresh backup should be taken immediately before applying V015.
