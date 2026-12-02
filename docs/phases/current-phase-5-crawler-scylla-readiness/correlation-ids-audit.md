@@ -128,7 +128,7 @@ Everything in sections 1–7 that concerns storage was checked against the code 
 
 * Minted **once, at the origin command**, as an allocated id (`CrawlJobId`, same pattern as `CorrelationId` in `contracts/ids.py`). The crawler never invents one for a task that has none: a task without a job stays `None`.
 * **Children inherit.** A link discovered while crawling a job's task is admitted into the *same* job; one hop or ten, the id is copied, never re-minted (the parent's `correlation_id` stays provenance only, §4.3).
-* **First admission wins.** The frontier already refuses to overwrite a task on duplicate admission, so a URL first admitted by job A and re-found by job B keeps job A. Job B's sighting does not re-tag it. Consequence, stated plainly: a job's records are "tasks this job created", not "every URL this job saw".
+* **A task has one owner job; URLs have many jobs.** The frontier still refuses to overwrite a task on duplicate admission, so the *task* (and its attempt rows) keeps the job that created it. That is the owner, **not** the whole truth about which jobs met the URL: since V015 every job-tagged sighting is also recorded in the many-to-many association of section 10. (Superseded design, kept for history: "first job wins, job B's sighting is lost" was the V014-only behaviour and is no longer the permanent design.)
 * Legacy/absent: tasks, attempts and rows written before this change have `crawl_job_id` NULL, and a claim without a `job` field reads as `None` (same fallback as `cor`).
 
 **Propagation (crawler side, mine).** `seeds`/`search` mint the id and pass it to admission → Redis task hash field `job` (`admit` script, returned by `claim`; `Claim.crawl_job_id`) → recorder (keyword, default `None`) → fetch attempt storage → emitted event envelope → extraction/media/admission copy it to child tasks. **Open choice for NitKit:** carry it in the envelope as the already-existing `metadata["crawl_job_id"]` (no contract version change, untyped) or as a first-class optional `EnvelopeHeader.crawl_job_id` (typed, additive). Recommendation: first-class optional field, because the operational API filters by it; the codec must keep decoding old envelopes without it.
@@ -147,4 +147,32 @@ Deliberately not added: job columns on page/media tables (reachable via the atte
 
 **Required tests.** Frontier: admit with `job` → claim carries it; `fail`, `defer`, lease expiry and recovery keep it; duplicate admission with another job does not overwrite; legacy task without `job` → `None`. Seeds/search: one run = one id, a second run = a different id. Propagation: a child admitted from a job's event carries the parent's job and its own new `correlation_id`. Storage (isolated TLS node, NitKit reads back independently): attempts of two jobs are listed by `attempts_by_crawl_job` separately; one job's attempts share the id and differ in `correlation_id`; legacy rows read back `None`. Envelope: old bytes without the field still decode.
 
-**Open questions.** (1) Envelope field vs metadata key (above). (2) Does a scheduled re-crawl of an already-known URL create a new task, and so should it be tagged with the new job? Today admission is idempotent, so it would keep the first job. (3) Retention of `crawl_jobs` (proposed: none, rows are tiny).
+**Open questions.** (1) Envelope field vs metadata key (above). (2) *Resolved 2026-12-02 (developer decision): many-to-many association, section 10.* (3) Retention of `crawl_jobs` (proposed: none, rows are tiny).
+
+## 10. Job-to-URL association (V015, Phase 5 decision: many-to-many; replaces first-job-wins as the permanent design)
+
+**Decision and why.** A URL is an independently identified resource (`url_id` is derived from the canonical URL and never changes); a crawl job is one operator run. One URL can be met by many jobs and one job meets many URLs. With only the task-level
+tag, a second job that re-found a known URL left no trace, so "what did job B see?" was unanswerable and a re-crawl campaign looked empty. The relationship is therefore stored as its own rows, not as a list inside a scalar field, and global
+deduplication (one active task per URL) is kept strictly separate from the association.
+
+**Tables (V015, additive, no TTL; NitKit owns the live schema, applied only with the owner's approval).**
+
+| Table | Key | Purpose |
+|---|---|---|
+| `crawl_job_urls` | `((crawl_job_id, bucket), url_id)`, `bucket` = low 4 bits of `url_id` (16 partitions per job) | which URLs a job met; `first_associated_at` (written once), `last_associated_at`, job-specific `state`/`state_at`, `task_id`, `fetch_attempt_id`, `shared_with_job` |
+| `crawl_jobs_by_url` | `((url_id), crawl_job_id)` | reverse index: which jobs met a URL, with the first-association time |
+
+**Idempotency.** The forward row is created by `INSERT ... IF NOT EXISTS` (a lightweight transaction; the cost is one Paxos round per *new* association, accepted because associations are far fewer than fetches and need a stable first sighting).
+A repeat sighting in the same job only moves `last_associated_at`. The reverse row is an upsert whose value is copied from the forward row, so retries and a half-failed earlier write converge. Canonical URL identity and discovery history are never written.
+
+**Job-specific state** (independent per job): `queued` (this job owns an active task, or re-queued one), `joined` (another job's active task already covers the URL; `shared_with_job` names it), `skipped_recent` (inside the job's revisit window, deliberately not re-crawled),
+`blocked`, `rejected_full`, `source_deferred`, and the attempt outcomes `retrying`, `succeeded`, `failed`. Admission-time states never overwrite what the job already learned, except `queued`, which records a genuine re-crawl inside the job. An outcome is written only
+to the owner job's row; jobs that `joined` the task receive the same terminal outcome (`succeeded`/`failed`) with `shared_with_job` retained, so a reader can tell a shared outcome from an attempt the job ran itself.
+
+**Re-crawl rules.**
+1. Admission records the association for every job-tagged candidate whatever the decision, *after* the frontier answer. The outcome comes from the frontier reply (`admit` now also returns the existing task's owner job).
+2. A finished task is deleted from Redis (ADR-016: no permanent "visited" record), so a later job that admits the same URL gets a **new task of its own**, tagged with that job, subject to the Scylla revisit window (`revisit_after_s`, per call; `0` forces a re-crawl campaign).
+3. While a task is active, a second job does not create a duplicate task: it `joined`s the existing one. Repeated discovery inside one job creates no extra task and no extra association row.
+4. Redis and Scylla are consistent by idempotence, not by a transaction: if the association write fails after the frontier admit, the admission handler is retried; the frontier answers `duplicate` and the association is written then. A lost outcome write (best effort, logged) loses only the job-level summary; the attempt rows keep `crawl_job_id`.
+
+**Limits.** `jobs_for_url` and joined-state resolution read at most 200 jobs per URL. Listing a job's URLs reads the 16 buckets in order and is bounded by `limit`. Per-job counts are derived, not stored (no counter tables). A job that joined a task that is then dead-lettered is reported `failed` with `shared_with_job` set.

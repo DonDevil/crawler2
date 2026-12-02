@@ -128,7 +128,10 @@ class RedisFrontier:
 
     @staticmethod
     def _admit_result(reply: list[str]) -> AdmitResult:
-        return AdmitResult(AdmitOutcome(reply[0]), reply[1] or None)
+        job = reply[2] if len(reply) > 2 and reply[2] else None
+        return AdmitResult(
+            AdmitOutcome(reply[0]), reply[1] or None, CrawlJobId(job) if job else None
+        )
 
     # -- producer API ------------------------------------------------------
 

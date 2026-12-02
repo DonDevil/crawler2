@@ -3,8 +3,9 @@
 -- [12] context payload ('' = none; opaque, survives until the task ends),
 -- [13] correlation id of the task ('' = none; written only when the task is created, so a
 -- duplicate or merged admission never replaces it and retries keep it),
--- [14] crawl job id ('' = none; same rule: written only on creation, so the first admitting job keeps the task).
--- Returns {outcome, existing_state}.
+-- [14] crawl job id ('' = none; same rule: written only on creation, so the first admitting job owns the task; other jobs are associated in Scylla, not by re-tagging).
+-- Returns {outcome, existing_state, existing_job}; existing_job is the job that owns the active task ('' = none) so the caller
+-- can record a joining job's association (docs/architecture/frontier.md, job-to-URL association).
 local id, url, dom, q = ARGV[4], ARGV[5], ARGV[6], ARGV[7]
 local pri = tonumber(ARGV[8])
 local due = now
@@ -15,7 +16,7 @@ local cor = ARGV[13]
 local job = ARGV[14] or ''
 
 local tk = task_key(id)
-local t = redis.call('HMGET', tk, 'st', 'pri', 'q', 'dom', 'due', 'seq', 'att')
+local t = redis.call('HMGET', tk, 'st', 'pri', 'q', 'dom', 'due', 'seq', 'att', 'job')
 local st = t[1]
 -- A dead letter is a report, not a dedup record; it is replaced only if the
 -- new task is accepted.
@@ -46,10 +47,10 @@ if st then
   end
   if changed then
     count('merged')
-    return {'merged', st}
+    return {'merged', st, t[8] or ''}
   end
   count('duplicate')
-  return {'duplicate', st}
+  return {'duplicate', st, t[8] or ''}
 end
 
 local depth = tonumber(redis.call('HGET', P .. 'depth', q) or '0')

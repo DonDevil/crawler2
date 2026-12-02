@@ -40,6 +40,8 @@ EXPECTED_TABLES = {
     "attempts_by_correlation": "A1 (V012, attempts of one task, 30-day TTL)",
     "attempts_by_crawl_job": "A2 (V014, attempts of one crawl job per UTC day, 30-day TTL)",
     "crawl_jobs": "J1 (V014, registry of operator runs, no TTL)",
+    "crawl_job_urls": "J2 (V015, job-to-URL association and per-job state, no TTL)",
+    "crawl_jobs_by_url": "J3 (V015, reverse index: jobs that met a URL)",
     "targets": "P2",
     "matches_by_content": "P3",
     "matches_by_target": "P4",
