@@ -265,4 +265,4 @@ The blocker in 18.1 is resolved: `fs.aio-max-nr` was raised at runtime on all th
 | Runtime container hardening | Check on M1/M2 pending |
 | Image digest pinning | Open |
 | Operational API | Contract only; implementation open |
-| Two-machine Scylla topology | To be assessed; no automatic RF=2 |
+| Two-machine Scylla topology | **Assessed 2026-12-02**: [two-machine-topology.md](two-machine-topology.md). Recommended: single node on NitKit, RF=1, scheduled backups copied to Dhanush `/mnt/data`; RF=2 rejected (QUORUM needs both machines). **Awaiting owner confirmation**; no backup schedule, RPO/RTO or outage test from Dhanush yet |
