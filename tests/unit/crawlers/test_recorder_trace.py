@@ -127,3 +127,25 @@ def test_both_events_of_an_attempt_carry_the_tasks_crawl_job_and_stay_distinct_p
     assert [e.crawl_job_id for e in fetches] == [job_a, job_b, None]
     assert [e.crawl_job_id for e in observed] == [job_a, job_b, None]
     assert len({e.correlation_id for e in fetches}) == 3  # distinct tasks, one job each
+
+
+def test_the_job_reaches_the_attempt_repository_not_only_the_events() -> None:
+    from antipiracy_contracts.ids import CrawlJobId
+
+    attempts, pages = _Sink(), _Sink()
+    recorder = StorageRecorder(attempts, pages, _Objects(), worker="dev-1:http:1:" + "0" * 32)  # type: ignore[arg-type]
+    url = UrlRef.of("http://example.com/")
+    result = FetchResult(
+        outcome=Outcome.NETWORK_ERROR,
+        capability=FetchCapability.HTTP,
+        requested_url=url.url,
+        final_url=None,
+        status=None,
+        content_type=None,
+        body=None,
+    )
+    now = datetime.now(UTC)
+    job = CrawlJobId.new()
+    recorder.record(url, result, started_at=now, finished_at=now, crawl_job_id=job)
+    recorder.record(url, result, started_at=now, finished_at=now)
+    assert [kw["crawl_job_id"] for kw in attempts.kw] == [job, None]

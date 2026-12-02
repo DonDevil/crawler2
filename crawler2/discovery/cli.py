@@ -17,6 +17,7 @@ import signal
 import sys
 import time
 from dataclasses import asdict, dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -242,12 +243,34 @@ def cmd_admit(args: Any, settings: Settings) -> int:
     return 0
 
 
+def _start_job(ctx: Any, kind: str, source: str, label: str) -> CrawlJobId:
+    """One run = one crawl job (an ``--every`` repetition is a new job). Registered before any URL
+    is admitted so every tagged task has a registry row; a registry failure never blocks the run
+    (the id is still minted and propagated, the job simply has no registry row)."""
+    job = CrawlJobId.new()
+    try:
+        ctx.storage.crawl_jobs.register(
+            job, kind=kind, source=source[:100], label=label[:100], started_at=datetime.now(UTC)
+        )
+    except StorageError as exc:
+        _log.warning("crawl_job_register_failed", crawl_job_id=str(job), error=str(exc)[:200])
+    return job
+
+
+def _finish_job(ctx: Any, job: CrawlJobId) -> None:
+    """Only a run that completed writes ``finished_at``; a crash leaves it NULL (= unknown)."""
+    try:
+        ctx.storage.crawl_jobs.finish(job, finished_at=datetime.now(UTC))
+    except StorageError as exc:
+        _log.warning("crawl_job_finish_failed", crawl_job_id=str(job), error=str(exc)[:200])
+
+
 def cmd_seeds(args: Any, settings: Settings) -> int:
     ctx = build(settings)
     meta = dict(item.split("=", 1) for item in args.meta)
 
     def run() -> None:
-        job = CrawlJobId.new()  # one run = one crawl job (an --every repetition is a new job)
+        job = _start_job(ctx, "seeds", args.source, Path(args.file).name)
         report = load_seeds(
             Path(args.file),
             source=args.source,
@@ -258,6 +281,7 @@ def cmd_seeds(args: Any, settings: Settings) -> int:
             crawl_job_id=job,
         )
         print(json.dumps(asdict(report) | {"crawl_job_id": str(job)}, sort_keys=True), flush=True)
+        _finish_job(ctx, job)
 
     return _repeat(args.every, run)
 
@@ -280,10 +304,11 @@ def cmd_search(args: Any, settings: Settings) -> int:
     )
 
     def run() -> None:
-        job = CrawlJobId.new()  # one run = one crawl job (an --every repetition is a new job)
+        job = _start_job(ctx, "search", "search", Path(args.queries).name)
         for report in runner.run(queries, crawl_job_id=job):
             doc = asdict(report) | {"query_file_sha256": digest, "crawl_job_id": str(job)}
             print(json.dumps(doc, sort_keys=True), flush=True)
+        _finish_job(ctx, job)
 
     return _repeat(args.every, run)
 

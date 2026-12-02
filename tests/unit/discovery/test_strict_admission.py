@@ -293,6 +293,21 @@ def test_review_lead_is_persisted_with_event_identity_and_time() -> None:
     assert cand.page_version_id == env.payload.page_version_id.uuid  # type: ignore[attr-defined]
 
 
+def test_review_lead_carries_the_events_crawl_job_and_none_without_one() -> None:
+    from antipiracy_contracts.ids import CrawlJobId
+
+    job = CrawlJobId.new()
+    for event_job, expected in ((job, job.uuid), (None, None)):
+        sink = _Sink()
+        svc, _ = _with_sink(sink)
+        env = nofollow_event(PAGE, NOFOLLOW_LINKS[:1]).model_copy(
+            update={"crawl_job_id": event_job}
+        )
+        svc.handle(env)
+        ((cand, _),) = sink.calls
+        assert cand.crawl_job_id == expected  # type: ignore[attr-defined]
+
+
 def test_invalid_review_lead_is_dropped_not_retried() -> None:
     from crawler2.storage.errors import InvalidRecordError
 
