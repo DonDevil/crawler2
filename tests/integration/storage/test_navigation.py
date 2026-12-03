@@ -229,6 +229,7 @@ def test_final_status_mapping() -> None:
         TraversalStatus.FETCH_FAILED: "failed",
         TraversalStatus.TIMEOUT: "failed",
         TraversalStatus.REDIRECT_LOOP: "stopped",
+        TraversalStatus.REDIRECT_LIMIT: "stopped",
         TraversalStatus.SSRF_BLOCKED: "stopped",
     }
     for status, coarse in expected.items():

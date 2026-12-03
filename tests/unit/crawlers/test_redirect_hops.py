@@ -182,3 +182,12 @@ def test_filmhub_fourth_hop_blocked_with_local_cidr_scoped() -> None:
     assert reqs == extra[:4]
     assert r.navigation is not None
     assert r.navigation.stop_reason == "redirect_limit_exceeded"
+
+
+def test_every_traversal_status_has_a_persisted_coarse_bucket() -> None:
+    """redirect_limit must not raise KeyError when a navigation record is persisted."""
+    from crawler2.crawlers.policy import TraversalStatus
+    from crawler2.storage.scylla.navigation import _COARSE
+
+    assert set(TraversalStatus) == set(_COARSE)
+    assert _COARSE[TraversalStatus.REDIRECT_LIMIT] == "stopped"

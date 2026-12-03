@@ -109,6 +109,7 @@ _COARSE = {
     TraversalStatus.FETCH_FAILED: "failed",
     TraversalStatus.TIMEOUT: "failed",
     TraversalStatus.REDIRECT_LOOP: "stopped",
+    TraversalStatus.REDIRECT_LIMIT: "stopped",
     TraversalStatus.SSRF_BLOCKED: "stopped",
 }
 

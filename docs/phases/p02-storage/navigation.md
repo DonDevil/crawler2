@@ -43,7 +43,7 @@ Execution host of every test: NitKit (Scylla-side); live dev node via Docker net
 | Phase 3 field (`NavigationRecord` / `Provenance`) | Stored in | Column | Representation |
 |---|---|---|---|
 | `status` (`TraversalStatus`, 7 values) | N1, N2, N3, N4 | `status` | exact enum value; **never collapsed** |
-| (derived) coarse bucket | N1–N4 | `final_status` | `completed/blocked/failed/stopped`, derived from `status` (success→completed; policy_blocked, budget_exhausted→blocked; fetch_failed, timeout→failed; redirect_loop, ssrf_blocked→stopped) |
+| (derived) coarse bucket | N1–N4 | `final_status` | `completed/blocked/failed/stopped`, derived from `status` (success→completed; policy_blocked, budget_exhausted→blocked; fetch_failed, timeout→failed; redirect_loop, redirect_limit, ssrf_blocked→stopped) |
 | `started_at`, `finished_at` (ISO-8601 strings) | N1 | `started_at`, `finished_at` | `timestamp` (UTC instant, ms precision). `""`→NULL; naive time → `InvalidRecordError` |
 | `recorded_at` (caller argument) | key of N1–N4 | `recorded_at` | must be tz-aware; the crawler passes the parsed `finished_at` |
 | `surface` | N1, N2, N3, N4 | `surface` | `http`/`browser` |
