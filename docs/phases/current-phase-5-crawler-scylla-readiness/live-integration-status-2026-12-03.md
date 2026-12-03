@@ -1,7 +1,7 @@
 # Phase 5 live integration status — 2026-12-03 (M1 Dhanush-Ubuntu + M2 NitKit)
 
 Result: **PARTIALLY PASSED.** The crawler-to-live-Scylla path works end to end for fetch, job association, extraction, V015, V016, MinIO and the Operational API.
-Two stages are **not** proven: crawler-output → Fingerprinter, and the browser *queue* path against live Scylla. Phase 5 is not closed.
+One stage is **not** proven: crawler-output → Fingerprinter. The browser queue path is proven only with a local fixture, not a real FilmHub page. Phase 5 is not closed.
 Single Scylla node, RF=1: this is **not** high availability and nothing here claims production resilience.
 
 Everything below marked LIVE ran against NitKit's live Scylla (`192.168.29.226:19042`, TLS verified with `secrets/tls/ca.pem`, role `crawler2_app`) and M1's real Redis (ACL on, user `crawler2`) and M1's MinIO (user `crawler2-svc`). Dev-node evidence is labelled DEV. The `dev_rehearsal_*.sh` scripts are DEV scripts and are unchanged.
@@ -20,7 +20,9 @@ Everything below marked LIVE ran against NitKit's live Scylla (`192.168.29.226:1
 | V015 job→URL (LIVE) | jobs `job_01a23cdf…`(A) / `job_01a23ce0…`(B) (run 1707) and `job_01a23ce45…`/`job_01a23ce48…`/`job_01a23ce4d…`/`job_01a23ce505…` (run 1712): `movie-026` associated with A (17:07:18.611Z) **and** B (`joined`, shared_with_job=A, later timestamp); A's original timestamp unchanged; T2 joins T1. `crawl_job_urls.state=succeeded`. M2 read back directly. |
 | Fetch persistence (LIVE) | after MinIO fix: new 200 `response` attempts + `latest_observation` for `movie-026`/`movie-011`; outbox +5 `fetch.completed` +5 `page.observed` (run 1712); `attempts_by_crawl_job` 1 per leader job. |
 | V016 (LIVE, run 1736) | URL `http://localhost:18097/p5live-20261203-1736.html`, jobs `job_01a23cfac8877b8991139ec372637810` (ONE) and `job_01a23cfb855a7648a851f5e2242cb952` (TWO): exactly 1 `page_metadata_changes` row (title, `Live Title ONE`→`Live Title TWO`, `p5-extract/v1`, `html-normalized/v1`), `page_metadata_current` previous_value=ONE, **1** `page_revisions_by_url` revision (same normalized digest `sha256:2932e47f…` on both page versions), 1 link per version. Baseline + 12-12 FilmHub pages: 1 revision each, 0 metadata changes. |
+| MinIO unique object (LIVE) | wrote `raw/sha256/bc/96/bc963ff14e4fd9c02fea6fbf1aa9bf0bf78d3b07ac1f81df7c8ca964960d4f69` (46 B) as `crawler2-svc`, re-read, sha256 == key, still present. |
 | MinIO write/read/checksum (LIVE) | `crawler2-raw` objects `raw/sha256/db/99/db995101…7e49` (ONE) and `raw/sha256/5d/d1/5dd1a9a4…69c5` (TWO), 180 bytes each, re-read as `crawler2-svc` and re-hashed == key; Scylla observations/`latest_observation_by_url` point to those keys (M2). Objects still present. |
+| Browser click via queue (LIVE, FIXTURE) | local page `http://localhost:18099/p5click-20261203-1808.html`, job `job_01a23d17bbfa71cf9cb448e4e43f8e53`: Scylla shows `fetch_attempts_by_url` capability `http` 200 (18:08:22) then `browser` 200 (18:08:30) (the `needs_js` outcome is only in worker log/Redis, not stored); browser page version `7721a952…` has exactly 1 link, `onclick`, to `http://filmhub.test/movie/movie-051`, a URL built at click time and absent from the page source; `movie-051` then admitted (dedicated group `p5live-admit`) and fetched 200 (18:10:03); `crawl_job_urls` both `succeeded`; M2 read it back. Fixture, not a real FilmHub page. |
 | Retry behaviour (LIVE, run 1707) | all 5 claims fetched 200 but MinIO returned 403 → `defer` (`storage_unavailable`): **0 acked as success, 0 attempts, 0 outbox rows, 0 lost**, tasks re-queued and completed on re-run. |
 | Operational API (LIVE data) | loopback, roles `crawler2_reader` + Redis `ops`, bearer tokens: `/v1/health` 200; `/v1/ready` no token 401, bad token 401, read token 200; `/v1/jobs/<id>` 200 with the real job rows; `POST /v1/pause` with a read-only token 403; responses contain no Redis/credential strings. Temporary server stopped, token files shredded. |
 | Relay/extract worker path (LIVE) | one relay cycle published 222 events; extraction processed this run's 5+ events with 0 tracebacks; second relay: `outbox` 0 unpublished, 32 checkpoints advanced (M2). |
@@ -28,8 +30,8 @@ Everything below marked LIVE ran against NitKit's live Scylla (`192.168.29.226:1
 
 ## B. Completed but partially verified
 
-* **Browser click discovery**: real Chromium click executed and found a destination on FilmHub (`click_modes.py --pages 2`: unique targets off 62 → on/auto 63, 1 `destination_found`). This is the **fetcher** path with output to a JSON file. It did **not** go through the browser queue/worker and was **not** persisted to live Scylla (no seed option routes to the browser pool; escalation happens inside the HTTP worker). Earlier 20-page evaluation is preliminary (mirror recall already 100 % with clicks off).
-* **Fingerprinter**: credentials/ACL verified (above); **no crawler-discovered media item was processed**. FilmHub pages yield no media on this path, and no fixture-based run was done tonight (earlier 42 P10 tests used the `operator` Redis identity against dev stack + real Qdrant).
+* **Browser click discovery**: queue path proven live with a **fixture** (see A). Not proven against a real FilmHub page through the queue: the FilmHub evidence is the fetcher-path harness (`click_modes.py --pages 2`: unique targets off 62 → on/auto 63, 1 `destination_found`, JSON output only, nothing persisted) and the earlier preliminary 20-page evaluation (mirror recall already 100 % with clicks off).
+* **Fingerprinter**: credentials/ACL verified (above); **no crawler-discovered media item was processed**. FilmHub pages yield no media on this path (`media_by_page_version` = 0 for the 1712 page versions, read by M2), the only `media.discovered` / `encode.requested` events in M1's Redis are old `gui-prod` ones whose bodies are not in M1's MinIO, and no fixture-based run was done tonight (earlier 42 P10 tests used the `operator` Redis identity against dev stack + real Qdrant).
 * **App role least privilege**: shown by grants and by successful app reads/writes; DDL-denial and cross-keyspace probes were not run live (M2's attempt was blocked by the harness as too destructive); the earlier bounded test (`c68b787`) covers them.
 * **MinIO**: integrity proven for the 262 `crawler2-raw` objects before tonight and for the 2 test objects; **not** for the other ~1,190 buckets (Fingerprinter/integration-test buckets).
 * **Operational API**: only job readback was exercised. `/v1/trace/*`, `/v1/frontier`, review-candidate routes were not re-run against the live job.
@@ -37,7 +39,7 @@ Everything below marked LIVE ran against NitKit's live Scylla (`192.168.29.226:1
 ## C. Outstanding Phase 5 work
 
 1. Crawler output → Fingerprinter (media registry chain `media.discovered` → probe → hash → encode → Fingerprinter) with a processing result readable via the API. Needs a FilmHub target that produces media, or a labelled fixture.
-2. Browser queue path persisted to live Scylla (click-discovered destination entering normal scheduling).
+2. Browser queue path against a real FilmHub page that needs rendering and has a click-revealed destination (fixture proven only).
 3. `crawl_job_urls.fetch_attempt_id` is NULL on every live row. State advances to `succeeded` but the attempt link is never set. Not yet determined whether by design (M2 to check the code); if not, the API/Dashboard cannot link job-URL → attempt from that column (use `attempts_by_crawl_job`).
 4. Deployment: the running `crawler2-app-1` is the old image `localhost/crawler2-app:dev` (`sha256:64eb08570587…`, revision `0474053`, pre-redirect/click/V015/V016). It only runs `crawler2-check … && sleep infinity`; the live tests ran from the host (`env/bin/*` at `60c11af`). A newer image `localhost/crawler2-app:rev-a59edde` (`sha256:96eefea084bb…`, revision label `a59edde`) exists. No registry digest exists or is claimed. Recreating the container needs an explicit decision.
 5. `crawler2-svc` least-privilege MinIO user was **provisioned tonight on M1** (see D/changes); the Compose/secure provisioning is not yet part of any repeatable M1 setup step.
@@ -53,6 +55,7 @@ Scylla outage/re-claim test (branch `p5/outage-live-script`, unmerged); hard-kil
 * ~91 of those old events reference raw objects that are **not** in M1's MinIO. The extractor logs `NoSuchKey` and stops a batch at the first such event (head-of-line blocking, entry left pending). They remain pending in the default `extraction` group on M1's Redis (3 old events were processed and acked there). This run used a separate consumer group `p5live-extract` (created at this run's first event; 58 old interleaved entries were acked in that group only). Anyone running `crawler2-extract` with the default group against this Redis will stall on them until they are acked or the raw objects exist.
 * `localhost:18097` test pages and the Redis keys `sm-*`/`test-*` (leftover tasks from earlier tests) remain; nothing was cleaned.
 * Scylla traffic crosses Wi-Fi (RTT 2–110 ms observed).
+* Orphaned consumer groups on M1 Redis from tonight: `p5live-extract` (`page.observed`), `p5live-admit` (`urls.discovered`); the default `extraction` group still has 91 stalled old events.
 
 ## F. Handover for Dashboard / documentation
 
@@ -62,11 +65,11 @@ Scylla outage/re-claim test (branch `p5/outage-live-script`, unmerged); hard-kil
 * Live objects: bucket `crawler2-raw`, key layout `raw/sha256/<h[0:2]>/<h[2:4]>/<sha256>`.
 * Fingerprinter entry points: `worker/main.py`, `worker/fingerprint_worker.py`, `worker/matching_handler.py`; crawler side `crawler2-media` (`resolve|probe|hash|encode|representations`).
 * Reproduce the short live smoke: `PHASE=fetch benchmarks/p5-live/live_e2e.sh` (fetch + V015 only), `PHASE=full …` adds relay/extract (**read E first**: use a dedicated consumer group via `CRAWLER2_EXTRACTION__CONSUMER_GROUP`, and tell the Scylla owner because relay checkpoints are shared). `ONLY_T=1` runs just the title-flip pair. The script prints the real `job_…` ids for readback.
-* The Dashboard must not hide: single node/RF=1; Fingerprinter not driven by crawler output; browser queue path unverified live; `fetch_attempt_id` NULL; workers/failures endpoints absent; old outbox events relayed on 2026-12-03.
+* The Dashboard must not hide: single node/RF=1; Fingerprinter not driven by crawler output; browser queue path proven with a fixture only; `fetch_attempt_id` NULL; workers/failures endpoints absent; old outbox events relayed on 2026-12-03.
 
 ## Changes made tonight
 
-* New files: this document, `benchmarks/p5-live/live_e2e.sh`.
+* New files: this document, `benchmarks/p5-live/live_e2e.sh`; `benchmarks/p5-live/click_live.sh`.
 * Config/deployment on M1: MinIO policy `crawler2-app` + user `crawler2-svc` created on `crawler2-minio-1` via `deploy/secure/provision-minio.sh` (bucket `crawler2-raw` already existed; no deletions); a consumer group `p5live-extract` on M1 Redis. No containers recreated; no secrets rotated or printed; no schema change; V015/V016 not re-run.
 * M2: relay checkpoints snapshot kept in `~/anti_piracy/backups/p5live/`; no writes.
 
