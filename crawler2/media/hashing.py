@@ -34,6 +34,7 @@ from urllib.parse import urljoin, urlsplit
 
 import httpx
 
+from crawler2.core.redirects import DEFAULT_MAX_REDIRECT_HOPS, transition_allowed
 from crawler2.media.model import SCHEME, HashOutcome, HashRecord, ProbeRecord, Validators
 from crawler2.media.ssrf import UnsafeDestinationError
 
@@ -46,7 +47,7 @@ class HashLimits:
     timeout_s: float = 3600.0
     connect_timeout_s: float = 10.0
     read_timeout_s: float = 60.0
-    max_redirects: int = 10
+    max_redirects: int = DEFAULT_MAX_REDIRECT_HOPS
     user_agent: str = "crawler2/0.1"
 
 
@@ -159,7 +160,7 @@ class FullContentHasher:
                     target = urljoin(state.url, location.strip())
                     if urlsplit(target).scheme not in ("http", "https"):
                         raise _FailedError(HashOutcome.UNREACHABLE, "redirect to a non-http scheme")
-                    if target in seen or state.hops >= limits.max_redirects:
+                    if target in seen or not transition_allowed(state.hops, limits.max_redirects):
                         raise _FailedError(
                             HashOutcome.UNREACHABLE, "redirect loop or too many hops"
                         )

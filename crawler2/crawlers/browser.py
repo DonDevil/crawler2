@@ -50,6 +50,7 @@ from crawler2.core.netguard import (
     parse_networks,
 )
 from crawler2.core.observability import get_logger
+from crawler2.core.redirects import transition_allowed
 from crawler2.crawlers import signals
 from crawler2.crawlers.classify import classify_exception, error_info
 from crawler2.crawlers.http import HttpFetcher
@@ -82,7 +83,6 @@ _log = get_logger("crawlers.browser")
 
 _LOCAL_SCHEMES = frozenset({"data", "blob", "about"})
 _REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
-_MAX_SUBRESOURCE_HOPS = 10
 
 """Never leave the browser process; every other scheme is validated (or refused)."""
 _RSS_CHECK_EVERY = 10
@@ -451,6 +451,7 @@ class _PageObserver:
         tracker: NavigationTracker | None = None,
     ) -> None:
         self.tracker = tracker
+        self._max_redirects = settings.max_redirects
         self.main_page: Page | None = None
         self.policy_blocked = 0
         self.hops: list[Hop] = []
@@ -609,10 +610,15 @@ class _PageObserver:
         main = self._is_main_frame_nav(request)
         try:
             response = await route.fetch(max_redirects=0, timeout=self._fetch_timeout_ms())
-            for _ in range(_MAX_SUBRESOURCE_HOPS):
+            followed = 0
+            while True:
                 location = response.headers.get("location")
                 if response.status not in _REDIRECT_STATUSES or not location:
                     break
+                if not transition_allowed(followed, self._max_redirects):
+                    self.redirect_error = self.redirect_error or main
+                    await route.abort("failed")  # too many redirect transitions
+                    return
                 target = urljoin(url, location.strip())
                 # a main-frame navigation is re-issued as a GET; a 307/308 of a non-GET one
                 # must keep its method and body, so it is followed in place instead
@@ -626,10 +632,7 @@ class _PageObserver:
                 method = overrides.get("method", method)
                 response = await route.fetch(url=target, max_redirects=0, **overrides)
                 url = target
-            else:
-                self.redirect_error = self.redirect_error or main
-                await route.abort("failed")  # redirect loop / too many hops
-                return
+                followed += 1
             if main and not self._is_popup(request):
                 self.main_ok = True
             await route.fulfill(response=response)
@@ -662,7 +665,7 @@ class _PageObserver:
         if tracker is not None:
             tracker.fetched(request.url, status)
         loop = any(h.location == target for h in self.hops[:-1])
-        too_long = len(self.hops) > _MAX_SUBRESOURCE_HOPS
+        too_long = not transition_allowed(len(self.hops) - 1, self._max_redirects)
         popup = self._is_popup(request)
         safe = not loop and not too_long and await self.destination_ok(target)
         if not loop and not too_long and not safe and not popup:
@@ -677,6 +680,13 @@ class _PageObserver:
             allowed = False
         elif allowed:
             allowed = tracker.check(target, request.url).allowed
+        elif too_long and not loop:
+            # a policy refusal keeps its own reason (recorded, nothing charged); otherwise the
+            # hop ceiling is the stop reason and the external budget is not charged
+            if not tracker.policy.decide(target, tracker.prov, source_url=request.url).allowed:
+                tracker.check(target, request.url)
+            else:
+                tracker.stop = tracker.stop or "redirect_limit_exceeded"
         elif loop:
             tracker.stop = tracker.stop or "redirect_loop"
         if not allowed:

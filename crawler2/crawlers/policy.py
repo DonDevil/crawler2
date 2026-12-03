@@ -183,6 +183,8 @@ class TraversalStatus(StrEnum):
     FETCH_FAILED = "fetch_failed"
     TIMEOUT = "timeout"
     REDIRECT_LOOP = "redirect_loop"
+    REDIRECT_LIMIT = "redirect_limit"
+    """More redirect transitions than ``max_redirects`` (initial request is hop 0)."""
     SSRF_BLOCKED = "ssrf_blocked"
 
 
@@ -632,6 +634,8 @@ def _status_of(stop: str | None, outcome: Any) -> TraversalStatus:
         return TraversalStatus.BUDGET_EXHAUSTED
     if stop == "redirect_loop":
         return TraversalStatus.REDIRECT_LOOP
+    if stop == "redirect_limit_exceeded":
+        return TraversalStatus.REDIRECT_LIMIT
     if stop == "ssrf_blocked":
         return TraversalStatus.SSRF_BLOCKED
     if stop in (

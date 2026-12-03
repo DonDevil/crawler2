@@ -185,10 +185,11 @@ def test_internal_initial_request_to_allowed_domain_succeeds() -> None:
     assert r.navigation.stop_reason is None
 
 
-def test_internal_redirects_within_and_between_allowed_domains_have_no_ceiling() -> None:
+def test_internal_redirects_cost_no_external_budget_but_obey_the_hop_ceiling() -> None:
     chain = [f"{SITE}/r{i}" for i in range(25)] + ["https://www.isaidub.com/end"]
     pol = policy(StrictMode.INTERNAL_STRICT, domains={"isaidub.com", "isaidub.net"})
-    r, reqs = run(pol, chain[0], None, redirects(*chain, "https://isaidub.net/z"))
+    routes = redirects(*chain, "https://isaidub.net/z")
+    r, reqs = run(pol, chain[0], None, routes, settings=HttpFetchSettings(max_redirects=30))
     assert r.outcome is Outcome.OK
     assert len(reqs) == 27
     assert r.navigation is not None
@@ -342,7 +343,8 @@ def test_no_provenance_means_seed_so_external_is_blocked() -> None:
 
 def test_candidate_chain_counts_only_external_hops() -> None:
     chain = [f"{SITE}/movie/abc", f"{SITE}/download/abc", f"{SITE}/go/abc", E1, E2, E3]
-    r, reqs = run(EXT, chain[0], candidate(chain[0]), redirects(*chain))
+    settings = HttpFetchSettings(max_redirects=10)  # the hop ceiling is a separate control
+    r, reqs = run(EXT, chain[0], candidate(chain[0]), redirects(*chain), settings=settings)
     nav = r.navigation
     assert r.outcome is Outcome.OK
     assert reqs == chain

@@ -278,3 +278,36 @@ def test_same_version_compares_only_stated_validators() -> None:
     assert same_version(Validators(10, '"a"', None), Validators(None, '"a"', "x"))
     assert not same_version(Validators(10, None, None), Validators(11, None, None))
     assert same_version(Validators(), Validators(5, '"z"', "y"))
+
+
+def _chain(site: MediaSite, transitions: int) -> str:
+    """/c0.mp4 -> /c1.mp4 -> ... -> real file after ``transitions`` redirects (hop 0 = /c0)."""
+    site.put(f"/c{transitions}.mp4", BODY)
+    for i in range(transitions):
+        site.put(f"/c{i}.mp4", redirect=f"https://cdn.example/c{i + 1}.mp4")
+    return "/c0.mp4"
+
+
+@pytest.mark.parametrize("transitions", [0, 1, 2, 3])
+def test_hash_follows_up_to_three_redirect_transitions(site: MediaSite, transitions: int) -> None:
+    path = _chain(site, transitions)
+    rec = probe(site, path)
+    assert rec.probe_status is ProbeStatus.PROBED
+    assert rec.redirect_count == transitions
+    h = full_hash(site, rec)
+    assert h.outcome is HashOutcome.OK
+    assert h.redirect_count == transitions
+
+
+def test_probe_blocks_the_fourth_redirect_transition(site: MediaSite) -> None:
+    assert probe(site, _chain(site, 4)).probe_status is not ProbeStatus.PROBED
+
+
+def test_hash_blocks_the_fourth_redirect_transition(site: MediaSite) -> None:
+    rec = probe(site, _chain(site, 3))  # probed fine, then the chain grows by one hop
+    site.put("/c3.mp4", redirect="https://cdn.example/c4.mp4")
+    site.put("/c4.mp4", BODY)
+    h = full_hash(site, rec)
+    assert h.outcome is HashOutcome.UNREACHABLE
+    assert "too many hops" in (h.detail or "")
+    assert h.redirect_count == 3  # three followed; the fourth target was never requested

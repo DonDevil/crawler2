@@ -16,6 +16,8 @@ from pydantic import BaseModel, Field, PositiveInt, SecretStr, model_validator
 from pydantic.functional_validators import BeforeValidator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
+from crawler2.core.redirects import DEFAULT_MAX_REDIRECT_HOPS
+
 # host_id is embedded in the colon-separated worker identity, so it must not
 # contain ':' and must stay readable in logs and Redis keys.
 HOST_ID_PATTERN = r"^[a-z0-9][a-z0-9-]{0,62}$"
@@ -256,7 +258,9 @@ class HttpFetchSettings(BaseModel):
     """Inactivity between two received chunks."""
     total_timeout_s: float = Field(default=30.0, gt=0)
     """Whole attempt incl. redirects and body; defeats slowloris trickling."""
-    max_redirects: int = Field(default=10, ge=0, le=30)
+    max_redirects: int = Field(default=DEFAULT_MAX_REDIRECT_HOPS, ge=0, le=30)
+    """Redirect transitions followed per fetch (initial request = hop 0, each redirect = 1 hop,
+    same-origin or not); the next one is blocked. See ``crawler2.core.redirects``."""
     max_body_bytes: PositiveInt = 5 * _MIB
     """Decoded page body limit; above it the attempt is ``too_large`` (nothing stored)."""
     max_manifest_bytes: PositiveInt = 1 * _MIB
@@ -273,6 +277,9 @@ class HttpFetchSettings(BaseModel):
 
 class BrowserSettings(BaseModel):
     """Playwright/Chromium pool (P4 design §12)."""
+
+    max_redirects: int = Field(default=DEFAULT_MAX_REDIRECT_HOPS, ge=0, le=30)
+    """Redirect transitions followed per navigation or sub-resource (same rule as HTTP)."""
 
     contexts: PositiveInt = 2
     pages_per_context: PositiveInt = 1
