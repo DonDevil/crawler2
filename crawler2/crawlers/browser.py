@@ -18,7 +18,7 @@ import time
 from collections import Counter
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from dataclasses import dataclass, field, replace
-from typing import Any, Final
+from typing import Any
 from urllib.parse import urljoin, urlsplit
 
 import psutil
@@ -38,7 +38,7 @@ from playwright.async_api import (
 from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import TimeoutError as PlaywrightTimeoutError
 
-from crawler2.core.configuration.settings import BrowserSettings, HttpFetchSettings
+from crawler2.core.configuration.settings import BrowserSettings, ClickMode, HttpFetchSettings
 from crawler2.core.egress_proxy import EgressProxy
 from crawler2.core.netguard import (
     Network,
@@ -53,6 +53,8 @@ from crawler2.core.observability import get_logger
 from crawler2.core.redirects import transition_allowed
 from crawler2.crawlers import signals
 from crawler2.crawlers.classify import classify_exception, error_info
+from crawler2.crawlers.clickdiscovery import ClickProbe
+from crawler2.crawlers.clickdiscovery import discover as click_discover
 from crawler2.crawlers.http import HttpFetcher
 from crawler2.crawlers.interception import (
     AllowAll,
@@ -64,6 +66,7 @@ from crawler2.crawlers.interception import (
 from crawler2.crawlers.model import (
     MAX_BLOCKED_DETAIL,
     BodyKind,
+    ClickRecord,
     ErrorInfo,
     Expectation,
     FetcherHealth,
@@ -398,43 +401,14 @@ def _ad_like(url: str, source: str, policy: NavigationPolicy) -> bool:
     return kind in (LinkKind.ADVERTISEMENT, LinkKind.TRACKER, LinkKind.SHORTENER)
 
 
-CLICK_HOOK_JS: Final = """
-(() => {
-  const seen = (window.__c2Opened = window.__c2Opened || []);
-  const stub = () => ({ closed: false, close() {}, focus() {}, blur() {}, postMessage() {},
-                        location: { href: '' }, document: {} });
-  window.open = function (u) {
-    try { if (u != null) seen.push(new URL(String(u), document.baseURI).href); } catch (e) {}
-    return stub();
-  };
-})();
-"""
-"""Init script (``click_discovery`` only): ``window.open`` records its URL, opens nothing."""
-
-CLICK_RUN_JS: Final = """
-(max) => {
-  const seen = (window.__c2Opened = window.__c2Opened || []);
-  const stop = (e) => e.preventDefault();
-  window.addEventListener('submit', stop, true);
-  let clicked = 0, found = 0;
-  const sel = '[onclick], [data-open], button[type=button], [role=button]';
-  for (const el of document.querySelectorAll(sel)) {
-    if (el.matches('a[href], input[type=submit], button[type=submit]')) continue;
-    // navigates the page itself (the extractor reads the literal URL); do not fire it
-    if (/location|\\.href\\s*=/i.test(el.getAttribute('onclick') || '')) continue;
-    if (clicked >= max) break;
-    const before = seen.length;
-    clicked++;
-    try { el.click(); } catch (e) {}
-    const urls = seen.slice(before);
-    if (urls.length) { el.setAttribute('data-c2-opened', urls.join(' ')); found += urls.length; }
-  }
-  window.removeEventListener('submit', stop, true);
-  return [clicked, found];
-}
-"""
-"""Clicks candidate controls; submits are cancelled; a control's captured URLs go on it as
-``data-c2-opened`` (the extractor reads them as ``onclick`` links)."""
+async def _close_popup(popup: Page, observer: _PageObserver) -> None:
+    """A popup is never kept: while a click runs its URL is recorded as a discovery first."""
+    if observer.clicking and observer.probe is not None:
+        with contextlib.suppress(PlaywrightError):
+            if popup.url and popup.url != "about:blank":
+                observer.probe.popups.append(popup.url)
+    with contextlib.suppress(PlaywrightError):
+        await popup.close()
 
 
 class _PageObserver:
@@ -463,6 +437,7 @@ class _PageObserver:
         self.clicking = False
         """While click discovery runs every navigation request is aborted (nothing may leave)."""
         self.click_aborted = 0
+        self.probe: ClickProbe | None = None
         self._approved_follow: set[str] = set()
         self._deadline = time.monotonic() + settings.navigation_timeout_s
         self._ssrf_allowed = tuple(ssrf_allowed)
@@ -484,6 +459,14 @@ class _PageObserver:
         self.blocked: dict[tuple[str, str], None] = {}
         self.ruleset: str | None = None
         self._sizes: list[asyncio.Task[None]] = []
+
+    def begin_click(self) -> ClickProbe:
+        self.probe = ClickProbe()
+        self.clicking = True
+        return self.probe
+
+    def end_click(self) -> None:
+        self.clicking = False
 
     async def destination_ok(self, url: str) -> bool:
         """SSRF check of one request URL (every redirect hop is a new route event).
@@ -743,7 +726,17 @@ class _PageObserver:
         self.requests += 1
         if self.clicking and request.is_navigation_request():
             self.click_aborted += 1
-            await route.abort("blockedbyclient")
+            if self.probe is not None:
+                self.probe.navigations.append(request.url)  # the discovery: seen, never requested
+            # 204 keeps the current document; an aborted navigation would replace it with an
+            # error page and end the clicking. Nothing is requested from the destination.
+            await route.fulfill(status=204, body="")
+            return
+        if self.clicking and request.method not in ("GET", "HEAD", "OPTIONS"):
+            self.click_aborted += 1
+            if self.probe is not None:
+                self.probe.blocked_posts += 1
+            await route.abort("blockedbyclient")  # a click may not post anything
             return
         if not await self.destination_ok(request.url):
             self.aborted += 1
@@ -987,16 +980,21 @@ class BrowserFetcher:
             error=error_info(exc),
         )
 
-    async def _click_discovery(self, page: Page, observer: _PageObserver) -> None:
+    async def _click_discovery(
+        self, page: Page, observer: _PageObserver
+    ) -> tuple[ClickRecord, ...]:
         """Best effort and bounded: a failure here never fails the fetch."""
-        observer.clicking = True
         try:
-            with contextlib.suppress(PlaywrightError, TimeoutError):
-                await asyncio.wait_for(
-                    page.evaluate(CLICK_RUN_JS, self._s.click_discovery_max),
-                    self._s.click_discovery_budget_s,
-                )
+            records = await click_discover(
+                page,
+                settings=self._s,
+                source_page=page.url,
+                screen=observer.destination_ok,
+                begin=observer.begin_click,
+                end=observer.end_click,
+            )
             await asyncio.sleep(0)  # let aborted navigations settle before clearing the flag
+            return tuple(records)
         finally:
             observer.clicking = False
 
@@ -1006,9 +1004,7 @@ class BrowserFetcher:
         page = lease.page
         page.on("crash", lambda _p: setattr(observer, "crashed", True))
         page.on("requestfinished", observer.on_finished)
-        page.on("popup", lambda popup: asyncio.ensure_future(popup.close()))
-        if self._s.click_discovery:
-            await page.add_init_script(CLICK_HOOK_JS)
+        page.on("popup", lambda popup: asyncio.ensure_future(_close_popup(popup, observer)))
         if observer.tracker is None:  # strict mode installed these on the context already
             await page.route("**/*", observer.route)
             await page.route_web_socket("**/*", observer.route_web_socket)
@@ -1033,8 +1029,9 @@ class BrowserFetcher:
         if settle > 0:
             with contextlib.suppress(PlaywrightTimeoutError):
                 await page.wait_for_load_state("networkidle", timeout=settle * 1000)
-        if self._s.click_discovery:
-            await self._click_discovery(page, observer)
+        interactions: tuple[ClickRecord, ...] = ()
+        if self._s.click_discovery is not ClickMode.OFF:
+            interactions = await self._click_discovery(page, observer)
         navigation = time.monotonic() - nav_started
         content = await asyncio.wait_for(page.content(), self._s.operation_timeout_s)
         body = content.encode("utf-8", errors="replace")
@@ -1082,4 +1079,5 @@ class BrowserFetcher:
             ),
             timings=timings,
             signals=found,
+            interactions=interactions,
         )

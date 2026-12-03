@@ -275,6 +275,23 @@ class HttpFetchSettings(BaseModel):
     strict: StrictSettings = Field(default_factory=StrictSettings)
 
 
+class ClickMode(StrEnum):
+    OFF = "off"
+    AUTO = "auto"
+    ON = "on"
+
+
+def _click_mode(value: object) -> object:
+    """Legacy booleans: ``true`` was the broad mode, ``false`` off."""
+    if isinstance(value, bool):
+        return ClickMode.ON if value else ClickMode.OFF
+    if isinstance(value, str) and value.strip().lower() in ("true", "1", "yes"):
+        return ClickMode.ON
+    if isinstance(value, str) and value.strip().lower() in ("false", "0", "no"):
+        return ClickMode.OFF
+    return value.strip().lower() if isinstance(value, str) else value
+
+
 class BrowserSettings(BaseModel):
     """Playwright/Chromium pool (P4 design §12)."""
 
@@ -301,12 +318,23 @@ class BrowserSettings(BaseModel):
     blocked_resource_types: CsvList = Field(default_factory=lambda: ["image", "font", "media"])
     """Cost control, not filtering (P6 attaches through the interception hook)."""
     headless: bool = True
-    click_discovery: bool = False
-    """After load, fire click handlers of non-link controls with ``window.open`` stubbed, to learn
-    the URLs they would open (``onclick_window_open`` mirrors). Nothing is submitted or navigated:
-    submits are cancelled in the page and main-frame navigations are aborted while clicks run."""
-    click_discovery_max: PositiveInt = 60
-    click_discovery_budget_s: float = Field(default=5.0, gt=0)
+    click_discovery: Annotated[ClickMode, BeforeValidator(_click_mode)] = ClickMode.AUTO
+    """``off``: static extraction only. ``auto`` (default): click the controls whose text/attributes
+    say download, wait, reveal or redirect. ``on``: also controls of uncertain purpose. Either way
+    nothing is submitted, navigated or downloaded: ``window.open`` is stubbed, submits and non-GET
+    sub-requests are cancelled, main-frame navigations are aborted and recorded, and every
+    destination still goes through the SSRF check and, later, URL admission. Unsafe controls
+    (payment, login, account, delete, POST forms) are never clicked. See ``clickdiscovery.py``."""
+    click_discovery_max: PositiveInt = 10
+    """Clicks per page in ``auto`` mode."""
+    click_discovery_max_on: PositiveInt = 40
+    """Clicks per page in ``on`` mode."""
+    click_discovery_budget_s: float = Field(default=8.0, gt=0)
+    """Total interaction time per page (enumeration + all clicks + waits)."""
+    click_wait_s: float = Field(default=1.5, gt=0)
+    """Wait per interaction for JavaScript, countdowns and delayed redirects."""
+    click_scan_max: PositiveInt = 200
+    """Controls enumerated per page (candidates beyond it are not considered)."""
     proxy: str | None = None
     egress_guard: bool | None = None
     """Route all browser traffic through the in-process validating egress proxy (closes R-1, DNS
