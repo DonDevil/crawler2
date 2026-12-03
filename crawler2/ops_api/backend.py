@@ -1,6 +1,6 @@
 # ruff: noqa: E501  (long prose lines in module docstrings and comments)
 """Scylla-backed implementation of the operational API. Reads use a reader identity; the only write is the review
-status, through a separate writer identity. Not implemented here (owned by the Redis side): frontier, workers,
+status, through a separate writer identity. ``ready`` lives on ``CombinedBackend`` (all dependencies). Not implemented here (owned by the Redis side): frontier, workers,
 pause/resume, failure statistics, strict-config view."""
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ from typing import Any
 
 from antipiracy_contracts.ids import CrawlJobId, FetchAttemptId
 
+from crawler2.ops_api import readiness
 from crawler2.ops_api.sandbox import SandboxResetter
 from crawler2.ops_api.server import NotImplementedOpError, OpsError, bad_request
 from crawler2.storage.correlation import correlation_uuid
@@ -58,8 +59,25 @@ def _guard[**P, R](fn: Callable[P, R]) -> Callable[P, R]:
 class CombinedBackend:
     """The Scylla-backed and Redis-backed halves behind one ``Backend``: each call is routed to exactly one of them."""
 
-    def __init__(self, scylla: ScyllaOpsBackend, redis: Any) -> None:
+    def __init__(
+        self,
+        scylla: ScyllaOpsBackend,
+        redis: Any,
+        *,
+        minio_check: Callable[[], Any] | None = None,
+    ) -> None:
         self._s, self._r = scylla, redis
+        self._minio_check = minio_check
+
+    def ready(self) -> dict[str, Any]:
+        """Per-dependency readiness (Scylla, Redis, MinIO) under bounded time; see ``readiness``."""
+        checks: dict[str, Any] = {
+            "scylla": self._s.ready_check,
+            "redis": self._r.ready_check,
+        }
+        if self._minio_check is not None:
+            checks["minio"] = self._minio_check
+        return readiness.evaluate(checks)
 
     def __getattr__(self, name: str) -> Any:
         if name in {"frontier_status", "dead_letters", "pause", "resume", "config_strict"}:
@@ -80,17 +98,17 @@ class ScyllaOpsBackend:
         self._settings = migrator_settings
         self._sandbox = sandbox
 
-    @_guard
-    def ready(self) -> dict[str, Any]:
+    def ready_check(self) -> dict[str, Any]:
+        """Scylla readiness: authenticated query on the reader session plus the schema version."""
         self._r.session.execute_raw("SELECT now() FROM system.local")
         status = Migrator(self._r.session, self._settings, applied_by="ops-api").status()
-        return {
-            "scylla": "ok",
+        out: dict[str, Any] = {
             "schema_version": status.current_version,
             "schema_up_to_date": status.up_to_date,
-            "redis": "not_checked",
-            "minio": "not_checked",
         }
+        if not status.up_to_date:
+            out["status"] = "schema_outdated"
+        return out
 
     @_guard
     def jobs_recent(self, limit: int) -> dict[str, Any]:

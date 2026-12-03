@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import structlog
@@ -86,6 +87,34 @@ def _sandbox(settings: Settings) -> SandboxResetter | None:
     return SandboxResetter(config, recreate_keyspace=recreate, delete_namespace=delete_ns)
 
 
+def _minio_check(settings: Settings) -> Callable[[], None]:
+    """Read-only bucket probe with the service's own MinIO identity and a short, bounded timeout."""
+    from crawler2.ops_api.readiness import DependencyProblemError
+    from crawler2.storage.objectstore.s3 import S3ObjectStore
+
+    short = settings.minio.model_copy(
+        update={"request_timeout_s": min(settings.minio.request_timeout_s, 5.0)}
+    )
+
+    def check() -> None:
+        if short.access_key is None or short.secret_key is None:
+            raise DependencyProblemError("not_configured")
+        store = S3ObjectStore(short, scratch_dir=settings.scratch_dir)
+        try:
+            status = store.head_bucket()
+        finally:
+            store.close()
+        if status == 200:
+            return
+        if status in (401, 403):
+            raise DependencyProblemError("access_denied")
+        if status == 404:
+            raise DependencyProblemError("bucket_missing")
+        raise DependencyProblemError("unexpected_response")
+
+    return check
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="crawler2-ops", description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -119,7 +148,9 @@ def main(argv: list[str] | None = None) -> int:
         connect_redis(settings.redis), settings.frontier, namespace=settings.redis.namespace
     )
     backend = CombinedBackend(
-        scylla_backend, RedisOpsBackend(frontier, strict=settings.workers.fetch.strict)
+        scylla_backend,
+        RedisOpsBackend(frontier, strict=settings.workers.fetch.strict),
+        minio_check=_minio_check(settings),
     )
     server = build_server(
         backend,

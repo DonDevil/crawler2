@@ -262,6 +262,14 @@ class S3ObjectStore:
 
     # --- buckets ------------------------------------------------------------------
 
+    def head_bucket(self) -> int:
+        """HTTP status of a read-only bucket probe: 200 reachable, 403 not permitted, 404 missing.
+
+        Unlike ``ensure_bucket`` this never creates anything; connection failures raise
+        ``StorageUnavailableError``.
+        """
+        return self._request("head_bucket", "HEAD", f"/{self._bucket}").status
+
     def ensure_bucket(self) -> bool:
         """Create the bucket if missing. Returns True if it was created."""
         head = self._request("head_bucket", "HEAD", f"/{self._bucket}")

@@ -149,9 +149,9 @@ def test_trace_reads_and_ready(backend: ScyllaOpsBackend, storage: ScyllaStorage
     with pytest.raises(OpsError) as e:
         backend.trace_correlation("garbage", 10)
     assert e.value.status == 400
-    ready = backend.ready()
-    assert ready["scylla"] == "ok" and ready["schema_up_to_date"] is True
-    assert ready["redis"] == "not_checked" and ready["minio"] == "not_checked"  # honest, not faked
+    # Scylla half only: Redis/MinIO readiness lives on CombinedBackend (tests/unit/ops_api/test_readiness.py).
+    ready = backend.ready_check()
+    assert ready["schema_up_to_date"] is True
 
 
 def test_sandbox_recreate_drops_and_rebuilds_only_the_named_sandbox(

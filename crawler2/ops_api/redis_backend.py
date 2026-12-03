@@ -40,6 +40,13 @@ class RedisOpsBackend:
         self._f = frontier
         self._strict = strict
 
+    def ready_check(self) -> None:
+        """Redis readiness: an authenticated read of this service's own namespace (the ``paused`` hash).
+
+        Proves connectivity, credentials and read permission on the frontier prefix; writes nothing.
+        """
+        self._f.paused()
+
     def frontier_status(self) -> dict[str, Any]:
         try:
             s = self._f.stats()

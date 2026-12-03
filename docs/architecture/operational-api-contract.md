@@ -21,7 +21,7 @@ reads Scylla directly). Author: Dhanush-Crawler-Node session, 2026-12-02.
 | Method and path | Purpose | Backing call today |
 |---|---|---|
 | `GET /v1/health` | liveness (process up) | none  **IMPLEMENTED (open, no token)** |
-| `GET /v1/ready` | Redis, Scylla, MinIO reachable and schema version current | `crawler2-check`, `crawler2-storage status`  **IMPLEMENTED for Scylla and schema version; Redis and MinIO are reported `not_checked`** |
+| `GET /v1/ready` | Scylla (+ schema version current), Redis, MinIO each probed with the service's own connection settings | **IMPLEMENTED (2026-12-04).** `200` with `data: {status: ready\|not_ready, dependencies: {scylla\|redis\|minio: {status, reason?, ...}}}`. Dependency `status` is `healthy`, `unavailable` (with `reason`: `connection_failed`, `timeout`, `authentication_failed`, `access_denied`, `tls_failed`, `bucket_missing`, `not_configured`, `unexpected_response`, `error`) or `schema_outdated` (Scylla). Reasons are codes; exception text is never returned. HTTP status stays 200 whenever the service answers: consumers must read `status`. Redis check = authenticated read of the service's own `paused` hash; MinIO = read-only `HEAD` of the raw bucket (needs list/head permission on it); each check is bounded (MinIO 5 s, overall 12 s). **Breaking change** from the earlier flat shape (`scylla: ok`, `redis: not_checked`). The service still refuses to start if Scylla is unreachable at boot, so `scylla: unavailable` appears only for outages after start. |
 | `GET /v1/workers` | worker state, pool, claims/attempts/lost/report_failures, last heartbeat | worker metrics and `worker_state` events (no status store yet) |
 | `GET /v1/frontier` | depth per queue, scheduled, leased, gated/saturated domains, dead letters, counters | `Frontier.stats()` |
 | `GET /v1/frontier/dead-letters?limit=` | failed tasks with reason | `Frontier.dead_letters()` |
@@ -47,4 +47,3 @@ The Scylla role used for it needs DROP/CREATE on that sandbox keyspace only.
 
 `/v1/workers` (no worker status store exists) and `/v1/failures/stats`. They are not routed (404) and not stubbed with fake data.
 (Reconciled 2026-12-04: the frontier, dead-letter, pause/resume and strict-config routes listed here earlier are now implemented.)
-`GET /v1/ready` still reports Redis and MinIO as `not_checked`.
