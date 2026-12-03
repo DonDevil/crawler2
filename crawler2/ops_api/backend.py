@@ -65,8 +65,9 @@ class CombinedBackend:
         redis: Any,
         *,
         minio_check: Callable[[], Any] | None = None,
+        evidence: Any = None,
     ) -> None:
-        self._s, self._r = scylla, redis
+        self._s, self._r, self._e = scylla, redis, evidence
         self._minio_check = minio_check
 
     def ready(self) -> dict[str, Any]:
@@ -90,6 +91,10 @@ class CombinedBackend:
             "failures_stats",
         }:
             return getattr(self._r, name)
+        if name in {"evidence_get", "evidence_audit", "evidence_for_target"}:
+            if self._e is None:
+                raise not_implemented("evidence API")
+            return getattr(self._e, name)
         return getattr(self._s, name)
 
 

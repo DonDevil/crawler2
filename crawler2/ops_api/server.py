@@ -66,6 +66,9 @@ class Backend(Protocol):
         offset: int,
     ) -> dict[str, Any]: ...
     def failures_stats(self) -> dict[str, Any]: ...
+    def evidence_get(self, evidence_id: str) -> dict[str, Any]: ...
+    def evidence_audit(self, evidence_id: str, limit: int) -> dict[str, Any]: ...
+    def evidence_for_target(self, target_id: str, month: str) -> dict[str, Any]: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,6 +104,9 @@ ROUTES: tuple[Route, ...] = (
     _r("GET", r"/v1/frontier/dead-letters", "ops:read", "dead_letters"),
     _r("GET", r"/v1/config/strict", "ops:read", "config_strict"),
     _r("GET", r"/v1/workers", "ops:read", "workers"),
+    _r("GET", r"/v1/evidence", "ops:read", "evidence_for_target"),
+    _r("GET", r"/v1/evidence/(?P<id>[^/]+)", "ops:read", "evidence_get"),
+    _r("GET", r"/v1/evidence/(?P<id>[^/]+)/audit", "ops:read", "evidence_audit"),
     _r("GET", r"/v1/failures/stats", "ops:read", "failures_stats"),
     _r("POST", r"/v1/pause", "ops:control", "pause", mutating=True),
     _r("POST", r"/v1/resume", "ops:control", "resume", mutating=True),
@@ -214,6 +220,15 @@ def _dispatch(
             return backend.config_strict()
         case "workers":
             return _workers(backend, query)
+        case "evidence_get":
+            return backend.evidence_get(ident)
+        case "evidence_audit":
+            return backend.evidence_audit(ident, _limit(query, 100, 500))
+        case "evidence_for_target":
+            target, month = _one(query, "target_id"), _one(query, "month")
+            if not target or not month:
+                raise bad_request("target_id and month (YYYY-MM) are required")
+            return backend.evidence_for_target(target, month)
         case "failures_stats":
             return backend.failures_stats()
         case "pause" | "resume":
