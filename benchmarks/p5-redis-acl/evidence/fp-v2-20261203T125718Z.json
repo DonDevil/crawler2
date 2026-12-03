@@ -1,0 +1,394 @@
+{
+ "when": "2026-12-03T12:34:12+00:00",
+ "redis": "docker.io/library/redis:7.4.2-alpine",
+ "fingerprinter_code": "f41c9d3 security: Scylla username/password + verified TLS and a Redis ACL username for the",
+ "crawler2_commit": "a10b372",
+ "test_files": [
+  "tests/v2/test_intake.py",
+  "tests/v2/test_events.py",
+  "tests/v2/test_requests.py",
+  "tests/v2/test_commit.py",
+  "tests/v2/test_targets.py"
+ ],
+ "scope_test_run": "~fpit:* %RW~fpit-events:*:representation.ready.v1 %RW~fpit-events:*:encode.failed.v1 %RW~fpit-events:*:target.registered.v1 %RW~fpit-events:*:target.retired.v1 %RW~fpit-events:*:match.found.v1 %R~fpit-events:*:encode.requested.v1 resetchannels",
+ "scope_production_prefixes": "~fp:* %RW~events:representation.ready.v1 %RW~events:encode.failed.v1 %RW~events:target.registered.v1 %RW~events:target.retired.v1 %RW~events:match.found.v1 %R~events:encode.requested.v1 resetchannels",
+ "fingerprinter_module_path_ok": true,
+ "test_only_commands_absent_from_fingerprinter_source": true,
+ "default_user_login_rejected": true,
+ "discovery_run": {
+  "label": "discovery as fp_disc (broad commands, scoped keys), whole V2 suite",
+  "user": "fp_disc",
+  "summary": "210 passed, 2 skipped, 6 deselected in 650.18s (0:10:50)",
+  "failed": [],
+  "seconds": 657
+ },
+ "discovery_denials": [],
+ "static_only_commands": {
+  "xpending": "publish.py: coord.client.xpending(...) for a stream's consumer groups"
+ },
+ "commands_observed_in_the_run": [
+  "client|setinfo",
+  "del",
+  "evalsha",
+  "exec",
+  "exists",
+  "get",
+  "memory|usage",
+  "multi",
+  "pexpire",
+  "scan",
+  "script|load",
+  "set",
+  "time",
+  "xack",
+  "xadd",
+  "xdel",
+  "xgroup|create",
+  "xinfo|groups",
+  "xinfo|stream",
+  "xlen",
+  "xrange",
+  "xreadgroup",
+  "xtrim",
+  "zadd",
+  "zcard",
+  "zpopmin"
+ ],
+ "test_only_commands": [
+  "scan",
+  "xack",
+  "xdel",
+  "xgroup|create",
+  "xreadgroup"
+ ],
+ "production_allowlist": [
+  "client|setinfo",
+  "del",
+  "evalsha",
+  "exec",
+  "exists",
+  "get",
+  "memory|usage",
+  "multi",
+  "pexpire",
+  "script|load",
+  "set",
+  "time",
+  "xadd",
+  "xinfo|groups",
+  "xinfo|stream",
+  "xlen",
+  "xpending",
+  "xrange",
+  "xtrim",
+  "zadd",
+  "zcard",
+  "zpopmin"
+ ],
+ "production_only_run": {
+  "label": "production allowlist only (tests that simulate crawler2/consumers may fail)",
+  "user": "fp_v2",
+  "summary": "45 failed, 24 passed, 1 skipped, 69 errors in 32.64s",
+  "failed": [
+   "FAILED tests/v2/test_intake.py::test_tg1_normal_intake_upserts_once_and_advances",
+   "FAILED tests/v2/test_intake.py::test_tg2_duplicate_delivery_same_event_is_noop",
+   "FAILED tests/v2/test_intake.py::test_tg2_new_event_same_content_adds_source",
+   "FAILED tests/v2/test_intake.py::test_tg3_crash_before_cursor_cas_rereads_idempotently",
+   "FAILED tests/v2/test_intake.py::test_tg4_lease_takeover_and_stale_cas_rejected",
+   "FAILED tests/v2/test_intake.py::test_tg5_trim_of_unread_entries_opens_exact_gap_and_continues",
+   "FAILED tests/v2/test_intake.py::test_tg6_trim_of_read_entries_only_is_not_a_gap",
+   "FAILED tests/v2/test_intake.py::test_tg7_empty_and_missing_stream - redis.exc...",
+   "FAILED tests/v2/test_intake.py::test_init_from_now_records_accepted_bootstrap_gap",
+   "FAILED tests/v2/test_intake.py::test_tg9_replay_with_new_ids_closes_gap - red...",
+   "FAILED tests/v2/test_intake.py::test_tg10_replayed_entries_trimmed_before_read_is_incomplete",
+   "FAILED tests/v2/test_intake.py::test_tg11_unreplayable_only_accept_closes - r..."
+  ],
+  "seconds": 39
+ },
+ "production_only_denials_by_kind": {
+  "intake_stream_write_or_trim": 8,
+  "test_only_commands": 2,
+  "other": []
+ },
+ "enforcement_run": {
+  "label": "enforcement: production allowlist + test-only grants, whole V2 suite",
+  "user": "fp_v2_test",
+  "summary": "210 passed, 2 skipped, 6 deselected in 646.93s (0:10:46)",
+  "failed": [],
+  "seconds": 654
+ },
+ "enforcement_denials": [],
+ "no_username_control": {
+  "label": "control: password only, no username",
+  "user": "(none: password only)",
+  "summary": "6 errors in 25.28s",
+  "failed": [],
+  "seconds": 31
+ },
+ "no_username_commands_executed": [
+  "config|resetstat",
+  "hello"
+ ],
+ "negative_controls": [
+  {
+   "user": "fp_v2",
+   "probe": "FLUSHALL",
+   "result": "denied",
+   "expected": "denied",
+   "ok": true
+  },
+  {
+   "user": "fp_v2",
+   "probe": "FLUSHDB",
+   "result": "denied",
+   "expected": "denied",
+   "ok": true
+  },
+  {
+   "user": "fp_v2",
+   "probe": "KEYS *",
+   "result": "denied",
+   "expected": "denied",
+   "ok": true
+  },
+  {
+   "user": "fp_v2",
+   "probe": "CONFIG GET *",
+   "result": "denied",
+   "expected": "denied",
+   "ok": true
+  },
+  {
+   "user": "fp_v2",
+   "probe": "ACL LIST",
+   "result": "denied",
+   "expected": "denied",
+   "ok": true
+  },
+  {
+   "user": "fp_v2",
+   "probe": "SHUTDOWN",
+   "result": "denied",
+   "expected": "denied",
+   "ok": true
+  },
+  {
+   "user": "fp_v2",
+   "probe": "SAVE",
+   "result": "denied",
+   "expected": "denied",
+   "ok": true
+  },
+  {
+   "user": "fp_v2",
+   "probe": "DEBUG SLEEP 0 (ACL DRYRUN)",
+   "result": "denied",
+   "expected": "denied",
+   "ok": true
+  },
+  {
+   "user": "fp_v2",
+   "probe": "SET other:key",
+   "result": "denied",
+   "expected": "denied",
+   "ok": true
+  },
+  {
+   "user": "fp_v2",
+   "probe": "GET other:key",
+   "result": "denied",
+   "expected": "denied",
+   "ok": true
+  },
+  {
+   "user": "fp_v2",
+   "probe": "SET fpit:x:ok (own namespace)",
+   "result": "allowed",
+   "expected": "allowed",
+   "ok": true
+  },
+  {
+   "user": "fp_v2",
+   "probe": "XADD fpit-events:x:representation.ready.v1 (own stream)",
+   "result": "allowed",
+   "expected": "allowed",
+   "ok": true
+  },
+  {
+   "user": "fp_v2",
+   "probe": "XADD fpit-events:x:encode.requested.v1 (crawler's stream: write)",
+   "result": "denied",
+   "expected": "denied",
+   "ok": true
+  },
+  {
+   "user": "fp_v2",
+   "probe": "XTRIM fpit-events:x:encode.requested.v1 (crawler's stream: trim)",
+   "result": "denied",
+   "expected": "denied",
+   "ok": true
+  },
+  {
+   "user": "fp_v2",
+   "probe": "DEL fpit-events:x:encode.requested.v1 (crawler's stream)",
+   "result": "denied",
+   "expected": "denied",
+   "ok": true
+  },
+  {
+   "user": "fp_v2",
+   "probe": "XRANGE fpit-events:x:encode.requested.v1 (crawler's stream: read)",
+   "result": "allowed",
+   "expected": "allowed",
+   "ok": true
+  },
+  {
+   "user": "fp_v2",
+   "probe": "XADD fpit-events:x:unknown.stream",
+   "result": "denied",
+   "expected": "denied",
+   "ok": true
+  },
+  {
+   "user": "fp_v2",
+   "probe": "PUBLISH ch msg",
+   "result": "denied",
+   "expected": "denied",
+   "ok": true
+  },
+  {
+   "user": "fp_prod",
+   "probe": "FLUSHALL",
+   "result": "denied",
+   "expected": "denied",
+   "ok": true
+  },
+  {
+   "user": "fp_prod",
+   "probe": "FLUSHDB",
+   "result": "denied",
+   "expected": "denied",
+   "ok": true
+  },
+  {
+   "user": "fp_prod",
+   "probe": "KEYS *",
+   "result": "denied",
+   "expected": "denied",
+   "ok": true
+  },
+  {
+   "user": "fp_prod",
+   "probe": "CONFIG GET *",
+   "result": "denied",
+   "expected": "denied",
+   "ok": true
+  },
+  {
+   "user": "fp_prod",
+   "probe": "ACL LIST",
+   "result": "denied",
+   "expected": "denied",
+   "ok": true
+  },
+  {
+   "user": "fp_prod",
+   "probe": "SHUTDOWN",
+   "result": "denied",
+   "expected": "denied",
+   "ok": true
+  },
+  {
+   "user": "fp_prod",
+   "probe": "SAVE",
+   "result": "denied",
+   "expected": "denied",
+   "ok": true
+  },
+  {
+   "user": "fp_prod",
+   "probe": "DEBUG SLEEP 0 (ACL DRYRUN)",
+   "result": "denied",
+   "expected": "denied",
+   "ok": true
+  },
+  {
+   "user": "fp_prod",
+   "probe": "SET other:key",
+   "result": "denied",
+   "expected": "denied",
+   "ok": true
+  },
+  {
+   "user": "fp_prod",
+   "probe": "GET other:key",
+   "result": "denied",
+   "expected": "denied",
+   "ok": true
+  },
+  {
+   "user": "fp_prod",
+   "probe": "SET fp:ok (own namespace)",
+   "result": "allowed",
+   "expected": "allowed",
+   "ok": true
+  },
+  {
+   "user": "fp_prod",
+   "probe": "XADD events:representation.ready.v1 (own stream)",
+   "result": "allowed",
+   "expected": "allowed",
+   "ok": true
+  },
+  {
+   "user": "fp_prod",
+   "probe": "XADD events:encode.requested.v1 (crawler's stream: write)",
+   "result": "denied",
+   "expected": "denied",
+   "ok": true
+  },
+  {
+   "user": "fp_prod",
+   "probe": "XTRIM events:encode.requested.v1 (crawler's stream: trim)",
+   "result": "denied",
+   "expected": "denied",
+   "ok": true
+  },
+  {
+   "user": "fp_prod",
+   "probe": "DEL events:encode.requested.v1 (crawler's stream)",
+   "result": "denied",
+   "expected": "denied",
+   "ok": true
+  },
+  {
+   "user": "fp_prod",
+   "probe": "XRANGE events:encode.requested.v1 (crawler's stream: read)",
+   "result": "allowed",
+   "expected": "allowed",
+   "ok": true
+  },
+  {
+   "user": "fp_prod",
+   "probe": "XADD events:unknown.stream",
+   "result": "denied",
+   "expected": "denied",
+   "ok": true
+  },
+  {
+   "user": "fp_prod",
+   "probe": "PUBLISH ch msg",
+   "result": "denied",
+   "expected": "denied",
+   "ok": true
+  }
+ ],
+ "negative_controls_all_ok": true,
+ "verdict": {
+  "production_allowlist_plus_test_grants_clean": true,
+  "production_only_denials_all_explained": true,
+  "no_fallback": true,
+  "default_login_rejected": true,
+  "negative_controls_all_ok": true
+ }
+}
