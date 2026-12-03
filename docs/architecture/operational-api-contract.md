@@ -1,6 +1,6 @@
 # crawler2 operational API: proposed contract for Control Center (Phase 5, Report O)
 
-**Partially implemented (2026-12-02, M2): endpoints marked IMPLEMENTED below are Scylla-backed and tested; the Redis-side ones are not implemented.** It builds on the capability map in
+**Partially implemented (2026-12-02, M2): endpoints marked IMPLEMENTED below are Scylla-backed and tested; the Redis-side ones (`/v1/frontier`, `/v1/frontier/dead-letters`, `POST /v1/pause|resume`, `/v1/config/strict`) are routed in `crawler2/ops_api/server.py` and implemented in `ops_api/redis_backend.py`; reconciled 2026-12-04, when the read paths were verified live (see the Control Center repository's `docs/api-inventory.md`). `/v1/workers` and `/v1/failures/stats` are still 404.** It builds on the capability map in
 [control-center-contracts.md](control-center-contracts.md) (today there is no HTTP service API; Control Center spawns CLIs and
 reads Scylla directly). Author: Dhanush-Crawler-Node session, 2026-12-02.
 
@@ -43,16 +43,8 @@ namespace). It drops and recreates only that keyspace and removes only `<namespa
 FLUSHDB, no arbitrary key deletion, no arbitrary keyspace. Object-store (bucket) cleanup is **not** handled. Every call is audit-logged.
 The Scylla role used for it needs DROP/CREATE on that sandbox keyspace only.
 
-## Not implemented (owner: Redis side, M1)
+## Not implemented
 
-`/v1/workers`, `/v1/frontier`, `/v1/frontier/dead-letters`, `POST /v1/pause|resume`, `/v1/failures/stats`, `/v1/config/strict`.
-They are not routed (404) and not stubbed with fake data.
-
-## Outstanding implementation (original list, with status)
-
-1. The service itself: **done for the Scylla side**; its own Redis ACL identity is not defined yet.
-2. Pause/resume flag in the frontier claim path.
-3. `crawl_job_id` propagation and a job registry: **done** (V014, see the Phase 5 report).
-4. A review-status writer: **done** (`set_review_status`).
-5. A worker status store (heartbeats) instead of log scraping.
-6. Control Center's own Scylla and Redis clients cannot yet authenticate (no TLS/credentials options): independent of this API.
+`/v1/workers` (no worker status store exists) and `/v1/failures/stats`. They are not routed (404) and not stubbed with fake data.
+(Reconciled 2026-12-04: the frontier, dead-letter, pause/resume and strict-config routes listed here earlier are now implemented.)
+`GET /v1/ready` still reports Redis and MinIO as `not_checked`.
