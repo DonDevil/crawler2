@@ -88,7 +88,7 @@ def test_all_healthy() -> None:
 
 @pytest.mark.parametrize("down", ["scylla", "redis", "minio"])
 def test_one_dependency_down_makes_service_not_ready(down: str) -> None:
-    checks = {n: _ok for n in ("scylla", "redis", "minio")}
+    checks: dict[str, Callable[[], Any]] = {n: _ok for n in ("scylla", "redis", "minio")}
     checks[down] = _raise(ConnectionRefusedError("secret-host:9042"))
     out = readiness.evaluate(checks)
     assert out["status"] == "not_ready"
