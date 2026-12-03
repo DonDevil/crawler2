@@ -80,7 +80,15 @@ class CombinedBackend:
         return readiness.evaluate(checks)
 
     def __getattr__(self, name: str) -> Any:
-        if name in {"frontier_status", "dead_letters", "pause", "resume", "config_strict"}:
+        if name in {
+            "frontier_status",
+            "dead_letters",
+            "pause",
+            "resume",
+            "config_strict",
+            "workers",
+            "failures_stats",
+        }:
             return getattr(self._r, name)
         return getattr(self._s, name)
 

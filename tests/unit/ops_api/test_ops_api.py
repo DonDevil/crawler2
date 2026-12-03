@@ -71,6 +71,12 @@ class FakeBackend:
     def resume(self, queue: str | None, actor: str) -> dict[str, Any]:
         return self._rec("resume", queue, actor)
 
+    def workers(self, *a: Any) -> dict[str, Any]:
+        return self._rec("workers", *a)
+
+    def failures_stats(self) -> dict[str, Any]:
+        return self._rec("failures_stats")
+
     def config_strict(self) -> dict[str, Any]:
         return self._rec("config_strict")
 
@@ -249,7 +255,6 @@ def test_a_valid_status_change_reaches_the_backend_with_the_authenticated_actor(
 def test_unknown_paths_and_wrong_methods(service: Any) -> None:
     url, _, t = service
     assert httpx.get(f"{url}/v1/nope", headers=auth(t["read"])).status_code == 404
-    assert httpx.get(f"{url}/v1/workers", headers=auth(t["read"])).status_code == 404  # not offered
     assert httpx.get(f"{url}/v1/pause", headers=auth(t["read"])).status_code == 405  # POST only
     assert httpx.post(f"{url}/v1/jobs", json={}, headers=auth(t["control"])).status_code == 405
     for method in ("PUT", "DELETE", "PATCH"):
@@ -502,3 +507,43 @@ def test_dead_letter_limit_is_bounded(service: Any) -> None:
         == 200
     )
     assert backend.calls == [("dead_letters", (7,))]
+
+
+# --- workers and failure statistics ---------------------------------------------------------------
+
+
+def test_workers_and_failures_need_the_read_scope(service: Any) -> None:
+    url, backend, t = service
+    for path in ("/v1/workers", "/v1/failures/stats"):
+        assert httpx.get(url + path).status_code == 401
+        assert httpx.get(url + path, headers=auth(t["admin"])).status_code == 403
+        assert httpx.get(url + path, headers=auth(t["read"])).status_code == 200
+    assert [c[0] for c in backend.calls] == ["workers", "failures_stats"]
+
+
+def test_workers_passes_validated_filters(service: Any) -> None:
+    url, backend, t = service
+    q = "status=busy&worker_type=http&host_id=host-1&limit=5&offset=10"
+    assert httpx.get(f"{url}/v1/workers?{q}", headers=auth(t["read"])).status_code == 200
+    assert backend.calls[-1] == ("workers", ("busy", "http", "host-1", 5, 10))
+    assert httpx.get(f"{url}/v1/workers", headers=auth(t["read"])).status_code == 200
+    assert backend.calls[-1] == ("workers", (None, None, None, 50, 0))
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "status=nope",
+        "worker_type=nope",
+        "host_id=a:b",
+        "host_id=../x",
+        "offset=-1",
+        "offset=x",
+        "limit=0",
+    ],
+)
+def test_workers_rejects_bad_filters(service: Any, query: str) -> None:
+    url, backend, t = service
+    r = httpx.get(f"{url}/v1/workers?{query}", headers=auth(t["read"]))
+    assert r.status_code == 400
+    assert backend.calls == []

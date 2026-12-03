@@ -10,9 +10,11 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
 import multiprocessing
 import signal
 import sys
+import time
 from typing import TYPE_CHECKING
 
 from antipiracy_contracts.ids import UrlId
@@ -21,6 +23,7 @@ from antipiracy_contracts.models.web import FetchAttempt, HttpValidators, UrlRef
 from crawler2.core.configuration import ExecutionQueue, Settings, WorkerRole
 from crawler2.core.identity import WorkerIdentity
 from crawler2.core.observability import Metrics, configure_logging, get_logger
+from crawler2.core.worker_registry import WorkerHeartbeat, WorkerInfo, WorkerRegistry
 from crawler2.crawlers.backoff import DomainBackoff
 from crawler2.crawlers.browser import BrowserFetcher
 from crawler2.crawlers.health import NetworkHealth
@@ -109,9 +112,8 @@ async def run_pool(
     identity = str(WorkerIdentity.create(settings.host_id, role))
     metrics = Metrics(settings)
     metrics.serve(f"worker-{pool}")
-    frontier = RedisFrontier(
-        connect_redis(settings.redis), settings.frontier, namespace=settings.redis.namespace
-    )
+    frontier_client = connect_redis(settings.redis)
+    frontier = RedisFrontier(frontier_client, settings.frontier, namespace=settings.redis.namespace)
     storage = None
     if record:
         from crawler2.storage.scylla import ScyllaStorage
@@ -150,6 +152,19 @@ async def run_pool(
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGTERM, signal.SIGINT):
         loop.add_signal_handler(sig, runtime.stop)
+    heartbeat = asyncio.create_task(
+        WorkerHeartbeat(
+            WorkerRegistry(frontier_client, namespace=settings.redis.namespace),
+            WorkerInfo(
+                WorkerIdentity.parse(identity),
+                environment=settings.environment.value,
+                started_at=time.time(),
+                capabilities=(f"queue:{queue.value}",),
+                concurrency=pool_settings.concurrency,
+            ),
+            runtime.snapshot,
+        ).run()
+    )
     _log.info("worker_start", pool=pool, worker=identity, concurrency=pool_settings.concurrency)
     refresher = (
         asyncio.create_task(_refresh_rules(holder, settings.filter.reload_interval_s))
@@ -161,6 +176,9 @@ async def run_pool(
     finally:
         if refresher is not None:
             refresher.cancel()
+        heartbeat.cancel()  # deregisters on graceful stop; a crash is caught by the record TTL
+        with contextlib.suppress(asyncio.CancelledError):
+            await heartbeat
     _log.info("worker_stop", pool=pool, stats=vars(runtime.stats))
     return runtime
 

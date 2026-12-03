@@ -25,6 +25,7 @@ from antipiracy_contracts.models.web import FetchCapability, UrlRef
 from crawler2.core.configuration import ExecutionQueue
 from crawler2.core.configuration.settings import PoolSettings
 from crawler2.core.observability import Metrics, get_logger
+from crawler2.core.worker_registry import WorkerSnapshot
 from crawler2.crawlers.backoff import DomainBackoff
 from crawler2.crawlers.classify import error_info
 from crawler2.crawlers.decide import Decision, Operation, decide
@@ -192,6 +193,25 @@ class WorkerRuntime:
 
     def can_claim(self) -> bool:
         return self._refresh_state() in (WorkerState.READY, WorkerState.DEGRADED)
+
+    def snapshot(self) -> WorkerSnapshot:
+        """What the registry heartbeat reports (current state only; no frontier access)."""
+        state = self._state
+        in_flight = len(self._tasks)
+        if state in (WorkerState.DRAINING, WorkerState.STOPPED) or self._stopping.is_set():
+            status = "draining"
+        elif state in (WorkerState.UNAVAILABLE, WorkerState.OFFLINE, WorkerState.OVERLOADED):
+            status = "unhealthy"
+        elif state is WorkerState.STARTING:
+            status = "online"
+        else:  # READY / DEGRADED: still claiming
+            status = "busy" if in_flight else "idle"
+        return WorkerSnapshot(
+            status=status,
+            in_flight=in_flight,
+            claims=self.stats.claims,
+            runtime_state=state.value,
+        )
 
     # --- lifecycle ---------------------------------------------------------
     def stop(self) -> None:

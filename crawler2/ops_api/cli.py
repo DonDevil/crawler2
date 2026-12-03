@@ -21,6 +21,7 @@ import structlog
 from pydantic import SecretStr
 
 from crawler2.core.configuration import Settings
+from crawler2.core.worker_registry import WorkerRegistry
 from crawler2.frontier.redis import RedisFrontier
 from crawler2.frontier.redis.frontier import connect_redis
 from crawler2.ops_api.auth import SCOPES, TokenStore, issue_token
@@ -144,12 +145,15 @@ def main(argv: list[str] | None = None) -> int:
         migrator_settings=settings.scylla,
         sandbox=_sandbox(settings),
     )
-    frontier = RedisFrontier(
-        connect_redis(settings.redis), settings.frontier, namespace=settings.redis.namespace
-    )
+    redis_client = connect_redis(settings.redis)
+    frontier = RedisFrontier(redis_client, settings.frontier, namespace=settings.redis.namespace)
     backend = CombinedBackend(
         scylla_backend,
-        RedisOpsBackend(frontier, strict=settings.workers.fetch.strict),
+        RedisOpsBackend(
+            frontier,
+            strict=settings.workers.fetch.strict,
+            registry=WorkerRegistry(redis_client, namespace=settings.redis.namespace),
+        ),
         minio_check=_minio_check(settings),
     )
     server = build_server(

@@ -1,6 +1,6 @@
 # crawler2 operational API: proposed contract for Control Center (Phase 5, Report O)
 
-**Partially implemented (2026-12-02, M2): endpoints marked IMPLEMENTED below are Scylla-backed and tested; the Redis-side ones (`/v1/frontier`, `/v1/frontier/dead-letters`, `POST /v1/pause|resume`, `/v1/config/strict`) are routed in `crawler2/ops_api/server.py` and implemented in `ops_api/redis_backend.py`; reconciled 2026-12-04, when the read paths were verified live (see the Control Center repository's `docs/api-inventory.md`). `/v1/workers` and `/v1/failures/stats` are still 404.** It builds on the capability map in
+**Partially implemented (2026-12-02, M2): endpoints marked IMPLEMENTED below are Scylla-backed and tested; the Redis-side ones (`/v1/frontier`, `/v1/frontier/dead-letters`, `POST /v1/pause|resume`, `/v1/config/strict`) are routed in `crawler2/ops_api/server.py` and implemented in `ops_api/redis_backend.py`; reconciled 2026-12-04, when the read paths were verified live (see the Control Center repository's `docs/api-inventory.md`). `/v1/workers` and `/v1/failures/stats` were added 2026-12-04 (see "Worker registry" below).** It builds on the capability map in
 [control-center-contracts.md](control-center-contracts.md) (today there is no HTTP service API; Control Center spawns CLIs and
 reads Scylla directly). Author: Dhanush-Crawler-Node session, 2026-12-02.
 
@@ -43,23 +43,28 @@ namespace). It drops and recreates only that keyspace and removes only `<namespa
 FLUSHDB, no arbitrary key deletion, no arbitrary keyspace. Object-store (bucket) cleanup is **not** handled. Every call is audit-logged.
 The Scylla role used for it needs DROP/CREATE on that sandbox keyspace only.
 
+## Worker registry and failure statistics (2026-12-04)
+
+`GET /v1/workers` (`ops:read`) lists workers from a **heartbeat registry** in the frontier's Redis namespace
+(`crawler2/core/worker_registry.py`; keys `{ns}:fr:wk:i:{worker_id}` HASH with TTL and `{ns}:fr:wk:idx` ZSET). It extends the existing
+`WorkerIdentity` (`host:role:pid:instance`, unique by a random instance id) and covers the existing ACL users unchanged
+(`crawler2` read/write, `ops` read-only: only `hset expire zadd zrem zrangebyscore del hgetall zrevrange multi exec` are used).
+
+* Only the **crawl pools** (`crawler2-worker --pool http|browser|tor`) register today. Extraction, discovery, intelligence, media-probe,
+  finalizer and encoder processes carry identities but **do not heartbeat yet**; they do not appear.
+* Heartbeat every 10 s (±10 % jitter); record TTL 30 s; entries older than 300 s are not listed and are pruned by live workers; the index key
+  expires 600 s after the last heartbeat anywhere. A Redis outage only logs once; the next successful beat rewrites the whole record.
+* Statuses: `online` (starting), `idle`, `busy` (claims in flight), `draining` (stop requested or stopping), `unhealthy` (fetcher unavailable,
+  network offline, memory overloaded) and the derived `offline` (heartbeat older than the TTL). A graceful stop deregisters at once;
+  `kill -9` shows as `offline` for up to 5 minutes. `runtime_state` carries the raw pool state.
+* `current_task` is `{"in_flight": n}` (counts only; no URLs). Query: `status`, `worker_type`, `host_id`, `limit` (1-200), `offset`.
+  Response: `items`, `total`, `by_status`, `heartbeat_ttl_s`, `retention_s`, `as_of`, `truncated` (index capped at 1000).
+
+`GET /v1/failures/stats` (`ops:read`) exposes only what the frontier already counts: cumulative counters (`retried`, `exhausted`, `dead`,
+`recovered`, `stale`, `deferred`, `anomaly`; not windowed, not reset by restarts), the current dead-letter count, a reason breakdown over a
+**sample** of at most 200 dead letters, and `exhausted / (completed + exhausted)` (null with no data). Per-domain or per-window failure
+statistics would need an aggregation over Scylla attempt records and are **not** provided (the earlier `?window=` idea is not implemented).
+
 ## Not implemented
 
-`/v1/workers` (no worker status store exists) and `/v1/failures/stats`. They are not routed (404) and not stubbed with fake data.
-(Reconciled 2026-12-04: the frontier, dead-letter, pause/resume and strict-config routes listed here earlier are now implemented.)
-
-## Remote deployment requirements (verified 2026-12-04, same-host test)
-
-- **Install:** `make install` (`uv sync --frozen`). The command `crawler2-ops` exists only if the environment was synced after 2026-12-02;
-  `tests/unit/test_installation.py` fails on a stale environment. Without the script, `python -m crawler2.ops_api.cli` is equivalent.
-- **Transport:** off loopback the service refuses to start without `--tls-cert` and `--tls-key` (plaintext is never served; TLS >= 1.2).
-  Verified: refusal message; TLS on a non-loopback address; clients reject an untrusted CA, the system trust store, a hostname
-  not in the certificate's SAN, and plaintext to the TLS port (`tests/unit/ops_api/test_tls.py`, 9 tests, plus a live run of the real
-  service). The certificate must carry the address or name clients use as a SAN; because the machine has no stable address (DHCP),
-  prefer a name, or renew the certificate on address change. Not verified: a client on a different machine, client-certificate (mutual TLS) authentication (not offered), certificate expiry/rotation handling.
-- **Authentication:** bearer token per consumer; only SHA-256 hashes are stored (`crawler2-ops token --tokens FILE --name N --scope S`).
-  Missing or invalid token → 401; wrong scope → 403 (verified over TLS). `/v1/health` is the only open route.
-- **Scopes:** `ops:read` (GETs), `ops:control` (review status, pause/resume), `ops:admin` (sandbox reset only). They do not imply each other.
-  Give a remote Master Control `ops:read` first; add `ops:control` only when pause/resume has been tested live.
-- **Identity of the service:** it connects to Scylla (reader identity, plus the app role for the review-status write), Redis and MinIO with its
-  own settings (`CRAWLER2_*`); `/v1/ready` reports which of them is failing and why.
+Windowed / per-domain failure statistics; worker heartbeats for non-crawl worker kinds.
