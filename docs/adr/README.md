@@ -33,3 +33,8 @@
 
 An ADR records one irreversible or expensive-to-reverse choice. Changing an
 accepted ADR requires a new ADR that supersedes it.
+
+**Numbering note (2026-12-04).** The fingerprinter repository carries a *proposed* document named
+`ADR-028-vector-index.md` (`../fingerprinter/docs/phases/p10-vector-index-matcher/`). It is **not** this
+repository's ADR-028 (staged deployment and tiered retention). Treat the vector-index document as "proposed
+ADR, number to be assigned" until it is adopted and renumbered here (P10 decision D16 is still open).

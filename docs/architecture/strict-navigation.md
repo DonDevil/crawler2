@@ -427,7 +427,7 @@ No `policy_blocked` outcome occurred (the candidate provenance put every mirror 
    This is a missing feature of extraction, not a policy error; nothing was changed.
    **Addressed 2026-12-02** (Dhanush-Ubuntu, bounded re-run, 313 requests, 0 false positives): `<form>` actions are now recorded
    as `form_action` links with their method (never submitted): HTTP `form_post` **30/30**, browser sample **6/6**. `onclick` literals are
-   parsed statically (`onclick` relation); with the opt-in `browser.click_discovery` the browser pool fires non-link controls with
+   parsed statically (`onclick` relation); with `browser.click_discovery` (modes `off`/`auto`/`on`; the default has been `auto` since 2026-12-02, commit `202bea3` — it was opt-in when this passage was written) the browser pool fires non-link controls with
    `window.open` stubbed (submits cancelled, every navigation aborted while clicking): browser-sample `onclick_window_open` **6/6**
    (HTTP-only stays 0/26: those URLs exist only after a click). Result: `benchmarks/p5-filmhub/results/campaign-2026-12-02-click-discovery.json`.
    Limitation: the `method` is not yet persisted (no column in `links_by_page_version`); the relation is.
