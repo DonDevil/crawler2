@@ -47,3 +47,19 @@ The Scylla role used for it needs DROP/CREATE on that sandbox keyspace only.
 
 `/v1/workers` (no worker status store exists) and `/v1/failures/stats`. They are not routed (404) and not stubbed with fake data.
 (Reconciled 2026-12-04: the frontier, dead-letter, pause/resume and strict-config routes listed here earlier are now implemented.)
+
+## Remote deployment requirements (verified 2026-12-04, same-host test)
+
+- **Install:** `make install` (`uv sync --frozen`). The command `crawler2-ops` exists only if the environment was synced after 2026-12-02;
+  `tests/unit/test_installation.py` fails on a stale environment. Without the script, `python -m crawler2.ops_api.cli` is equivalent.
+- **Transport:** off loopback the service refuses to start without `--tls-cert` and `--tls-key` (plaintext is never served; TLS >= 1.2).
+  Verified: refusal message; TLS on a non-loopback address; clients reject an untrusted CA, the system trust store, a hostname
+  not in the certificate's SAN, and plaintext to the TLS port (`tests/unit/ops_api/test_tls.py`, 9 tests, plus a live run of the real
+  service). The certificate must carry the address or name clients use as a SAN; because the machine has no stable address (DHCP),
+  prefer a name, or renew the certificate on address change. Not verified: a client on a different machine, client-certificate (mutual TLS) authentication (not offered), certificate expiry/rotation handling.
+- **Authentication:** bearer token per consumer; only SHA-256 hashes are stored (`crawler2-ops token --tokens FILE --name N --scope S`).
+  Missing or invalid token → 401; wrong scope → 403 (verified over TLS). `/v1/health` is the only open route.
+- **Scopes:** `ops:read` (GETs), `ops:control` (review status, pause/resume), `ops:admin` (sandbox reset only). They do not imply each other.
+  Give a remote Master Control `ops:read` first; add `ops:control` only when pause/resume has been tested live.
+- **Identity of the service:** it connects to Scylla (reader identity, plus the app role for the review-status write), Redis and MinIO with its
+  own settings (`CRAWLER2_*`); `/v1/ready` reports which of them is failing and why.
