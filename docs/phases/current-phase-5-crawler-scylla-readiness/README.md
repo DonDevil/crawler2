@@ -1,6 +1,8 @@
 # Current Phase 5 — Crawler and Scylla Production Readiness & Durable Knowledge
 
 > **Naming.** This is the engineering milestone after the Phase 4 qualification. It is **not** the original roadmap's Phase 5 (Control Center) and it does not
+> **Latest (2026-12-03 live integration): PARTIALLY PASSED, Phase 5 still open.** Live V015/V016, fetch, extraction, MinIO and Operational API job readback verified against live Scylla; crawler-output→Fingerprinter and the browser queue path remain unproven. Single node, RF=1. See [live-integration-status-2026-12-03.md](live-integration-status-2026-12-03.md) (supersedes older "not done" lists for those items).
+
 > **Overnight three-machine window, 2026-12-02 (§18): Phase 5 remains OPEN — qualification incomplete.** A real three-physical-host RF=3 Scylla cluster could not be formed (the crawler host could not start a node: AIO limit); a two-host RF=2 secured cluster and a single-host RF=3 cluster were qualified instead and are labelled as such. See §18.
 >
 > **NitKit session close, 2026-12-02.** V012 (task-level correlation, `attempts_by_correlation`, 30-day TTL) and V013 (`links_by_page_version.method`) are published and applied to the **isolated** node's `c2_xhost` only; the Scylla outage qualification, the Redis ACL audit (fingerprinter, Control Center) and the Scylla service-role audit are done and recorded in §7-§8; fingerprinter credential support is on branch `fp/credential-support` (fingerprinter repo, **not merged**). Phase 5 remains **not closed**; see §4 and §17 for what is left.
