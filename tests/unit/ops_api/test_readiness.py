@@ -7,7 +7,7 @@ import socket
 import ssl
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from typing import Any
 
 import pytest
@@ -26,7 +26,7 @@ def _ok() -> dict[str, Any]:
     return {}
 
 
-def _raise(exc: BaseException):
+def _raise(exc: BaseException) -> Callable[[], None]:
     def check() -> None:
         raise exc
 
