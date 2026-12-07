@@ -27,6 +27,10 @@ local rehearsal, the 7-day soak **harness** — not the soak). **M6 is not passe
 production-ready**; status and what is still open: [`docs/phases/p14-production-hardening/exit.md`](docs/phases/p14-production-hardening/exit.md).
 P7 is closed with WHEN and the M2 gate deferred, not passed (D-22):
 [`docs/phases/p07-crawl-intelligence/exit.md`](docs/phases/p07-crawl-intelligence/exit.md).
+**Current Phase 5 — crawler and Scylla production readiness (engineering milestone, not the original roadmap's Phase 5) is OPEN** (status 2026-12-04): the live
+Scylla node is secured (auth, TLS, least-privilege roles) and at schema version 16 (V001–V016), single node RF=1 with an off-machine daily backup; the
+firewall, live-Redis ACL and a real multi-host RF=3 cluster are not done; no production-readiness or high-availability claim is made:
+[`docs/phases/current-phase-5-crawler-scylla-readiness/README.md`](docs/phases/current-phase-5-crawler-scylla-readiness/README.md).
 Phase status for every phase is in the plan. Earlier phases:
 [`p13-analytics/`](docs/phases/p13-analytics/), [`p12-evidence-collector/`](docs/phases/p12-evidence-collector/), [`p11-feedback-loop/`](docs/phases/p11-feedback-loop/), [`p07-crawl-intelligence/`](docs/phases/p07-crawl-intelligence/), [`p06-filter-discovery/`](docs/phases/p06-filter-discovery/), [`p05-extraction-page-intelligence/`](docs/phases/p05-extraction-page-intelligence/),
 [`p04-fetch-workers/`](docs/phases/p04-fetch-workers/p4-fetch-layer-worker-pools.md), [`p03-frontier-scheduling/`](docs/phases/p03-frontier-scheduling/p3-frontier-scheduling.md), [`p02-storage/`](docs/phases/p02-storage/) (start with

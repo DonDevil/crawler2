@@ -1,6 +1,6 @@
 # crawler2 operational API: proposed contract for Control Center (Phase 5, Report O)
 
-**Partially implemented (2026-12-02, M2): endpoints marked IMPLEMENTED below are Scylla-backed and tested; the Redis-side ones are not implemented.** It builds on the capability map in
+**Partially implemented (2026-12-02, M2): endpoints marked IMPLEMENTED below are Scylla-backed and tested; the Redis-side ones (`/v1/frontier`, `/v1/frontier/dead-letters`, `POST /v1/pause|resume`, `/v1/config/strict`) are routed in `crawler2/ops_api/server.py` and implemented in `ops_api/redis_backend.py`; reconciled 2026-12-04, when the read paths were verified live (see the Control Center repository's `docs/api-inventory.md`). `/v1/workers` and `/v1/failures/stats` were added 2026-12-04 (see "Worker registry" below).** It builds on the capability map in
 [control-center-contracts.md](control-center-contracts.md) (today there is no HTTP service API; Control Center spawns CLIs and
 reads Scylla directly). Author: Dhanush-Crawler-Node session, 2026-12-02.
 
@@ -21,7 +21,7 @@ reads Scylla directly). Author: Dhanush-Crawler-Node session, 2026-12-02.
 | Method and path | Purpose | Backing call today |
 |---|---|---|
 | `GET /v1/health` | liveness (process up) | none  **IMPLEMENTED (open, no token)** |
-| `GET /v1/ready` | Redis, Scylla, MinIO reachable and schema version current | `crawler2-check`, `crawler2-storage status`  **IMPLEMENTED for Scylla and schema version; Redis and MinIO are reported `not_checked`** |
+| `GET /v1/ready` | Scylla (+ schema version current), Redis, MinIO each probed with the service's own connection settings | **IMPLEMENTED (2026-12-04).** `200` with `data: {status: ready\|not_ready, dependencies: {scylla\|redis\|minio: {status, reason?, ...}}}`. Dependency `status` is `healthy`, `unavailable` (with `reason`: `connection_failed`, `timeout`, `authentication_failed`, `access_denied`, `tls_failed`, `bucket_missing`, `not_configured`, `unexpected_response`, `error`) or `schema_outdated` (Scylla). Reasons are codes; exception text is never returned. HTTP status stays 200 whenever the service answers: consumers must read `status`. Redis check = authenticated read of the service's own `paused` hash; MinIO = read-only `HEAD` of the raw bucket (needs list/head permission on it); each check is bounded (MinIO 5 s, overall 12 s). **Breaking change** from the earlier flat shape (`scylla: ok`, `redis: not_checked`). The service still refuses to start if Scylla is unreachable at boot, so `scylla: unavailable` appears only for outages after start. |
 | `GET /v1/workers` | worker state, pool, claims/attempts/lost/report_failures, last heartbeat | worker metrics and `worker_state` events (no status store yet) |
 | `GET /v1/frontier` | depth per queue, scheduled, leased, gated/saturated domains, dead letters, counters | `Frontier.stats()` |
 | `GET /v1/frontier/dead-letters?limit=` | failed tasks with reason | `Frontier.dead_letters()` |
@@ -43,16 +43,28 @@ namespace). It drops and recreates only that keyspace and removes only `<namespa
 FLUSHDB, no arbitrary key deletion, no arbitrary keyspace. Object-store (bucket) cleanup is **not** handled. Every call is audit-logged.
 The Scylla role used for it needs DROP/CREATE on that sandbox keyspace only.
 
-## Not implemented (owner: Redis side, M1)
+## Worker registry and failure statistics (2026-12-04)
 
-`/v1/workers`, `/v1/frontier`, `/v1/frontier/dead-letters`, `POST /v1/pause|resume`, `/v1/failures/stats`, `/v1/config/strict`.
-They are not routed (404) and not stubbed with fake data.
+`GET /v1/workers` (`ops:read`) lists workers from a **heartbeat registry** in the frontier's Redis namespace
+(`crawler2/core/worker_registry.py`; keys `{ns}:fr:wk:i:{worker_id}` HASH with TTL and `{ns}:fr:wk:idx` ZSET). It extends the existing
+`WorkerIdentity` (`host:role:pid:instance`, unique by a random instance id) and covers the existing ACL users unchanged
+(`crawler2` read/write, `ops` read-only: only `hset expire zadd zrem zrangebyscore del hgetall zrevrange multi exec` are used).
 
-## Outstanding implementation (original list, with status)
+* Only the **crawl pools** (`crawler2-worker --pool http|browser|tor`) register today. Extraction, discovery, intelligence, media-probe,
+  finalizer and encoder processes carry identities but **do not heartbeat yet**; they do not appear.
+* Heartbeat every 10 s (±10 % jitter); record TTL 30 s; entries older than 300 s are not listed and are pruned by live workers; the index key
+  expires 600 s after the last heartbeat anywhere. A Redis outage only logs once; the next successful beat rewrites the whole record.
+* Statuses: `online` (starting), `idle`, `busy` (claims in flight), `draining` (stop requested or stopping), `unhealthy` (fetcher unavailable,
+  network offline, memory overloaded) and the derived `offline` (heartbeat older than the TTL). A graceful stop deregisters at once;
+  `kill -9` shows as `offline` for up to 5 minutes. `runtime_state` carries the raw pool state.
+* `current_task` is `{"in_flight": n}` (counts only; no URLs). Query: `status`, `worker_type`, `host_id`, `limit` (1-200), `offset`.
+  Response: `items`, `total`, `by_status`, `heartbeat_ttl_s`, `retention_s`, `as_of`, `truncated` (index capped at 1000).
 
-1. The service itself: **done for the Scylla side**; its own Redis ACL identity is not defined yet.
-2. Pause/resume flag in the frontier claim path.
-3. `crawl_job_id` propagation and a job registry: **done** (V014, see the Phase 5 report).
-4. A review-status writer: **done** (`set_review_status`).
-5. A worker status store (heartbeats) instead of log scraping.
-6. Control Center's own Scylla and Redis clients cannot yet authenticate (no TLS/credentials options): independent of this API.
+`GET /v1/failures/stats` (`ops:read`) exposes only what the frontier already counts: cumulative counters (`retried`, `exhausted`, `dead`,
+`recovered`, `stale`, `deferred`, `anomaly`; not windowed, not reset by restarts), the current dead-letter count, a reason breakdown over a
+**sample** of at most 200 dead letters, and `exhausted / (completed + exhausted)` (null with no data). Per-domain or per-window failure
+statistics would need an aggregation over Scylla attempt records and are **not** provided (the earlier `?window=` idea is not implemented).
+
+## Not implemented
+
+Windowed / per-domain failure statistics; worker heartbeats for non-crawl worker kinds.

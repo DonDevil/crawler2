@@ -14,16 +14,20 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import structlog
 from pydantic import SecretStr
 
 from crawler2.core.configuration import Settings
+from crawler2.core.worker_registry import WorkerRegistry
+from crawler2.evidence.store import ScyllaEvidenceStore
 from crawler2.frontier.redis import RedisFrontier
 from crawler2.frontier.redis.frontier import connect_redis
 from crawler2.ops_api.auth import SCOPES, TokenStore, issue_token
 from crawler2.ops_api.backend import CombinedBackend, ScyllaOpsBackend
+from crawler2.ops_api.evidence_backend import EvidenceOpsBackend
 from crawler2.ops_api.redis_backend import RedisOpsBackend
 from crawler2.ops_api.sandbox import SandboxConfig, SandboxResetter, delete_redis_namespace
 from crawler2.ops_api.server import build_server
@@ -86,6 +90,34 @@ def _sandbox(settings: Settings) -> SandboxResetter | None:
     return SandboxResetter(config, recreate_keyspace=recreate, delete_namespace=delete_ns)
 
 
+def _minio_check(settings: Settings) -> Callable[[], None]:
+    """Read-only bucket probe with the service's own MinIO identity and a short, bounded timeout."""
+    from crawler2.ops_api.readiness import DependencyProblemError
+    from crawler2.storage.objectstore.s3 import S3ObjectStore
+
+    short = settings.minio.model_copy(
+        update={"request_timeout_s": min(settings.minio.request_timeout_s, 5.0)}
+    )
+
+    def check() -> None:
+        if short.access_key is None or short.secret_key is None:
+            raise DependencyProblemError("not_configured")
+        store = S3ObjectStore(short, scratch_dir=settings.scratch_dir)
+        try:
+            status = store.head_bucket()
+        finally:
+            store.close()
+        if status == 200:
+            return
+        if status in (401, 403):
+            raise DependencyProblemError("access_denied")
+        if status == 404:
+            raise DependencyProblemError("bucket_missing")
+        raise DependencyProblemError("unexpected_response")
+
+    return check
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="crawler2-ops", description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -115,11 +147,17 @@ def main(argv: list[str] | None = None) -> int:
         migrator_settings=settings.scylla,
         sandbox=_sandbox(settings),
     )
-    frontier = RedisFrontier(
-        connect_redis(settings.redis), settings.frontier, namespace=settings.redis.namespace
-    )
+    redis_client = connect_redis(settings.redis)
+    frontier = RedisFrontier(redis_client, settings.frontier, namespace=settings.redis.namespace)
     backend = CombinedBackend(
-        scylla_backend, RedisOpsBackend(frontier, strict=settings.workers.fetch.strict)
+        scylla_backend,
+        RedisOpsBackend(
+            frontier,
+            strict=settings.workers.fetch.strict,
+            registry=WorkerRegistry(redis_client, namespace=settings.redis.namespace),
+        ),
+        minio_check=_minio_check(settings),
+        evidence=EvidenceOpsBackend(ScyllaEvidenceStore(reader.session), reader.evidence),
     )
     server = build_server(
         backend,

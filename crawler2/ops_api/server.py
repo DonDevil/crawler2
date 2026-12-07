@@ -14,7 +14,8 @@ from urllib.parse import parse_qs, urlsplit
 
 import structlog
 
-from crawler2.core.configuration import ExecutionQueue
+from crawler2.core.configuration import ExecutionQueue, WorkerRole
+from crawler2.core.configuration.settings import HOST_ID_PATTERN
 from crawler2.ops_api.auth import Consumer, TokenStore
 
 log = structlog.get_logger("crawler2.ops_api")
@@ -56,6 +57,18 @@ class Backend(Protocol):
     def pause(self, queue: str | None, reason: str, actor: str) -> dict[str, Any]: ...
     def resume(self, queue: str | None, actor: str) -> dict[str, Any]: ...
     def config_strict(self) -> dict[str, Any]: ...
+    def workers(
+        self,
+        status: str | None,
+        worker_type: str | None,
+        host_id: str | None,
+        limit: int,
+        offset: int,
+    ) -> dict[str, Any]: ...
+    def failures_stats(self) -> dict[str, Any]: ...
+    def evidence_get(self, evidence_id: str) -> dict[str, Any]: ...
+    def evidence_audit(self, evidence_id: str, limit: int) -> dict[str, Any]: ...
+    def evidence_for_target(self, target_id: str, month: str) -> dict[str, Any]: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,6 +103,11 @@ ROUTES: tuple[Route, ...] = (
     _r("GET", r"/v1/frontier", "ops:read", "frontier"),
     _r("GET", r"/v1/frontier/dead-letters", "ops:read", "dead_letters"),
     _r("GET", r"/v1/config/strict", "ops:read", "config_strict"),
+    _r("GET", r"/v1/workers", "ops:read", "workers"),
+    _r("GET", r"/v1/evidence", "ops:read", "evidence_for_target"),
+    _r("GET", r"/v1/evidence/(?P<id>[^/]+)", "ops:read", "evidence_get"),
+    _r("GET", r"/v1/evidence/(?P<id>[^/]+)/audit", "ops:read", "evidence_audit"),
+    _r("GET", r"/v1/failures/stats", "ops:read", "failures_stats"),
     _r("POST", r"/v1/pause", "ops:control", "pause", mutating=True),
     _r("POST", r"/v1/resume", "ops:control", "resume", mutating=True),
 )
@@ -97,6 +115,9 @@ ROUTES: tuple[Route, ...] = (
 _DOMAIN = re.compile(r"^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$")
 _STATUSES = frozenset({"new", "confirmed", "rejected", "ignored"})
 _QUEUES = frozenset(q.value for q in ExecutionQueue)
+_WORKER_STATUSES = frozenset({"online", "idle", "busy", "draining", "unhealthy", "offline"})
+_WORKER_TYPES = frozenset(r.value for r in WorkerRole)
+_HOST_ID = re.compile(HOST_ID_PATTERN)
 
 
 def _limit(query: dict[str, list[str]], default: int, maximum: int) -> int:
@@ -104,6 +125,25 @@ def _limit(query: dict[str, list[str]], default: int, maximum: int) -> int:
     if not raw.isdigit() or not 1 <= int(raw) <= maximum:
         raise bad_request(f"limit must be an integer between 1 and {maximum}")
     return int(raw)
+
+
+def _one(query: dict[str, list[str]], name: str) -> str | None:
+    values = query.get(name)
+    return values[0] if values else None
+
+
+def _workers(backend: Backend, query: dict[str, list[str]]) -> dict[str, Any]:
+    status, wtype, host = _one(query, "status"), _one(query, "worker_type"), _one(query, "host_id")
+    if status is not None and status not in _WORKER_STATUSES:
+        raise bad_request(f"status must be one of {sorted(_WORKER_STATUSES)}")
+    if wtype is not None and wtype not in _WORKER_TYPES:
+        raise bad_request(f"worker_type must be one of {sorted(_WORKER_TYPES)}")
+    if host is not None and not _HOST_ID.fullmatch(host):
+        raise bad_request("host_id is not a valid host id")
+    raw = _one(query, "offset") or "0"
+    if not raw.isdigit() or int(raw) > 100_000:
+        raise bad_request("offset must be a non-negative integer")
+    return backend.workers(status, wtype, host, _limit(query, 50, 200), int(raw))
 
 
 def _json_body(handler: BaseHTTPRequestHandler) -> dict[str, Any]:
@@ -178,6 +218,19 @@ def _dispatch(
             return backend.dead_letters(_limit(query, 50, 200))
         case "config_strict":
             return backend.config_strict()
+        case "workers":
+            return _workers(backend, query)
+        case "evidence_get":
+            return backend.evidence_get(ident)
+        case "evidence_audit":
+            return backend.evidence_audit(ident, _limit(query, 100, 500))
+        case "evidence_for_target":
+            target, month = _one(query, "target_id"), _one(query, "month")
+            if not target or not month:
+                raise bad_request("target_id and month (YYYY-MM) are required")
+            return backend.evidence_for_target(target, month)
+        case "failures_stats":
+            return backend.failures_stats()
         case "pause" | "resume":
             body = body or {}
             unknown = set(body) - {"queue", "reason"}

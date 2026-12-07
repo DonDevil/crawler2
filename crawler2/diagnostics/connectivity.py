@@ -19,11 +19,13 @@ from dataclasses import dataclass
 
 import redis
 from cassandra import DriverException
+from cassandra.auth import PlainTextAuthProvider
 from cassandra.cluster import EXEC_PROFILE_DEFAULT, Cluster, ExecutionProfile, NoHostAvailable
 from cassandra.policies import DCAwareRoundRobinPolicy
 
 from crawler2.core.configuration import Settings
 from crawler2.core.observability import configure_logging, get_logger
+from crawler2.storage.scylla.session import build_ssl_context
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,9 +58,25 @@ def check_redis(settings: Settings) -> str:
 
 def check_scylla(settings: Settings) -> str:
     cfg = settings.scylla
+    # Same authentication and verified TLS as ScyllaSession.connect: a probe that ignored them would
+    # report a healthy secured node as down.
+    auth = None
+    if cfg.username is not None:
+        auth = PlainTextAuthProvider(
+            username=cfg.username,
+            password=cfg.password.get_secret_value() if cfg.password else "",
+        )
+    ssl_context = build_ssl_context(cfg)
     cluster = Cluster(
         contact_points=cfg.contact_points,
         port=cfg.port,
+        auth_provider=auth,
+        ssl_context=ssl_context,
+        ssl_options=(
+            {"server_hostname": cfg.tls_server_name}
+            if ssl_context is not None and cfg.tls_server_name
+            else None
+        ),
         execution_profiles={
             EXEC_PROFILE_DEFAULT: ExecutionProfile(
                 load_balancing_policy=DCAwareRoundRobinPolicy(local_dc=cfg.local_dc)

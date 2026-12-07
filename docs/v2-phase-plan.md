@@ -1,6 +1,6 @@
 # Crawler V2 — Phase Plan
 
-Status: **PLAN — no code yet.**
+Status: **PLAN, with implementation status recorded per phase (reconciled 2026-12-04).** Written 2026-09-28 as a plan; the code now exists. Implemented phases: P0–P9, P11–P13 and P14 groundwork (P7 closed scoped, P10 lives in the fingerprinter repository). Milestones M3–M6 are **not passed**. Current engineering state (Current Phase 5, crawler + Scylla readiness, open): [phases/current-phase-5-crawler-scylla-readiness/](phases/current-phase-5-crawler-scylla-readiness/README.md). The live Scylla keyspace is at schema version 16 (V001–V016).
 Inputs: `gpt-disscussed-plan.md`, `version2-comaprison.md`, V1 crawler
 (`~/anti_piracy/crawler`, 37 commits, ~13k LOC non-test), V1 fingerprinter
 (`~/anti_piracy/fingerprinter`).
