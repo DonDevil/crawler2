@@ -66,8 +66,9 @@ class CombinedBackend:
         *,
         minio_check: Callable[[], Any] | None = None,
         evidence: Any = None,
+        crawldata: Any = None,
     ) -> None:
-        self._s, self._r, self._e = scylla, redis, evidence
+        self._s, self._r, self._e, self._c = scylla, redis, evidence, crawldata
         self._minio_check = minio_check
 
     def ready(self) -> dict[str, Any]:
@@ -91,6 +92,19 @@ class CombinedBackend:
             "failures_stats",
         }:
             return getattr(self._r, name)
+        if name in {
+            "domains",
+            "domain_get",
+            "domain_urls",
+            "url_get",
+            "url_versions",
+            "url_changes",
+            "url_links",
+            "url_attempts",
+        }:
+            if self._c is None:
+                raise not_implemented("crawl data API")
+            return getattr(self._c, name)
         if name in {"evidence_get", "evidence_audit", "evidence_for_target"}:
             if self._e is None:
                 raise not_implemented("evidence API")
