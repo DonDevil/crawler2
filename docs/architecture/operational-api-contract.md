@@ -84,6 +84,22 @@ Page BODIES are not served here: they are content-addressed in object storage; o
 
 No re-crawl or write endpoint exists; "next scan" is not stored (the revisit gate is a fixed interval). Tests: `tests/unit/ops_api/test_crawldata_api.py`.
 
+## Added 2026-12-09: run limits (`/v1/run`)
+
+Same contract as the V1 crawler: a crawl ends at whichever comes first of a page cap, a time limit or URL exhaustion; with neither set the run is indefinite. State is the hash `<namespace>:fr:run`, time comes from Redis `TIME`. Implemented in `crawler2/frontier/runlimits.py`, `ops_api/redis_backend.py`, `ops_api/server.py`; tests `tests/unit/frontier/test_runlimits.py`.
+
+| Endpoint | Scope | Does |
+|---|---|---|
+| `GET /v1/run` | `ops:read` | `state` (`none`, `running`, `stopped`, or `exhausted` when running with an empty frontier), `max_pages`, `runtime_minutes`, `pages`, `started_at`, `deadline`, `seconds_left`, `stopped_reason` (`max_pages`, `time_limit`, `url_exhaustion`) |
+| `POST /v1/run/start` `{max_pages, runtime_minutes}` | `ops:control` | begins a run: the page counter restarts at 0; both `null` = indefinite. Body may hold only those two keys (whole numbers or null) |
+| `POST /v1/run/clear` | `ops:control` | removes the limits and the counter |
+
+Workers count one page per fetch and check the limits about once a second. A hit marks the run `stopped` and pauses the frontier globally (pause reason `run_limit:<reason>`); leases already held finish, the frontier keeps its contents, and a later `resume` or a new `start` continues the same crawl. The cap can be overshot by the claims in flight at that moment. Without a started run nothing is limited: an unbounded non-strict crawl keeps going until the frontier is empty, so start a run with a limit for any external crawl.
+
+Redis ACL (secure deploy only, `deploy/secure/redis.acl.template`): the `ops` user gains `%RW~<ns>:fr:run` and `+hget +del +time`. Redis instances provisioned by Control Center use one `requirepass` and no ACL users, so nothing needs changing there.
+
+Verified live 2026-12-09 (external workgroup, 150-page cap): the run stopped at exactly 150 pages, `stopped_reason=max_pages`, frontier paused with `{'*': 'run_limit:max_pages'}`.
+
 ## Not implemented
 
 Windowed / per-domain failure statistics; worker heartbeats for non-crawl worker kinds.

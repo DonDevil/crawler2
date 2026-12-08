@@ -69,6 +69,10 @@ Every call is one Lua script on Redis `TIME`; every Redis failure raises
   `stats().counters` shows refused admissions.
 - `audit()` scans the whole namespace; use it offline or in tests.
 
+## Run limits (2026-12-09)
+
+`crawler2.frontier.runlimits.RunLimits` keeps one hash `<ns>:fr:run` next to the frontier: `start(max_pages, runtime_minutes)`, `count()`, `check()`, `clear()`, `status()`. A worker pool calls `check()` about once a second (`crawlers/runtime.py`); when the page cap or the deadline (Redis `TIME`) is reached the run is marked `stopped` and the frontier is paused globally with reason `run_limit:max_pages|time_limit`. Nothing is dropped. Operator interface: `/v1/run` in `operational-api-contract.md`.
+
 ## Crawl jobs: task owner vs job-to-URL association
 
 A task carries one `job` field, its **owner**: the job that created it (written only at creation, kept across retries,
