@@ -238,7 +238,12 @@ Phase 3 is **not** production-ready. Nothing below is hidden elsewhere.
     `ReviewCandidate` and writes it with `storage.review_candidates.record` (V011, `docs/phases/p02-storage/review-candidates.md`),
     using the event's `occurred_at` as `observed_at`, the event's `event_id` as `causation_id` and its `correlation_id` (nullable).
     Persistence happens after frontier admission; `InvalidRecordError` drops and logs the lead, `StorageUnavailableError`
-    propagates so the event is redelivered (at-least-once, idempotent, no outbox). Only strict mode produces leads.* **Precision/recall of this category is
+    propagates so the event is redelivered (at-least-once, idempotent, no outbox). Only strict mode produces leads.*
+    *Update (2026-12-08): opt-in `workers.fetch.strict.follow_review_leads` (env `CRAWLER2_WORKERS__FETCH__STRICT__FOLLOW_REVIEW_LEADS`,
+    default false, `external_strict` only). When on, each lead is still recorded as above and is also admitted as a download candidate under
+    the same per-link external-hop budget (`strict_review_followed` metric label); ads, trackers and shorteners remain blocked. It exists
+    because FilmHub marks every mirror `rel="nofollow"`, so with the default the 2026-12-08 strict run reached 0 of the 138 plain-anchor
+    and 44 shortlink mirrors. Leave it off where the never-follow guarantee matters.* **Precision/recall of this category is
     unmeasured: FilmHub ground-truth credentials are unavailable, so only the old-vs-new classification diff was run.**
 12. **Former timing-sensitive test fixed**: `test_e2e.py::test_b51_…` killed the first worker after a fixed 1.5 s, but on
     a fast host the fixture drains in ≈1 s, so no lease was held and `recovered` was 0 (4/4 failures, counters showed

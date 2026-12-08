@@ -124,6 +124,7 @@ class RedisOpsBackend:
             "mode": self._strict.mode.value if self._strict.mode else None,
             "allowed_domains": list(self._strict.allowed_domains),
             "max_external_redirect_hops": self._strict.max_external_redirect_hops,
+            "follow_review_leads": self._strict.follow_review_leads,
             "read_only": True,
             "source": "ops service environment (workers use their own; a change needs a worker restart)",
         }

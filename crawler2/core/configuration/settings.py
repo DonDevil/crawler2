@@ -240,6 +240,11 @@ class StrictSettings(BaseModel):
     """Piracy-site domains; a domain covers itself and its subdomains (hostname boundary)."""
     max_external_redirect_hops: int = Field(default=3, ge=0, le=30)
     """External hops per originating candidate download link (external_strict only)."""
+    follow_review_leads: bool = False
+    """external_strict only: also admit external ``nofollow`` mirror leads (``review_candidate``)
+    as download candidates, under the same external-hop budget. They are recorded as leads either
+    way; off keeps the guarantee that such links are never followed.
+    Env: ``CRAWLER2_WORKERS__FETCH__STRICT__FOLLOW_REVIEW_LEADS``."""
 
     @model_validator(mode="after")
     def _needs_domains(self) -> Self:

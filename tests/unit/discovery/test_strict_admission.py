@@ -55,11 +55,13 @@ def event(page: str, links: list[tuple[str, str | None]]) -> EventEnvelope[UrlsD
     return new_event(payload, producer=PRODUCER, occurred_at=T0)
 
 
-def service(mode: StrictMode, hops: int = 3) -> tuple[LinkAdmissionService, ContextFrontier]:
+def service(
+    mode: StrictMode, hops: int = 3, follow: bool = False
+) -> tuple[LinkAdmissionService, ContextFrontier]:
     w = World(rules=[])
     fr = ContextFrontier()
     w.admitter._frontier = fr
-    pol = NavigationPolicy.build(mode, ["isaidub.com"], hops)
+    pol = NavigationPolicy.build(mode, ["isaidub.com"], hops, follow)
     return LinkAdmissionService(
         w.admitter,
         w.scope,
@@ -227,6 +229,24 @@ def test_review_leads_are_recorded_but_never_enter_the_frontier() -> None:
         assert blocked["https://tracker-one.test/p"] == "not_candidate_download:tracker"
         assert blocked["https://shortlink-one.test/s"] == "not_candidate_download:shortener"
         assert "https://mirror-one.test/get/1" not in blocked
+
+
+def test_following_review_leads_is_opt_in_external_strict_only_and_keeps_the_hop_budget() -> None:
+    svc, fr = service(StrictMode.EXTERNAL_STRICT, hops=2, follow=True)
+    svc.handle(nofollow_event(PAGE, NOFOLLOW_LINKS))
+    assert urls(fr) == {NOFOLLOW_LINKS[0][0]}  # only the mirror is followed
+    # ... and it is still recorded as a lead
+    assert [e["destination_url"] for e in svc.review_log] == [NOFOLLOW_LINKS[0][0]]
+    ctx = fr.admitted[0].context
+    assert ctx is not None
+    compact = ctx.payload.replace(" ", "")
+    assert '"link_kind":"review_candidate"' in compact
+    assert '"max_external_hops":2' in compact
+    blocked = {b["destination_url"] for b in svc.blocked_log}
+    assert {NOFOLLOW_LINKS[2][0], NOFOLLOW_LINKS[3][0], NOFOLLOW_LINKS[4][0]} <= blocked
+    svc, fr = service(StrictMode.INTERNAL_STRICT, follow=True)  # never follows external links
+    svc.handle(nofollow_event(PAGE, NOFOLLOW_LINKS))
+    assert fr.admitted == []
 
 
 def test_review_lead_identity_is_stable_across_retries() -> None:

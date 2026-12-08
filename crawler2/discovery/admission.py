@@ -537,6 +537,10 @@ class LinkAdmissionService:
                 candidates.append(self._candidate(policy, source.url, link, cls, src_host))
             elif cls.is_review_candidate:
                 leads.append(self._record_review_lead(policy, source.url, link, cls, src_host))
+                if policy.follow_review_leads and policy.mode is StrictMode.EXTERNAL_STRICT:
+                    # opt-in: also followed, as a candidate under the same hop budget
+                    candidates.append(self._candidate(policy, source.url, link, cls, src_host))
+                    self._event("strict_review_followed")
             else:
                 self._block_link(policy, source.url, target, host, cls.kind, src_host)
         if candidates:

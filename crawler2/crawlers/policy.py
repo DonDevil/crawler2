@@ -344,6 +344,7 @@ class NavigationPolicy:
     mode: StrictMode
     allowed_domains: frozenset[str]
     max_external_hops: int = 3
+    follow_review_leads: bool = False
 
     def __post_init__(self) -> None:
         if not self.allowed_domains:
@@ -353,7 +354,11 @@ class NavigationPolicy:
 
     @classmethod
     def build(
-        cls, mode: StrictMode, domains: list[str], max_external_hops: int = 3
+        cls,
+        mode: StrictMode,
+        domains: list[str],
+        max_external_hops: int = 3,
+        follow_review_leads: bool = False,
     ) -> NavigationPolicy:
         canonical: set[str] = set()
         for raw in domains:
@@ -364,13 +369,15 @@ class NavigationPolicy:
             if host is None:
                 raise ValueError(f"not a valid domain name: {raw!r}")
             canonical.add(host)
-        return cls(mode, frozenset(canonical), max_external_hops)
+        return cls(mode, frozenset(canonical), max_external_hops, follow_review_leads)
 
     @classmethod
     def from_settings(cls, s: StrictSettings) -> NavigationPolicy | None:
         if s.mode is None:
             return None
-        return cls.build(s.mode, s.allowed_domains, s.max_external_redirect_hops)
+        return cls.build(
+            s.mode, s.allowed_domains, s.max_external_redirect_hops, s.follow_review_leads
+        )
 
     def is_internal(self, host: str) -> bool:
         return host_in_domains(host, self.allowed_domains)
