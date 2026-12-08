@@ -158,3 +158,7 @@ persistence off and 503, 503, 206, 206 with `cookie_persist_s=60`. In `external_
 mirror page are still not followed (links on external pages never enter the frontier), so the session and Referer dependent
 two-step flows need a non-strict crawl of that mirror.
 
+
+## Live result on the FilmHub test site (2026-12-09)
+
+Fresh data set, `external_strict` on `filmhub.test`, HTTP worker with `script_controls_need_js`, `follow_review_leads` (worker, admit and browser worker), `cookie_persist_s=600`, `send_referer`, one browser worker. Mirror links reached (site ground truth, requests since the run started): `html_anchor` 138/138, `js_generated` 62/62, `onclick_window_open` 26/26, `form_post` 30/30, `shortlink` 0/44 (shorteners stay blocked on purpose) = 256/300; the first run without these settings reached 30/300. Media: hashing a 1.3-2.2 GB video took 4-8 minutes over Wi-Fi (about 5 MB/s). The fingerprinter must be allowed to download from a private test site (testing-only `ssrf_allow_cidrs`, see the Control Center docs), otherwise every encode fails with `source_forbidden`.
