@@ -97,6 +97,47 @@ def page(body: str, status: int = 200) -> tuple[Outcome, tuple[str, ...]]:
     return signals.inspect_page(status, "https://site.example/", body.encode())
 
 
+FILMHUB_STYLE = (
+    '<a class="btn btn-dl" href="http://m1.test/d/1" rel="nofollow">Download Mirror 1</a>'
+    '<form action="http://m2.test/d"><button class="btn btn-dl" type="submit">Download Mirror 2'
+    "</button></form>"
+    '<a class="btn btn-dl js-link" href="#downloads" data-x="abc" rel="nofollow">'
+    "&#11015; Download Mirror 3</a>"
+    '<button class="btn btn-dl" type="button" data-open="xyz">&#11015; Download Mirror 4</button>'
+)
+
+
+def controls_page(extra: str = "") -> str:
+    return "".join(f'<a href="/{i}">x</a>' for i in range(10)) + FILMHUB_STYLE + extra
+
+
+def test_script_built_download_controls_are_counted_only_when_they_have_no_followable_link() -> (
+    None
+):
+    assert signals.script_download_controls(FILMHUB_STYLE.lower()) == 2
+    plain = '<a href="http://m1.test/d/1" data-mirror="1">download</a><a href="#top">download</a>'
+    assert signals.script_download_controls(plain) == 0  # linked, or a plain jump without a hook
+    menu = '<button type="button" data-x="1">menu</button>'
+    assert signals.script_download_controls(menu) == 0
+    assert signals.script_download_controls('<a data-open="x">mirror 2</a>') == 1  # no href at all
+    jsurl = '<a href="javascript:void(0)" onclick="go()">direct link</a>'
+    assert signals.script_download_controls(jsurl) == 1
+
+
+def test_script_controls_make_a_content_page_needs_js_only_when_asked() -> None:
+    body = controls_page().encode()
+    assert signals.inspect_page(200, "https://site.example/", body)[0] is Outcome.OK
+    outcome, found = signals.inspect_page(200, "https://site.example/", body, script_controls=True)
+    assert outcome is Outcome.NEEDS_JS
+    assert found == ("script_download_controls=2",)
+    plain = ("".join(f'<a href="/{i}">x</a>' for i in range(10))).encode()
+    assert signals.inspect_page(200, "https://site.example/", plain, script_controls=True)[0] is (
+        Outcome.OK
+    )
+    err = signals.inspect_page(404, "https://site.example/", body, script_controls=True)
+    assert err[0] is Outcome.HTTP_ERROR
+
+
 def test_content_page_with_framework_marker_is_ok() -> None:
     body = '<div id="root">' + "".join(f'<a href="/{i}">x</a>' for i in range(10)) + "</div>"
     assert page(body)[0] is Outcome.OK

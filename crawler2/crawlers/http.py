@@ -458,7 +458,9 @@ class HttpFetcher:
             chunks.append(decoder.feed(raw))
         body = b"".join(chunks)
         if kind is BodyKind.HTML:
-            outcome, found = signals.inspect_page(status, url, body[: s.sniff_bytes])
+            outcome, found = signals.inspect_page(
+                status, url, body[: s.sniff_bytes], script_controls=s.script_controls_need_js
+            )
         else:
             outcome, found = (Outcome.HTTP_ERROR if status >= 400 else Outcome.OK), ()
         result = state.result(self, outcome, response, url, ttfb)

@@ -273,6 +273,12 @@ class HttpFetchSettings(BaseModel):
     """Hard upper bound of body bytes read from a media response (D2)."""
     sniff_bytes: PositiveInt = 256 * _KIB
     """Prefix of an HTML body inspected for needs_js / captcha / block markers."""
+    script_controls_need_js: bool = False
+    """Also classify a page as ``needs_js`` when it shows download/mirror controls whose link only
+    exists after the page's script runs (no ``href``, ``#``/``javascript:`` href or ``type=button``
+    button with an ``onclick``/``data-*`` hook), not only anchor-poor pages. The page is then
+    re-queued for the browser pool, so enable it only where a browser worker runs.
+    Env: ``CRAWLER2_WORKERS__FETCH__SCRIPT_CONTROLS_NEED_JS``."""
     proxy: str | None = None
     """Outbound proxy URL (benchmarks' counting proxy); the Tor pool sets its own."""
     ssrf_allowed_networks: CsvList = Field(default_factory=list)

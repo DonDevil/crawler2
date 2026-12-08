@@ -14,11 +14,45 @@ same shape as V1's own ``<script> ≥ 6 and <a> ≤ 1`` heuristic.
 
 from __future__ import annotations
 
+import re
 from urllib.parse import urlsplit
 
 from crawler2.crawlers.model import BodyKind, Outcome
 
 _MIN_ANCHORS = 3
+
+_CONTROL = re.compile(r"<(a|button)\b([^>]*)>(.{0,300}?)</\1\s*>", re.DOTALL)
+_HREF = re.compile(r"""\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""")
+_BUTTON_TYPE = re.compile(r"""\btype\s*=\s*["']?(\w+)""")
+_SCRIPT_HOOK = re.compile(r"\b(?:onclick|data-[\w-]+)\s*=")
+_DOWNLOAD_WORD = re.compile(r"\b(?:download|mirror|direct link|dl link)\b")
+_TAGS = re.compile(r"<[^>]+>")
+
+
+def script_download_controls(text: str) -> int:
+    """Download-looking controls that carry no followable link of their own.
+
+    An anchor with no ``href``, a ``#`` or ``javascript:`` href, or a ``type=button`` button, whose
+    text names a download/mirror and which carries a script hook (``onclick`` or a ``data-*``
+    attribute). Their target exists only after the page's script runs (set on load, or built on
+    click), so a static fetch cannot see it. Form submit buttons are not counted (a form carries its
+    own action) and neither are plain in-page jumps without a hook. ``text`` is lower-cased HTML.
+    """
+    found = 0
+    for m in _CONTROL.finditer(text):
+        tag, attrs, inner = m.group(1), m.group(2), m.group(3)
+        if not _DOWNLOAD_WORD.search(_TAGS.sub(" ", inner)) or not _SCRIPT_HOOK.search(attrs):
+            continue
+        if tag == "a":
+            h = _HREF.search(attrs)
+            href = next((g for g in h.groups() if g is not None), "").strip() if h else ""
+            unlinked = not href or href.startswith(("#", "javascript:"))
+        else:
+            t = _BUTTON_TYPE.search(attrs)
+            unlinked = t is not None and t.group(1) == "button"
+        found += unlinked
+    return found
+
 
 _JS_TEXT = (
     "enable javascript",
@@ -124,7 +158,9 @@ def sniff_container(prefix: bytes) -> str | None:
     return None
 
 
-def inspect_page(status: int, final_url: str, prefix: bytes) -> tuple[Outcome, tuple[str, ...]]:
+def inspect_page(
+    status: int, final_url: str, prefix: bytes, *, script_controls: bool = False
+) -> tuple[Outcome, tuple[str, ...]]:
     """Classify a page response from its status and the first ``sniff_bytes`` of its body."""
     text = prefix.decode("latin-1").lower()
     anchors = text.count("<a ") + text.count("<a\n") + text.count("<a\t")
@@ -150,4 +186,6 @@ def inspect_page(status: int, final_url: str, prefix: bytes) -> tuple[Outcome, t
             return Outcome.NEEDS_JS, js
         if text.count("<script") >= 6:
             return Outcome.NEEDS_JS, ("scripts>=6,anchors<3",)
+    elif script_controls and (n := script_download_controls(text)):
+        return Outcome.NEEDS_JS, (f"script_download_controls={n}",)
     return Outcome.OK, ()

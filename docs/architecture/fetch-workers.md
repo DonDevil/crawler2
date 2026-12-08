@@ -125,3 +125,15 @@ never reach a fetch worker). Cross-machine TLS persistence has **not** been test
   context-level `BrowserPool.context_guard` so popups/new tabs are SSRF-checked. A main-frame loop or > 10 hops maps to
   `REDIRECT_ERROR`; a `route.fetch` timeout maps to `TIMEOUT`. Details, tests and remaining limits:
   [strict-navigation.md](strict-navigation.md#redirect-ssrf-handling-in-the-browser-phase-4).
+
+## Routing script-built download controls to the browser pool (2026-12-08)
+
+`needs_js` used to mean "anchor-poor page". A content page with dozens of anchors whose *download* controls are built by script
+(`<a href="#" data-x=...>` set on load, `<button type="button" data-open=...>` that calls `window.open`) was never sent to the browser pool,
+so those mirrors were invisible. Setting `workers.fetch.script_controls_need_js` (env `CRAWLER2_WORKERS__FETCH__SCRIPT_CONTROLS_NEED_JS`,
+default false) makes `signals.script_download_controls` count such controls (download/mirror text, a script hook, and no followable link:
+no `href`, a `#`/`javascript:` href, or a `type=button` button; form submit buttons and plain in-page jumps are not counted). A page with
+at least one is `needs_js` (signal `script_download_controls=N`) and is re-queued to the browser queue; the HTTP result is still recorded.
+Enable it only where a browser worker runs, or the re-queued pages wait for one. In the browser the rendered DOM exposes `js_generated`
+hrefs and click discovery (`auto`) exposes `window.open` targets. Measured against FilmHub ground truth: 65 of 65 movie pages with JS
+mirrors flagged, 0 of 35 others.
