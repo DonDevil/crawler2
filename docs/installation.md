@@ -39,3 +39,14 @@ passes both compose profiles. Troubleshooting: Scylla restarts → AIO limit and
 wrong credentials in `.env`; tests skipped → `RUN_INTEGRATION_TESTS=1`.
 
 Teardown: `make down` (keeps volumes); `docker compose down -v` deletes all data of the dev stack.
+
+## Keeping several machines on the same crawler build (Control Center)
+Images are built locally on each machine and do not follow the repository by themselves, so two machines can silently run different schemas. Build every machine from the same commit with the revision label, and tag it immutably:
+
+```bash
+git pull --ff-only
+GIT_REVISION=$(git rev-parse --short HEAD) docker compose build app
+docker tag localhost/crawler2-app:dev localhost/crawler2-app:rev-$(git rev-parse --short HEAD)
+docker image inspect localhost/crawler2-app:dev --format '{{index .Config.Labels "org.opencontainers.image.revision"}}'   # must equal HEAD
+```
+Control Center's Topology card reads this label from each host's agent and warns when the machines differ. Schema migration is separate and explicit (`crawler2-storage migrate`, or *Prepare database* on a Control Center workgroup page); an existing keyspace is never migrated by a rebuild. Recreating running `crawler2-*` containers with the new image is a deliberate operator step.

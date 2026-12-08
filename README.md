@@ -72,6 +72,7 @@ every field is overridable via `CRAWLER2_<FIELD>` / `CRAWLER2_<SECTION>__<FIELD>
 | `crawler2/analytics` | P13 offline analytics: read-only Scylla export → revisioned Parquet, DuckDB reports/SQL, derived graph, site/template clustering, `crawler2-analytics` CLI |
 | `crawler2/core/netguard.py` | P14 SSRF guard shared by every fetch path (connection pinning, per-hop checks); `media/ssrf.py` re-exports it |
 | `crawler2/soak` | P14 soak harness: config, collectors, ledger reconciliation, verdicts, reports; `crawler2-soak` |
+| `crawler2/ops_api` | read-only/ops HTTP API (`crawler2-ops`): health, workers, frontier, jobs, evidence, trace, and (2026-12-08) read-only crawl data: domains, pages, versions, changes, links ([contract](docs/architecture/operational-api-contract.md)) |
 | `crawler2/ops` | P14 `crawler2-backup` create / verify / restore (new names only) / prune |
 | `crawler2/diagnostics` | `crawler2-check`; P14 `crawler2-exporter` (queue/lag/backlog SLIs) and `crawler2-trace` |
 | `deploy/` | P14 systemd units, Prometheus/Alertmanager/Grafana as code, secrets and MinIO/Redis least-privilege provisioning |

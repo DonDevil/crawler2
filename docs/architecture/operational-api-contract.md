@@ -65,6 +65,25 @@ The Scylla role used for it needs DROP/CREATE on that sandbox keyspace only.
 **sample** of at most 200 dead letters, and `exhausted / (completed + exhausted)` (null with no data). Per-domain or per-window failure
 statistics would need an aggregation over Scylla attempt records and are **not** provided (the earlier `?window=` idea is not implemented).
 
+## Added 2026-12-08: read-only crawl data (for Control Center's Crawl Data explorer)
+
+All `ops:read`, all `GET`, implemented in `crawler2/ops_api/crawldata_backend.py` with the app role's existing read access. Lists are cursor-paged (`limit` clamped, opaque `after`); every response carries `data` only, no raw bodies and no secrets. Identifiers are the deterministic `domain_id` / `url_id`, so the same site crawled by two stacks has the same id on both.
+
+| Endpoint | Returns |
+|---|---|
+| `GET /v1/domains?limit=&after=&q=` | domains in token order (stable, not alphabetical); `q` filters on the host name and examines a bounded number of rows per call, `next` continues |
+| `GET /v1/domains/{id}` | one domain |
+| `GET /v1/domains/{id}/urls?limit=&after=` | pages of a domain across its 64 `urls_by_domain` shards; `after` = `<shard>:<url_id>` |
+| `GET /v1/urls/{id}` | current state: last observation, status, content type, etag, latest page version, correlation id |
+| `GET /v1/urls/{id}/versions` | `page_versions_by_url` rows (digest, size, first/last seen) over the recent months |
+| `GET /v1/urls/{id}/changes` | `page_metadata_changes` (field, old, new, observed at) |
+| `GET /v1/urls/{id}/links?direction=` | outgoing links (`links_by_page_version`) or inbound links (`inlinks_by_url`) |
+| `GET /v1/urls/{id}/jobs` | crawl jobs that touched the URL (`crawl_jobs_by_url`) |
+
+Page BODIES are not served here: they are content-addressed in object storage; only digests and sizes are returned.
+
+No re-crawl or write endpoint exists; "next scan" is not stored (the revisit gate is a fixed interval). Tests: `tests/unit/ops_api/test_crawldata_api.py`.
+
 ## Not implemented
 
 Windowed / per-domain failure statistics; worker heartbeats for non-crawl worker kinds.
