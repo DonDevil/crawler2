@@ -10,7 +10,7 @@ reads Scylla directly). Author: Dhanush-Crawler-Node session, 2026-12-02.
 * **No arbitrary Redis commands, no arbitrary CQL.** Every endpoint maps to one fixed library call (`Frontier.stats()`,
   `Frontier.dead_letters()`, repository reads, `crawler2-storage status`).
 * Authentication: bearer token per consumer, three scopes that do **not** imply each other: `ops:read` (all GETs), `ops:control` (pause/resume,
-  review status) and `ops:admin` (the guarded sandbox reset only; added 2026-12-02). Tokens come from `crawler2-ops token`; only SHA-256 hashes are stored, in a 0600 file. TLS is required off-loopback; the service uses its own least-privilege Scylla `reader` role (plus the
+  review status) and `ops:admin` (the guarded sandbox reset only; added 2026-12-02). Tokens come from `crawler2-ops token`; only SHA-256 hashes are stored, in a 0600 file (a root-owned file that only its group can read, mode 0440 or 0400, is also accepted: that is how a container runtime delivers a secret file; any access for others or any group write is refused). TLS is required off-loopback; the service uses its own least-privilege Scylla `reader` role (plus the
   `app` role only for the review-status writer) and its own Redis ACL user. It must not reuse the worker credentials.
 * Every response carries `request_id`; every mutating call is idempotent and recorded as an event (who, what, when).
 * Identifiers follow the correlation model: `crawl_job_id` (campaign; propagated since V014, with the many-to-many job-to-URL association of V015), `task_id`,

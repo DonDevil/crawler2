@@ -22,14 +22,27 @@ class Consumer:
     scopes: frozenset[str]
 
 
+def token_file_is_private(mode: int, uid: int) -> bool:
+    """Private = no access for group or others (0600), or root-owned and readable only by its group (0440, 0400).
+
+    The second form is how a container runtime delivers a secret file: root-owned, group-readable by the service's gid, so the
+    unprivileged service can read but never change it. Any access for others, or any group write or execute, is still refused.
+    """
+    if mode & 0o077 == 0:
+        return True
+    return uid == 0 and mode & 0o037 == 0 and mode & 0o040 != 0
+
+
 class TokenStore:
     def __init__(self, consumers: dict[str, tuple[str, frozenset[str]]]) -> None:
         self._by_hash = {h: (n, s) for n, (h, s) in consumers.items()}
 
     @classmethod
     def load(cls, path: Path) -> TokenStore:
-        if path.stat().st_mode & 0o077:
-            raise PermissionError(f"{path} must not be accessible by group or others (chmod 600)")
+        st = path.stat()
+        if not token_file_is_private(st.st_mode, st.st_uid):
+            raise PermissionError(f"{path} must not be accessible by group or others (chmod 600), "
+                                  "or be a root-owned file that only its group may read (mode 0440 as delivered into a container)")
         raw = json.loads(path.read_text())
         out: dict[str, tuple[str, frozenset[str]]] = {}
         for name, entry in raw.get("consumers", {}).items():
