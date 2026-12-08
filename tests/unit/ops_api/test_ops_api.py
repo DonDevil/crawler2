@@ -341,7 +341,9 @@ def test_a_root_owned_group_readable_token_file_is_private_enough_but_nothing_wi
     from crawler2.ops_api.auth import token_file_is_private as ok
 
     assert ok(0o100600, 1000) and ok(0o100400, 1000)
-    assert ok(0o100440, 0) and ok(0o100400, 0)  # root-owned 0440: how a container receives a secret file
+    assert ok(0o100440, 0) and ok(
+        0o100400, 0
+    )  # root-owned 0440: how a container receives a secret file
     assert not ok(0o100440, 1000)  # group-readable but owned by an ordinary user
     assert not ok(0o100644, 0) and not ok(0o100604, 0)  # any access for others
     assert not ok(0o100460, 0) and not ok(0o100450, 0)  # group write or execute

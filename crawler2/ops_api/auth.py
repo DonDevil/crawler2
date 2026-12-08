@@ -41,8 +41,10 @@ class TokenStore:
     def load(cls, path: Path) -> TokenStore:
         st = path.stat()
         if not token_file_is_private(st.st_mode, st.st_uid):
-            raise PermissionError(f"{path} must not be accessible by group or others (chmod 600), "
-                                  "or be a root-owned file that only its group may read (mode 0440 as delivered into a container)")
+            raise PermissionError(
+                f"{path} must not be accessible by group or others (chmod 600), "
+                "or be a root-owned file that only its group may read (mode 0440 as delivered into a container)"
+            )
         raw = json.loads(path.read_text())
         out: dict[str, tuple[str, frozenset[str]]] = {}
         for name, entry in raw.get("consumers", {}).items():
