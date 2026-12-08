@@ -25,6 +25,7 @@ from crawler2.core.worker_registry import WorkerRegistry
 from crawler2.evidence.store import ScyllaEvidenceStore
 from crawler2.frontier.redis import RedisFrontier
 from crawler2.frontier.redis.frontier import connect_redis
+from crawler2.frontier.runlimits import RunLimits
 from crawler2.ops_api.auth import SCOPES, TokenStore, issue_token
 from crawler2.ops_api.backend import CombinedBackend, ScyllaOpsBackend
 from crawler2.ops_api.crawldata_backend import CrawlDataBackend
@@ -156,6 +157,7 @@ def main(argv: list[str] | None = None) -> int:
             frontier,
             strict=settings.workers.fetch.strict,
             registry=WorkerRegistry(redis_client, namespace=settings.redis.namespace),
+            run_limits=RunLimits(redis_client, frontier, namespace=settings.redis.namespace),
         ),
         minio_check=_minio_check(settings),
         evidence=EvidenceOpsBackend(ScyllaEvidenceStore(reader.session), reader.evidence),

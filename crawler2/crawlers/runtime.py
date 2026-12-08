@@ -48,6 +48,7 @@ from crawler2.frontier import (
     run_with_heartbeat,
 )
 from crawler2.frontier.model import CompleteOutcome, FailOutcome
+from crawler2.frontier.runlimits import RunLimits
 from crawler2.storage.errors import StorageError
 from crawler2.storage.scylla.crawl_job_urls import JobUrlState
 
@@ -138,7 +139,11 @@ class WorkerRuntime:
         recover_every_s: float = 30.0,
         backoff: DomainBackoff | None = None,
         job_urls: JobOutcomeSink | None = None,
+        run_limits: RunLimits | None = None,
     ) -> None:
+        self._run_limits = run_limits
+        self._limits_active = False
+        self._limits_checked = 0.0
         self._job_urls = job_urls
         self._backoff = backoff
         self._frontier = frontier
@@ -226,6 +231,7 @@ class WorkerRuntime:
             while not self._stopping.is_set():
                 if max_claims is not None and self.stats.claims >= max_claims:
                     break
+                await self._check_run_limits()
                 if not self.can_claim():
                     if self._state is WorkerState.UNAVAILABLE:
                         await self._restart_fetcher()
@@ -257,6 +263,22 @@ class WorkerRuntime:
             await self._fetcher.close()
             await self._health.close()
             self._set_state(WorkerState.STOPPED)
+
+    async def _check_run_limits(self) -> None:
+        """About once a second: pause the frontier (stop the run) if a page or time limit is hit."""
+        limits = self._run_limits
+        if limits is None or time.monotonic() - self._limits_checked < 1.0:
+            return
+        self._limits_checked = time.monotonic()
+        try:
+            self._limits_active = await asyncio.to_thread(limits.active)
+            if self._limits_active:
+                reason = await asyncio.to_thread(limits.check)
+                if reason:
+                    self._limits_active = False
+                    _log.info("run_limit_reached", pool=self._pool, reason=reason)
+        except FrontierUnavailableError as exc:
+            _log.warning("run_limit_check_failed", pool=self._pool, error=str(exc)[:200])
 
     def _finished(self, task: asyncio.Task[None]) -> None:
         self._tasks.discard(task)
@@ -348,6 +370,9 @@ class WorkerRuntime:
             self._metrics.active.labels(self._pool).dec()
         finished_wall = datetime.now(UTC)
         self._health.observe(result.outcome)
+        if self._limits_active and result.outcome in (Outcome.OK, Outcome.NOT_MODIFIED):
+            with contextlib.suppress(FrontierUnavailableError):
+                await asyncio.to_thread(self._run_limits.count)  # type: ignore[union-attr]
         await self._apply_backoff(claim, result)
         decision = decide(result, self._queue, network_offline=self._health.offline)
         if decision.consumes_attempt:

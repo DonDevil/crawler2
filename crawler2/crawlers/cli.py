@@ -37,6 +37,7 @@ from crawler2.crawlers.tor import TorFetcher
 from crawler2.filtering.intercept import FilterInterceptor
 from crawler2.filtering.store import RulesetHolder
 from crawler2.frontier.redis.frontier import RedisFrontier, connect_redis
+from crawler2.frontier.runlimits import RunLimits
 
 if TYPE_CHECKING:
     from crawler2.storage.scylla import ScyllaStorage
@@ -143,6 +144,7 @@ async def run_pool(
         max_memory_mb=settings.limits.max_memory_mb,
         recover_every_s=settings.workers.recover_every_s,
         job_urls=storage.crawl_job_urls if storage is not None else None,
+        run_limits=RunLimits(frontier_client, frontier, namespace=settings.redis.namespace),
         backoff=(
             DomainBackoff(settings.workers.rate_limit_backoff)
             if settings.workers.rate_limit_backoff.enabled

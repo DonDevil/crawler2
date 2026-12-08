@@ -24,6 +24,7 @@ from crawler2.core.observability import get_logger
 from crawler2.core.worker_registry import WorkerRegistry
 from crawler2.frontier.errors import FrontierUnavailableError
 from crawler2.frontier.redis import RedisFrontier
+from crawler2.frontier.runlimits import RunLimits, validate
 from crawler2.ops_api.server import OpsError
 
 log = get_logger("ops.redis")
@@ -55,8 +56,10 @@ class RedisOpsBackend:
         *,
         strict: StrictSettings,
         registry: WorkerRegistry | None = None,
+        run_limits: RunLimits | None = None,
     ) -> None:
         self._f = frontier
+        self._run = run_limits
         self._strict = strict
         self._registry = registry
 
@@ -116,6 +119,49 @@ class RedisOpsBackend:
             raise _unavailable() from None
         log.info("ops.resume", actor=actor, queue=queue or "*")
         return {"paused": paused, "scope": queue or "*"}
+
+    def _run_limits(self) -> RunLimits:
+        if self._run is None:
+            raise OpsError(501, "not_implemented", "run limits are not configured in this service")
+        return self._run
+
+    def _run_view(self) -> dict[str, Any]:
+        st = self._run_limits().status()
+        idle = False
+        if st.state == "running":
+            s = self._f.stats()
+            idle = s.active_tasks == 0 and s.scheduled == 0 and s.leased == 0
+        return st.as_dict(frontier_idle=idle)
+
+    def run_status(self) -> dict[str, Any]:
+        try:
+            return self._run_view()
+        except FrontierUnavailableError:
+            raise _unavailable() from None
+
+    def run_start(
+        self, max_pages: int | None, runtime_minutes: int | None, actor: str
+    ) -> dict[str, Any]:
+        try:
+            validate(max_pages, runtime_minutes)
+        except ValueError as exc:
+            raise OpsError(400, "bad_request", str(exc)) from None
+        try:
+            self._run_limits().start(max_pages=max_pages, runtime_minutes=runtime_minutes)
+            out = self._run_view()
+        except FrontierUnavailableError:
+            raise _unavailable() from None
+        log.info("ops.run_start", actor=actor, max_pages=max_pages, runtime_minutes=runtime_minutes)
+        return out
+
+    def run_clear(self, actor: str) -> dict[str, Any]:
+        try:
+            self._run_limits().clear()
+            out = self._run_view()
+        except FrontierUnavailableError:
+            raise _unavailable() from None
+        log.info("ops.run_clear", actor=actor)
+        return out
 
     def config_strict(self) -> dict[str, Any]:
         """The strict-navigation policy AS CONFIGURED IN THIS SERVICE'S ENVIRONMENT. Workers read their own

@@ -18,6 +18,6 @@ user monitor on >@REDIS_MONITOR_PASSWORD@ ~@NAMESPACE@:fr:* ~@EVENTS_PREFIX@* &*
 #            xreadgroup and a write on the intake stream, which are never granted here.
 user fingerprinter on >@REDIS_FINGERPRINTER_PASSWORD@ ~@FP_PREFIX@* %RW~@EVENTS_PREFIX@representation.ready.v1 %RW~@EVENTS_PREFIX@encode.failed.v1 %RW~@EVENTS_PREFIX@target.registered.v1 %RW~@EVENTS_PREFIX@target.retired.v1 %RW~@EVENTS_PREFIX@match.found.v1 %R~@EVENTS_PREFIX@encode.requested.v1 resetchannels -@all +client|setinfo +del +evalsha +exec +exists +get +memory|usage +multi +pexpire +script|load +set +time +xadd +xinfo|groups +xinfo|stream +xlen +xpending +xrange +xtrim +zadd +zcard +zpopmin
 # ops  the operational API service (crawler2.ops_api.redis_backend). READ the frontier namespace, WRITE only the
-#            <ns>:fr:paused hash (pause/resume). No streams, no eval/evalsha, no scan, no deletion elsewhere.
-user ops on >@REDIS_OPS_PASSWORD@ %R~@NAMESPACE@:fr:* %RW~@NAMESPACE@:fr:paused resetchannels -@all +client|setinfo +hgetall +hkeys +zcard +scard +zrevrange +hset +hdel +multi +exec
+#            <ns>:fr:paused hash (pause/resume) and the <ns>:fr:run hash (run limits: pages, time). No streams, no eval/evalsha, no scan, no deletion elsewhere.
+user ops on >@REDIS_OPS_PASSWORD@ %R~@NAMESPACE@:fr:* %RW~@NAMESPACE@:fr:paused %RW~@NAMESPACE@:fr:run resetchannels -@all +client|setinfo +hgetall +hkeys +hget +zcard +scard +zrevrange +hset +hdel +del +time +multi +exec
 user operator on >@REDIS_OPERATOR_PASSWORD@ ~* &* +@all

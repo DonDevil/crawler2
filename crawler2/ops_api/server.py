@@ -56,6 +56,11 @@ class Backend(Protocol):
     def dead_letters(self, limit: int) -> dict[str, Any]: ...
     def pause(self, queue: str | None, reason: str, actor: str) -> dict[str, Any]: ...
     def resume(self, queue: str | None, actor: str) -> dict[str, Any]: ...
+    def run_status(self) -> dict[str, Any]: ...
+    def run_start(
+        self, max_pages: int | None, runtime_minutes: int | None, actor: str
+    ) -> dict[str, Any]: ...
+    def run_clear(self, actor: str) -> dict[str, Any]: ...
     def config_strict(self) -> dict[str, Any]: ...
     def workers(
         self,
@@ -126,6 +131,9 @@ ROUTES: tuple[Route, ...] = (
     _r("GET", r"/v1/urls/(?P<id>[^/]+)/jobs", "ops:read", "url_jobs"),
     _r("POST", r"/v1/pause", "ops:control", "pause", mutating=True),
     _r("POST", r"/v1/resume", "ops:control", "resume", mutating=True),
+    _r("GET", r"/v1/run", "ops:read", "run_status"),
+    _r("POST", r"/v1/run/start", "ops:control", "run_start", mutating=True),
+    _r("POST", r"/v1/run/clear", "ops:control", "run_clear", mutating=True),
 )
 
 _DOMAIN = re.compile(r"^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$")
@@ -270,6 +278,17 @@ def _dispatch(
             return backend.url_attempts(ident, _limit(query, 50, 200))
         case "failures_stats":
             return backend.failures_stats()
+        case "run_status":
+            return backend.run_status()
+        case "run_start":
+            body = body or {}
+            if set(body) - {"max_pages", "runtime_minutes"}:
+                raise bad_request(
+                    "body may hold only max_pages and runtime_minutes (whole numbers or null)"
+                )
+            return backend.run_start(body.get("max_pages"), body.get("runtime_minutes"), actor)
+        case "run_clear":
+            return backend.run_clear(actor)
         case "pause" | "resume":
             body = body or {}
             unknown = set(body) - {"queue", "reason"}
