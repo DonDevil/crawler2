@@ -27,6 +27,7 @@ from crawler2.frontier.redis import RedisFrontier
 from crawler2.frontier.redis.frontier import connect_redis
 from crawler2.ops_api.auth import SCOPES, TokenStore, issue_token
 from crawler2.ops_api.backend import CombinedBackend, ScyllaOpsBackend
+from crawler2.ops_api.crawldata_backend import CrawlDataBackend
 from crawler2.ops_api.evidence_backend import EvidenceOpsBackend
 from crawler2.ops_api.redis_backend import RedisOpsBackend
 from crawler2.ops_api.sandbox import SandboxConfig, SandboxResetter, delete_redis_namespace
@@ -158,6 +159,7 @@ def main(argv: list[str] | None = None) -> int:
         ),
         minio_check=_minio_check(settings),
         evidence=EvidenceOpsBackend(ScyllaEvidenceStore(reader.session), reader.evidence),
+        crawldata=CrawlDataBackend(reader.session),
     )
     server = build_server(
         backend,

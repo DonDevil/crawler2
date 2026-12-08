@@ -69,6 +69,14 @@ class Backend(Protocol):
     def evidence_get(self, evidence_id: str) -> dict[str, Any]: ...
     def evidence_audit(self, evidence_id: str, limit: int) -> dict[str, Any]: ...
     def evidence_for_target(self, target_id: str, month: str) -> dict[str, Any]: ...
+    def domains(self, limit: int, after: str | None, q: str | None) -> dict[str, Any]: ...
+    def domain_get(self, domain_id: str) -> dict[str, Any]: ...
+    def domain_urls(self, domain_id: str, limit: int, after: str | None) -> dict[str, Any]: ...
+    def url_get(self, url_id: str) -> dict[str, Any]: ...
+    def url_versions(self, url_id: str, months: int) -> dict[str, Any]: ...
+    def url_changes(self, url_id: str, limit: int) -> dict[str, Any]: ...
+    def url_links(self, url_id: str, direction: str, limit: int) -> dict[str, Any]: ...
+    def url_attempts(self, url_id: str, limit: int) -> dict[str, Any]: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,6 +116,14 @@ ROUTES: tuple[Route, ...] = (
     _r("GET", r"/v1/evidence/(?P<id>[^/]+)", "ops:read", "evidence_get"),
     _r("GET", r"/v1/evidence/(?P<id>[^/]+)/audit", "ops:read", "evidence_audit"),
     _r("GET", r"/v1/failures/stats", "ops:read", "failures_stats"),
+    _r("GET", r"/v1/domains", "ops:read", "domains"),
+    _r("GET", r"/v1/domains/(?P<id>[^/]+)", "ops:read", "domain_get"),
+    _r("GET", r"/v1/domains/(?P<id>[^/]+)/urls", "ops:read", "domain_urls"),
+    _r("GET", r"/v1/urls/(?P<id>[^/]+)", "ops:read", "url_get"),
+    _r("GET", r"/v1/urls/(?P<id>[^/]+)/versions", "ops:read", "url_versions"),
+    _r("GET", r"/v1/urls/(?P<id>[^/]+)/changes", "ops:read", "url_changes"),
+    _r("GET", r"/v1/urls/(?P<id>[^/]+)/links", "ops:read", "url_links"),
+    _r("GET", r"/v1/urls/(?P<id>[^/]+)/jobs", "ops:read", "url_jobs"),
     _r("POST", r"/v1/pause", "ops:control", "pause", mutating=True),
     _r("POST", r"/v1/resume", "ops:control", "resume", mutating=True),
 )
@@ -229,6 +245,29 @@ def _dispatch(
             if not target or not month:
                 raise bad_request("target_id and month (YYYY-MM) are required")
             return backend.evidence_for_target(target, month)
+        case "domains":
+            return backend.domains(
+                _limit(query, 100, 500),
+                _one(query, "after"),
+                (_one(query, "q") or "")[:100] or None,
+            )
+        case "domain_get":
+            return backend.domain_get(ident)
+        case "domain_urls":
+            return backend.domain_urls(ident, _limit(query, 100, 500), _one(query, "after"))
+        case "url_get":
+            return backend.url_get(ident)
+        case "url_versions":
+            return backend.url_versions(ident, _limit(query, 12, 36) if "limit" in query else 12)
+        case "url_changes":
+            return backend.url_changes(ident, _limit(query, 100, 500))
+        case "url_links":
+            direction = _one(query, "direction") or "out"
+            if direction not in ("in", "out"):
+                raise bad_request("direction must be in or out")
+            return backend.url_links(ident, direction, _limit(query, 100, 500))
+        case "url_jobs":
+            return backend.url_attempts(ident, _limit(query, 50, 200))
         case "failures_stats":
             return backend.failures_stats()
         case "pause" | "resume":
