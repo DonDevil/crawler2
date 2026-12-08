@@ -11,7 +11,8 @@ Design §11, §15, §17, §18. Guarantees:
 - A media response is recognised from its headers and at most
   ``media_probe_bytes`` of its body are read; URLs with a media extension
   are requested with ``Range: bytes=0-(N-1)`` (D2).
-- No cookies survive an attempt; no browser-impersonation headers.
+- No cookies survive an attempt unless ``cookie_persist_s`` is set (never for Tor); no
+  browser-impersonation headers.
 - SSRF (P14, ``core/netguard.py``): direct fetching connects only to validated
   public addresses (pinned at connect time, so DNS rebinding cannot swap the
   destination); every redirect hop is re-checked. With a proxy the name is
@@ -152,6 +153,28 @@ class _BoundedDecoder:
         return b"".join(parts)
 
 
+_MAX_JAR_COOKIES = 2000
+
+
+def referer_for(origin_page: str, target: str) -> str | None:
+    """Browser referrer policy: full URL same-origin, origin cross-origin, none on downgrade."""
+    try:
+        o, t = urlsplit(origin_page), urlsplit(target)
+    except ValueError:
+        return None
+    if (
+        o.scheme not in ("http", "https")
+        or not o.hostname
+        or (o.scheme == "https" and t.scheme == "http")
+    ):
+        return None
+    port = f":{o.port}" if o.port else ""
+    origin = f"{o.scheme}://{o.hostname}{port}"
+    if (o.scheme, o.hostname, o.port) == (t.scheme, t.hostname, t.port):
+        return origin + (o.path or "/") + (f"?{o.query}" if o.query else "")
+    return origin + "/"
+
+
 class _RejectAllCookies(http.cookiejar.DefaultCookiePolicy):
     """The shared client never stores cookies; each attempt keeps its own jar."""
 
@@ -217,6 +240,20 @@ class HttpFetcher:
         self._max_connections = max_connections
         self._transport = transport
         self._client: httpx.AsyncClient | None = None
+        self._jar = httpx.Cookies()
+        self._jar_since = 0.0
+
+    _may_persist_cookies = True
+    """The Tor fetcher overrides this: cookies must never link requests across circuits."""
+
+    def _attempt_cookies(self) -> httpx.Cookies:
+        ttl = self._settings.cookie_persist_s
+        if ttl <= 0 or not self._may_persist_cookies:
+            return httpx.Cookies()
+        now = time.monotonic()
+        if now - self._jar_since > ttl or len(self._jar.jar) > _MAX_JAR_COOKIES:
+            self._jar, self._jar_since = httpx.Cookies(), now
+        return self._jar
 
     @property
     def capability(self) -> FetchCapability:
@@ -314,7 +351,7 @@ class HttpFetcher:
         assert self._client is not None  # noqa: S101
         s = self._settings
         url = request.url
-        cookies = httpx.Cookies()
+        cookies = self._attempt_cookies()
         seen = {url}
         conditional = Conditional.NONE
         nav = state.nav
@@ -336,6 +373,10 @@ class HttpFetcher:
             ranged = request.expect is Expectation.MEDIA_PROBE or signals.has_media_extension(url)
             if ranged:
                 headers["Range"] = f"bytes=0-{s.media_probe_bytes - 1}"
+            if s.send_referer and request.provenance is not None:
+                referer = referer_for(request.provenance.origin_page_url, url)
+                if referer is not None:
+                    headers["Referer"] = referer
             if not state.hops and request.validators is not None:
                 if request.validators.etag:
                     headers["If-None-Match"] = request.validators.etag

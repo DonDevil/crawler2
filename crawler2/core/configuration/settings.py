@@ -273,6 +273,16 @@ class HttpFetchSettings(BaseModel):
     """Hard upper bound of body bytes read from a media response (D2)."""
     sniff_bytes: PositiveInt = 256 * _KIB
     """Prefix of an HTML body inspected for needs_js / captcha / block markers."""
+    cookie_persist_s: int = Field(default=0, ge=0, le=3600)
+    """Keep cookies between attempts of one fetch process for this many seconds (0 = never: each
+    attempt keeps its own jar, the historical behaviour). Cookies stay bound to the host that set
+    them; the whole jar is dropped when it ages out or exceeds 2000 cookies. Never applied to the
+    Tor fetcher (cookies would link requests across circuits).
+    Env: ``CRAWLER2_WORKERS__FETCH__COOKIE_PERSIST_S``."""
+    send_referer: bool = False
+    """Send ``Referer`` when the task knows the page it was discovered on (strict-mode candidates):
+    the full URL to the same origin, only the origin to another origin, nothing when an https page
+    links to http. Env: ``CRAWLER2_WORKERS__FETCH__SEND_REFERER``."""
     script_controls_need_js: bool = False
     """Also classify a page as ``needs_js`` when it shows download/mirror controls whose link only
     exists after the page's script runs (no ``href``, ``#``/``javascript:`` href or ``type=button``

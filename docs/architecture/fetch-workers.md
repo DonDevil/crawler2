@@ -137,3 +137,24 @@ at least one is `needs_js` (signal `script_download_controls=N`) and is re-queue
 Enable it only where a browser worker runs, or the re-queued pages wait for one. In the browser the rendered DOM exposes `js_generated`
 hrefs and click discovery (`auto`) exposes `window.open` targets. Measured against FilmHub ground truth: 65 of 65 movie pages with JS
 mirrors flagged, 0 of 35 others.
+
+## Cookies and Referer across attempts (2026-12-08)
+
+By design no cookie survived an attempt and no `Referer` was sent, so every request looked like a new visitor. Sites that count
+attempts per session (FilmHub `temporary_failure`: 503 for the first two attempts of a session) therefore answered 503 forever, and
+sites that check a session cookie or a same-site `Referer` (FilmHub `session_dependent` / `referer_dependent`) refused the follow-up
+request. Two opt-in settings change that, both off by default:
+
+* `workers.fetch.cookie_persist_s` (env `CRAWLER2_WORKERS__FETCH__COOKIE_PERSIST_S`, 0-3600): the plain HTTP fetcher keeps cookies for
+  that many seconds, bound to the host that set them (`httpx.Cookies` domain matching), in one in-memory jar per fetch process (not
+  shared between workers); the jar is dropped as a whole when it ages out or holds more than 2000 cookies. **Never for the Tor
+  fetcher**: cookies there would link requests across circuits.
+* `workers.fetch.send_referer` (env `CRAWLER2_WORKERS__FETCH__SEND_REFERER`): sends `Referer` when the task carries its originating page
+  (strict-mode candidates): full URL to the same origin, origin only to another origin, nothing on an https to http downgrade, no
+  credentials or fragment.
+
+Measured live against FilmHub (`mirror-two.test/download/movie-003`, `temporary_failure`): four attempts give 503, 503, 503, 503 with
+persistence off and 503, 503, 206, 206 with `cookie_persist_s=60`. In `external_strict` mode the follow-up `/dl/<token>` links on a
+mirror page are still not followed (links on external pages never enter the frontier), so the session and Referer dependent
+two-step flows need a non-strict crawl of that mirror.
+

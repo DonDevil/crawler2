@@ -52,6 +52,8 @@ async def resolve_tor_proxy(settings: TorSettings) -> str | None:
 
 
 class TorFetcher(HttpFetcher):
+    _may_persist_cookies = False
+
     def __init__(
         self,
         settings: HttpFetchSettings,
