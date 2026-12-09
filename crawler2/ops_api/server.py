@@ -77,6 +77,8 @@ class Backend(Protocol):
     def domains(self, limit: int, after: str | None, q: str | None) -> dict[str, Any]: ...
     def domain_get(self, domain_id: str) -> dict[str, Any]: ...
     def domain_urls(self, domain_id: str, limit: int, after: str | None) -> dict[str, Any]: ...
+    def domain_stats(self, domain_id: str, cap: int) -> dict[str, Any]: ...
+    def url_body(self, url_id: str, version_id: str, max_bytes: int) -> dict[str, Any]: ...
     def url_get(self, url_id: str) -> dict[str, Any]: ...
     def url_versions(self, url_id: str, months: int) -> dict[str, Any]: ...
     def url_changes(self, url_id: str, limit: int) -> dict[str, Any]: ...
@@ -124,6 +126,8 @@ ROUTES: tuple[Route, ...] = (
     _r("GET", r"/v1/domains", "ops:read", "domains"),
     _r("GET", r"/v1/domains/(?P<id>[^/]+)", "ops:read", "domain_get"),
     _r("GET", r"/v1/domains/(?P<id>[^/]+)/urls", "ops:read", "domain_urls"),
+    _r("GET", r"/v1/domains/(?P<id>[^/]+)/stats", "ops:read", "domain_stats"),
+    _r("GET", r"/v1/urls/(?P<id>[^/]+)/versions/(?P<vid>[^/]+)/body", "ops:read", "url_body"),
     _r("GET", r"/v1/urls/(?P<id>[^/]+)", "ops:read", "url_get"),
     _r("GET", r"/v1/urls/(?P<id>[^/]+)/versions", "ops:read", "url_versions"),
     _r("GET", r"/v1/urls/(?P<id>[^/]+)/changes", "ops:read", "url_changes"),
@@ -144,10 +148,10 @@ _WORKER_TYPES = frozenset(r.value for r in WorkerRole)
 _HOST_ID = re.compile(HOST_ID_PATTERN)
 
 
-def _limit(query: dict[str, list[str]], default: int, maximum: int) -> int:
-    raw = query.get("limit", [str(default)])[0]
+def _limit(query: dict[str, list[str]], default: int, maximum: int, name: str = "limit") -> int:
+    raw = query.get(name, [str(default)])[0]
     if not raw.isdigit() or not 1 <= int(raw) <= maximum:
-        raise bad_request(f"limit must be an integer between 1 and {maximum}")
+        raise bad_request(f"{name} must be an integer between 1 and {maximum}")
     return int(raw)
 
 
@@ -198,6 +202,7 @@ def _dispatch(
 ) -> dict[str, Any]:
     actor = consumer.name if consumer else "anonymous"
     ident = match.groupdict().get("id", "")
+    vid = match.groupdict().get("vid", "")
     match route.handler:
         case "health":
             return {"status": "ok"}
@@ -263,6 +268,10 @@ def _dispatch(
             return backend.domain_get(ident)
         case "domain_urls":
             return backend.domain_urls(ident, _limit(query, 100, 500), _one(query, "after"))
+        case "domain_stats":
+            return backend.domain_stats(ident, _limit(query, 10000, 100000, name="cap"))
+        case "url_body":
+            return backend.url_body(ident, vid, _limit(query, 262144, 1000000, name="max_bytes"))
         case "url_get":
             return backend.url_get(ident)
         case "url_versions":

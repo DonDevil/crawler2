@@ -16,6 +16,8 @@ from crawler2.storage.scylla.session import Consistency
 _R = Consistency.EVENTUAL_READ
 MAX_SCAN = 5000  # rows examined by one text search of the domain list
 MAX_MONTHS = 36
+MAX_COUNT = 100_000
+MAX_BODY = 1_000_000
 
 
 def _iso(v: datetime | None) -> str | None:
@@ -30,8 +32,9 @@ def _uuid(raw: str, what: str) -> uuid.UUID:
 
 
 class CrawlDataBackend:
-    def __init__(self, session: Any) -> None:
+    def __init__(self, session: Any, objects: Any = None) -> None:
         self._s = session
+        self._objects = objects  # zero-argument factory returning a read-only object store (``close()``-able), or None
 
     def _q(self, cql: str, *vals: Any) -> list[Any]:
         try:
@@ -129,6 +132,74 @@ class CrawlDataBackend:
             else (f"{shard}:" if shard < URLS_BY_DOMAIN_SHARDS else None)
         )
         return {"urls": out, "next": nxt if len(out) >= limit else None}
+
+    def domain_stats(self, domain_id: str, cap: int) -> dict[str, Any]:
+        """Known pages of one domain: the sum over its shards, stopping once ``cap`` is reached (then ``at_least`` is true)."""
+        d = _uuid(domain_id, "domain id")
+        cap = max(1, min(cap, MAX_COUNT))
+        total = 0
+        for shard in range(URLS_BY_DOMAIN_SHARDS):
+            rows = self._q(
+                "SELECT COUNT(*) AS n FROM {ks}.urls_by_domain WHERE domain_id = ? AND shard = ?", d, shard
+            )
+            total += int(rows[0].n) if rows else 0
+            if total >= cap:
+                return {"domain_id": domain_id, "pages": cap, "at_least": True, "cap": cap}
+        return {"domain_id": domain_id, "pages": total, "at_least": False, "cap": cap}
+
+    def url_body(self, url_id: str, version_id: str, max_bytes: int) -> dict[str, Any]:
+        """The stored text of one page version, read from object storage by its digest. Text only and size-capped; the caller shows it as source, never as a page."""
+        if self._objects is None:
+            raise OpsError(501, "not_implemented", "page bodies are not available: object storage is not configured for this service")
+        u, vid = _uuid(url_id, "url id"), _uuid(version_id, "version id")
+        max_bytes = max(1, min(max_bytes, MAX_BODY))
+        now = datetime.now(UTC)
+        y, m = now.year, now.month
+        found = None
+        for _ in range(MAX_MONTHS):
+            rows = self._q(
+                "SELECT page_version_id, body_digest, body_size, content_type FROM {ks}.page_versions_by_url WHERE url_id = ? AND month = ?",
+                u,
+                y * 100 + m,
+            )
+            found = next((r for r in rows if r.page_version_id == vid), None)
+            if found:
+                break
+            y, m = (y, m - 1) if m > 1 else (y - 1, 12)
+        if found is None or not found.body_digest:
+            raise OpsError(404, "not_found", "no such page version")
+        base = {
+            "url_id": url_id,
+            "page_version_id": version_id,
+            "body_digest": found.body_digest,
+            "body_size": found.body_size,
+            "content_type": found.content_type,
+            "max_bytes": max_bytes,
+        }
+        ctype = (found.content_type or "").split(";")[0].strip().lower()
+        if ctype and not (ctype.startswith("text/") or ctype.endswith(("json", "xml", "javascript"))):
+            return {**base, "text": None, "reason": "not_text", "truncated": False}
+        if found.body_size is not None and found.body_size > max_bytes:
+            return {**base, "text": None, "reason": "too_large", "truncated": True}
+        from antipiracy_contracts.digests import ContentDigest
+        from antipiracy_contracts.models.blobs import BlobRef
+        from crawler2.storage.objectstore.layout import raw_key, uri_of
+
+        store = self._objects()
+        try:
+            digest = ContentDigest(found.body_digest if ":" in found.body_digest else "sha256:" + found.body_digest)
+            ref = BlobRef(uri=uri_of(store.bucket, raw_key(digest)), digest=digest, size_bytes=found.body_size or 0)
+            try:
+                data = store.get(ref)
+            except StorageUnavailableError:
+                raise OpsError(503, "storage_unavailable", "object storage is currently unavailable") from None
+            except Exception as exc:  # noqa: BLE001 - missing/mismatching object must not become a 500
+                raise OpsError(404, "body_unavailable", f"the stored body could not be read ({type(exc).__name__})") from None
+        finally:
+            store.close()
+        if b"\x00" in data[:4096]:
+            return {**base, "text": None, "reason": "binary", "truncated": False}
+        return {**base, "text": data.decode("utf-8", errors="replace"), "reason": None, "truncated": False}
 
     def url_get(self, url_id: str) -> dict[str, Any]:
         u = _uuid(url_id, "url id")

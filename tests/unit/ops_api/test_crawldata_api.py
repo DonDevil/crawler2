@@ -153,3 +153,55 @@ def test_changes_collect_every_field_newest_first() -> None:
     )
     out = CrawlDataBackend(s).url_changes(str(u), 10)
     assert [c["field"] for c in out["changes"]] == ["etag", "title"]
+
+
+def test_domain_stats_sums_shards_and_caps() -> None:
+    d = uuid.UUID(int=7)
+    s = Sess({"COUNT(*)": lambda c, v: [NS(n=3 if v[1] < 2 else 0)]})
+    out = CrawlDataBackend(s).domain_stats(str(d), 100)
+    assert out["pages"] == 6 and out["at_least"] is False
+    capped = CrawlDataBackend(s).domain_stats(str(d), 4)
+    assert capped == {"domain_id": str(d), "pages": 4, "at_least": True, "cap": 4}
+    assert len([c for c in s.calls if "COUNT" in c[0]]) > 0
+    with pytest.raises(OpsError):
+        CrawlDataBackend(s).domain_stats("nope", 5)
+
+
+class FakeStore:
+    bucket = "b"
+
+    def __init__(self, data: bytes) -> None:
+        self.data, self.closed = data, False
+
+    def get(self, ref: Any) -> bytes:
+        return self.data
+
+    def close(self) -> None:
+        self.closed = True
+
+
+def _versions(ctype: str, size: int, vid: uuid.UUID) -> Sess:
+    row = NS(page_version_id=vid, body_digest="sha256:" + "ab" * 32, body_size=size, content_type=ctype)
+    return Sess({"FROM {ks}.page_versions_by_url": lambda c, v: [row]})
+
+
+def test_url_body_returns_text_only_and_never_executes_anything() -> None:
+    u, v = uuid.UUID(int=1), uuid.UUID(int=2)
+    store = FakeStore(b"<html>hi</html>")
+    b = CrawlDataBackend(_versions("text/html; charset=utf-8", 15, v), objects=lambda: store)
+    out = b.url_body(str(u), str(v), 1000)
+    assert out["text"] == "<html>hi</html>" and out["reason"] is None and store.closed
+    # too large for the cap -> not read at all
+    big = CrawlDataBackend(_versions("text/html", 5000, v), objects=lambda: FakeStore(b"x")).url_body(str(u), str(v), 1000)
+    assert big["text"] is None and big["reason"] == "too_large"
+    # non-text content types are not shown
+    img = CrawlDataBackend(_versions("image/png", 10, v), objects=lambda: FakeStore(b"x")).url_body(str(u), str(v), 1000)
+    assert img["text"] is None and img["reason"] == "not_text"
+    # binary payload under a text type
+    bin_ = CrawlDataBackend(_versions("text/plain", 4, v), objects=lambda: FakeStore(b"a\x00b\x00")).url_body(str(u), str(v), 1000)
+    assert bin_["reason"] == "binary"
+    # unknown version / no object store
+    with pytest.raises(OpsError):
+        CrawlDataBackend(_versions("text/html", 1, v), objects=lambda: store).url_body(str(u), str(uuid.UUID(int=3)), 10)
+    with pytest.raises(OpsError):
+        CrawlDataBackend(_versions("text/html", 1, v)).url_body(str(u), str(v), 10)

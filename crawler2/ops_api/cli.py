@@ -15,6 +15,7 @@ import argparse
 import os
 import sys
 from collections.abc import Callable
+from typing import Any
 from pathlib import Path
 
 import structlog
@@ -92,6 +93,15 @@ def _sandbox(settings: Settings) -> SandboxResetter | None:
     return SandboxResetter(config, recreate_keyspace=recreate, delete_namespace=delete_ns)
 
 
+def _objects(settings: Settings) -> Callable[[], Any] | None:
+    """Factory for a short-lived read-only object store, used only to show stored page text; None when MinIO credentials are not configured."""
+    from crawler2.storage.objectstore.s3 import S3ObjectStore
+
+    if settings.minio.access_key is None or settings.minio.secret_key is None:
+        return None
+    return lambda: S3ObjectStore(settings.minio, scratch_dir=settings.scratch_dir)
+
+
 def _minio_check(settings: Settings) -> Callable[[], None]:
     """Read-only bucket probe with the service's own MinIO identity and a short, bounded timeout."""
     from crawler2.ops_api.readiness import DependencyProblemError
@@ -161,7 +171,7 @@ def main(argv: list[str] | None = None) -> int:
         ),
         minio_check=_minio_check(settings),
         evidence=EvidenceOpsBackend(ScyllaEvidenceStore(reader.session), reader.evidence),
-        crawldata=CrawlDataBackend(reader.session),
+        crawldata=CrawlDataBackend(reader.session, objects=_objects(settings)),
     )
     server = build_server(
         backend,

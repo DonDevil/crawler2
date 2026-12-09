@@ -99,6 +99,8 @@ class CombinedBackend:
             "domains",
             "domain_get",
             "domain_urls",
+            "domain_stats",
+            "url_body",
             "url_get",
             "url_versions",
             "url_changes",
