@@ -157,3 +157,14 @@ and none completes twice. When the outage outlasts a lease, the task can be recl
 **at-least-once** behaviour (duplicates are possible, double completion is not). Whether an expired lease is reclaimed is a race between the worker's own late report and the next recovery sweep (every 3 s here), so the
 outcome is not deterministic. Not covered: a Scylla outage at process level, multiple worker processes, Tor/browser pools in this scenario,
 outages longer than several recovery sweeps, and heartbeat endurance over minutes or hours (the runs last about 40 s).
+
+## Live activity and durable totals (2026-12-09)
+
+* **All roles register.** Besides the crawl pools, the admit, extract, relay, media (resolve, probe, hash, representations), intelligence (intel, feedback) and
+  evidence processes now write a worker-registry record (`<ns>:fr:wk:i:<id>`, heartbeat 10 s) through `ProcessBeat`. They have no queue of their own to compare
+  with, so the status is derived from their own Prometheus counters: `busy` while any counter moved in the last 30 s, otherwise `idle`; `claims` carries the
+  cumulative counter total and `capabilities` carries `role:<label>`. `worker_type` is the nearest existing identity role, so use `role:` to tell them apart.
+  Registration is best effort: a Redis outage or an unreadable setting never stops the role.
+* **`<ns>:fr:tot`** (HASH) mirrors every Prometheus counter of a process as deltas (`HINCRBYFLOAT`), field `<counter>_total|label=value,...`, at most 64 series
+  per process. Unlike `/metrics` it survives restarts and is readable after every service has stopped. A flush that fails keeps its deltas and retries; a crash
+  loses at most one interval (10 s). Read-only consumers need `HGETALL` on the `fr:` prefix; writers need `HINCRBYFLOAT`.

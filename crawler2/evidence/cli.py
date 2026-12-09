@@ -24,6 +24,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from crawler2.core.worker_registry import start_process_beat
 from crawler2.core.configuration import Settings, WorkerRole
 from crawler2.core.identity import WorkerIdentity
 from crawler2.core.observability import Metrics, configure_logging
@@ -100,6 +101,7 @@ def cmd_collect_run(args: Any, settings: Settings) -> int:
 
     metrics = Metrics(settings)
     metrics.serve("evidence-collect")
+    start_process_beat(settings, metrics, "evidence-collect")
     svc = _Services(settings, metrics)
     cfg = settings.evidence
     reader = RedisStreamReader(

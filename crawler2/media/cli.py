@@ -31,6 +31,7 @@ from antipiracy_contracts.ids import MediaId
 from antipiracy_contracts.models.web import UrlRef
 from antipiracy_contracts.ownership import Component, Producer
 
+from crawler2.core.worker_registry import start_process_beat
 from crawler2.core.configuration import Settings, WorkerRole
 from crawler2.core.identity import WorkerIdentity
 from crawler2.core.observability import Metrics, configure_logging
@@ -141,6 +142,7 @@ def _json(doc: Any) -> str:
 def cmd_resolve_run(args: Any, settings: Settings) -> int:
     metrics = Metrics(settings)
     metrics.serve("resolve")
+    start_process_beat(settings, metrics, "resolve")
     ctx = Context(settings, metrics=metrics)
     ctx.resolver().run_forever(
         poll_interval_s=settings.media.poll_interval_s,
@@ -178,6 +180,7 @@ def cmd_resolve_accept_gap(args: Any, settings: Settings) -> int:
 def cmd_probe_run(args: Any, settings: Settings) -> int:
     metrics = Metrics(settings)
     metrics.serve("probe")
+    start_process_beat(settings, metrics, "probe")
     ctx = Context(settings, metrics=metrics)
     m = settings.media
     pm = ProbeMetrics(metrics)
@@ -209,6 +212,7 @@ def cmd_probe_run(args: Any, settings: Settings) -> int:
 def cmd_hash_run(args: Any, settings: Settings) -> int:
     metrics = Metrics(settings)
     metrics.serve("hash")
+    start_process_beat(settings, metrics, "hash")
     ctx = Context(settings, metrics=metrics)
     m = settings.media
     pm = ProbeMetrics(metrics)
@@ -268,6 +272,7 @@ def cmd_representations_run(args: Any, settings: Settings) -> int:
 
     metrics = Metrics(settings)
     metrics.serve("representations")
+    start_process_beat(settings, metrics, "representations")
     ctx = Context(settings, metrics=metrics)
     m = settings.media
     client = connect_stream_client(settings.redis)

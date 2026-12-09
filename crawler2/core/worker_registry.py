@@ -27,6 +27,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import random
+import threading
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
@@ -282,3 +283,157 @@ class WorkerHeartbeat:
                 await asyncio.shield(
                     asyncio.to_thread(self._registry.deregister, self._info.worker_id)
                 )
+
+
+# ---- registration of the non-crawl roles (admit, extract, relay, media, intelligence, evidence) ------------------------------------
+# These processes have their own loops; instead of touching each one, the registration reads the progress they already publish as Prometheus
+# counters: a role whose counters moved in the last ``window_s`` seconds reports ``busy``, otherwise ``idle``. ``claims`` carries the cumulative
+# counter total, and the exact role travels in ``capabilities`` (``role:<label>``) because the identity enum is shared with host roles.
+_LABEL_ROLE = {
+    "admit": "discovery", "extract": "extraction", "relay": "finalizer", "resolve": "media_probe", "probe": "media_probe", "hash": "media_probe",
+    "representations": "media_probe", "intel": "intelligence", "feedback": "intelligence", "evidence-collect": "finalizer",
+}
+
+
+def _counter_total(registry: Any) -> float:
+    total = 0.0
+    for metric in registry.collect():
+        if metric.type != "counter":
+            continue
+        for s in metric.samples:
+            if s.name.endswith("_total") and "heartbeat" not in s.name:
+                total += s.value
+    return total
+
+
+class TotalsFlusher:
+    """Mirrors the process's Prometheus counters into the durable hash ``{namespace}:fr:tot`` as deltas (``HINCRBY``), so totals survive restarts and stay
+    readable after every service has stopped. Field name: ``<counter>_total|label=value,...``. At most ``MAX_SERIES`` series per process (cardinality guard);
+    a flush that fails keeps its deltas and retries on the next call, so nothing is double-counted or silently dropped."""
+
+    MAX_SERIES = 64
+
+    def __init__(self, client: Any, namespace: str, metrics_registry: Any) -> None:
+        self._r, self._key, self._mreg = client, f"{namespace}:fr:tot", metrics_registry
+        self._sent: dict[str, float] = {}
+
+    def _series(self) -> dict[str, float]:
+        out: dict[str, float] = {}
+        for metric in self._mreg.collect():
+            if metric.type != "counter":
+                continue
+            for smp in metric.samples:
+                if not smp.name.endswith("_total") or "heartbeat" in smp.name:
+                    continue
+                labels = ",".join(f"{k}={v}" for k, v in sorted(smp.labels.items()))
+                out[f"{smp.name}|{labels}"[:200]] = smp.value
+        return out
+
+    def flush_once(self) -> bool:
+        cur = self._series()
+        deltas = {}
+        for name, value in cur.items():
+            if name not in self._sent and len(self._sent) + len(deltas) >= self.MAX_SERIES:
+                continue
+            d = value - self._sent.get(name, 0.0)
+            if d > 0:
+                deltas[name] = d
+        if not deltas:
+            return True
+        try:
+            pipe = self._r.pipeline(transaction=False)
+            for name, d in deltas.items():
+                pipe.hincrbyfloat(self._key, name, d)
+            pipe.execute()
+        except Exception:  # noqa: BLE001 - totals are best effort and must never take a role down
+            return False
+        for name in deltas:
+            self._sent[name] = cur[name]
+        return True
+
+
+class ProcessBeat:
+    """Daemon-thread heartbeat for a non-crawl role. Never raises into the role; a Redis outage only means the record is missing until it returns."""
+
+    def __init__(self, registry: WorkerRegistry, info: WorkerInfo, metrics_registry: Any, *, interval_s: float = DEFAULT_INTERVAL_S,
+                 window_s: float = 30.0, clock: Callable[[], float] = time.time, totals: TotalsFlusher | None = None) -> None:
+        self._registry, self._info, self._mreg, self._totals = registry, info, metrics_registry, totals
+        self._interval, self._window, self._clock = interval_s, window_s, clock
+        self._total: float | None = None
+        self._moved_at: float | None = None
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    def snapshot(self) -> WorkerSnapshot:
+        now = self._clock()
+        total = _counter_total(self._mreg)
+        if self._total is not None and total != self._total:
+            self._moved_at = now
+        self._total = total
+        busy = self._moved_at is not None and now - self._moved_at <= self._window
+        return WorkerSnapshot(status="busy" if busy else "idle", claims=int(total))
+
+    def beat_once(self) -> bool:
+        if self._totals is not None:
+            self._totals.flush_once()
+        try:
+            self._registry.beat(self._info, self.snapshot())
+        except Exception:  # noqa: BLE001 - a heartbeat must never take a role down
+            return False
+        return True
+
+    def _run(self) -> None:
+        while not self._stop.is_set():
+            self.beat_once()
+            self._stop.wait(self._interval * random.uniform(0.9, 1.1))  # noqa: S311 - jitter only
+        with contextlib.suppress(Exception):
+            if self._totals is not None:
+                self._totals.flush_once()  # the last deltas before a graceful stop
+            self._registry.deregister(self._info.worker_id)
+
+    def start(self) -> ProcessBeat:
+        self._thread = threading.Thread(target=self._run, name=f"beat-{self._info.worker_id}", daemon=True)
+        self._thread.start()
+        return self
+
+    def stop(self) -> None:
+        self._stop.set()
+        if self._thread is not None:
+            self._thread.join(timeout=3)
+
+
+def start_process_beat(settings: Any, metrics: Any, label: str) -> ProcessBeat | None:
+    """Register this process in the worker registry (best effort). Returns None when registration is impossible; the role keeps running either way."""
+    try:
+        from crawler2.core.configuration import WorkerRole
+        from crawler2.frontier.redis.frontier import connect_redis
+
+        ident = WorkerIdentity.create(settings.host_id, WorkerRole(_LABEL_ROLE[label]))
+        client = connect_redis(settings.redis)
+        reg = WorkerRegistry(client, namespace=settings.redis.namespace)
+        info = WorkerInfo(ident, environment=settings.environment.value, started_at=time.time(), capabilities=(f"role:{label}",))
+        return ProcessBeat(reg, info, metrics.registry, totals=TotalsFlusher(client, settings.redis.namespace, metrics.registry)).start()
+    except Exception as exc:  # noqa: BLE001
+        log.warning("process_beat_unavailable", role=label, error=type(exc).__name__)
+        return None
+
+
+def start_totals_flusher(settings: Any, metrics: Any, *, interval_s: float = DEFAULT_INTERVAL_S) -> threading.Event | None:
+    """Durable totals for a crawl pool (which already has its own registry heartbeat): flush counter deltas every ``interval_s`` on a daemon thread.
+    Returns the stop event (set it for a final flush), or None when Redis is not usable."""
+    try:
+        from crawler2.frontier.redis.frontier import connect_redis
+
+        flusher = TotalsFlusher(connect_redis(settings.redis), settings.redis.namespace, metrics.registry)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("totals_unavailable", error=type(exc).__name__)
+        return None
+    stop = threading.Event()
+
+    def run() -> None:
+        while not stop.wait(interval_s):
+            flusher.flush_once()
+        flusher.flush_once()
+
+    threading.Thread(target=run, name="totals-flusher", daemon=True).start()
+    return stop

@@ -13,6 +13,8 @@ import redis
 from crawler2.core.configuration import WorkerRole
 from crawler2.core.identity import WorkerIdentity
 from crawler2.core.worker_registry import (
+    ProcessBeat,
+    TotalsFlusher,
     WorkerHeartbeat,
     WorkerInfo,
     WorkerRegistry,
@@ -60,6 +62,12 @@ class FakeRedis:
         self._alive(key)
         return [m for m, s in self.zsets.get(key, {}).items() if s <= hi]
 
+    def hincrbyfloat(self, key: str, field: str, by: float) -> float:
+        self._check("hincrbyfloat")
+        h = self.hashes.setdefault(key, {})
+        h[field] = str(float(h.get(field, 0)) + by)
+        return float(h[field])
+
     def zrevrange(self, key: str, start: int, end: int, withscores: bool = False) -> list[Any]:
         self._check("zrevrange")
         self._alive(key)
@@ -90,6 +98,9 @@ class FakePipe:
     def hgetall(self, key: str) -> None:
         self.ops.append(("hgetall", key))
 
+    def hincrbyfloat(self, key: str, field: str, by: float) -> None:
+        self.ops.append(("hincrbyfloat", key, field, by))
+
     def execute(self) -> list[Any]:
         out: list[Any] = []
         for op, key, *rest in self.ops:
@@ -105,9 +116,11 @@ class FakePipe:
                 self.r.zsets[key].pop(rest[0], None)
             elif op == "delete":
                 self.r.hashes.pop(key, None)
+            elif op == "hincrbyfloat":
+                out.append(self.r.hincrbyfloat(key, rest[0], rest[1]))
             elif op == "hgetall":
                 out.append(dict(self.r.hashes.get(key, {})))
-            if op != "hgetall":
+            if op not in ("hgetall", "hincrbyfloat"):
                 out.append(None)
         return out
 
@@ -410,3 +423,64 @@ def test_runtime_snapshot_status_mapping(
     snap = rt.snapshot()
     assert snap.status == expected
     assert snap.in_flight == tasks
+
+
+def test_process_beat_reports_busy_while_counters_move_then_idle(reg: WorkerRegistry, clock: Clock) -> None:
+    from prometheus_client import CollectorRegistry, Counter
+
+    mreg = CollectorRegistry()
+    done = Counter("things_done", "things", registry=mreg)
+    ident = WorkerIdentity.create("h1", WorkerRole.EXTRACTION, pid=7)
+    beat = ProcessBeat(reg, WorkerInfo(ident, environment="dev", started_at=1.0, capabilities=("role:extract",)), mreg, window_s=30, clock=clock)
+    assert beat.beat_once() and reg.list()["items"][0]["status"] == "idle"  # first sample: no movement known yet
+    done.inc(3)
+    clock.now += 10
+    beat.beat_once()
+    row = reg.list()["items"][0]
+    assert row["status"] == "busy" and row["claims"] == 3 and "role:extract" in row["capabilities"]
+    clock.now += 31  # no new work for longer than the window
+    beat.beat_once()
+    assert reg.list()["items"][0]["status"] == "idle"
+
+
+def test_process_beat_never_raises_when_redis_is_down(reg: WorkerRegistry, fake: FakeRedis, clock: Clock) -> None:
+    from prometheus_client import CollectorRegistry
+
+    ident = WorkerIdentity.create("h1", WorkerRole.FINALIZER, pid=8)
+    beat = ProcessBeat(reg, WorkerInfo(ident, environment="dev", started_at=1.0), CollectorRegistry(), clock=clock)
+    fake.down = True
+    assert beat.beat_once() is False
+
+
+def test_totals_are_durable_deltas_labelled_and_survive_a_failed_flush(fake: FakeRedis) -> None:
+    from prometheus_client import CollectorRegistry, Counter
+
+    mreg = CollectorRegistry()
+    pages = Counter("p5_pages", "pages", ["result"], registry=mreg)
+    flush = TotalsFlusher(fake, "ns", mreg)
+    pages.labels("ok").inc(4)
+    pages.labels("failed").inc()
+    assert flush.flush_once()
+    tot = fake.hashes["ns:fr:tot"]
+    assert float(tot["p5_pages_total|result=ok"]) == 4 and float(tot["p5_pages_total|result=failed"]) == 1
+    pages.labels("ok").inc(2)
+    fake.down = True
+    assert flush.flush_once() is False  # kept, not lost
+    fake.down = False
+    assert flush.flush_once()
+    assert float(fake.hashes["ns:fr:tot"]["p5_pages_total|result=ok"]) == 6  # the failed attempt neither lost nor double-counted
+    assert flush.flush_once() and float(fake.hashes["ns:fr:tot"]["p5_pages_total|result=ok"]) == 6
+    restarted = TotalsFlusher(fake, "ns", CollectorRegistry())  # a restarted process starts from zero and only adds
+    Counter("p5_pages", "pages", ["result"], registry=restarted._mreg).labels("ok").inc(1)
+    assert restarted.flush_once() and float(fake.hashes["ns:fr:tot"]["p5_pages_total|result=ok"]) == 7
+
+
+def test_totals_cap_the_number_of_series(fake: FakeRedis) -> None:
+    from prometheus_client import CollectorRegistry, Counter
+
+    mreg = CollectorRegistry()
+    c = Counter("many", "x", ["k"], registry=mreg)
+    for i in range(TotalsFlusher.MAX_SERIES + 20):
+        c.labels(str(i)).inc()
+    assert TotalsFlusher(fake, "ns", mreg).flush_once()
+    assert len(fake.hashes["ns:fr:tot"]) == TotalsFlusher.MAX_SERIES

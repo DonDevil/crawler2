@@ -27,6 +27,7 @@ from antipiracy_contracts.ids import CrawlJobId
 from antipiracy_contracts.models.web import UrlRef
 from pydantic import ValidationError
 
+from crawler2.core.worker_registry import start_process_beat
 from crawler2.core.configuration import Settings, WorkerRole
 from crawler2.core.identity import WorkerIdentity
 from crawler2.core.observability import Metrics, configure_logging, get_logger
@@ -237,6 +238,7 @@ def _repeat(every: float | None, action: Any) -> int:
 def cmd_admit(args: Any, settings: Settings) -> int:
     ctx = build(settings)
     ctx.metrics.serve("admit")
+    start_process_beat(settings, ctx.metrics, "admit")
     loop = build_admission_loop(ctx)
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: loop.stop())

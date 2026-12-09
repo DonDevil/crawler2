@@ -23,7 +23,12 @@ from antipiracy_contracts.models.web import FetchAttempt, HttpValidators, UrlRef
 from crawler2.core.configuration import ExecutionQueue, Settings, WorkerRole
 from crawler2.core.identity import WorkerIdentity
 from crawler2.core.observability import Metrics, configure_logging, get_logger
-from crawler2.core.worker_registry import WorkerHeartbeat, WorkerInfo, WorkerRegistry
+from crawler2.core.worker_registry import (
+    WorkerHeartbeat,
+    WorkerInfo,
+    WorkerRegistry,
+    start_totals_flusher,
+)
 from crawler2.crawlers.backoff import DomainBackoff
 from crawler2.crawlers.browser import BrowserFetcher
 from crawler2.crawlers.health import NetworkHealth
@@ -113,6 +118,7 @@ async def run_pool(
     identity = str(WorkerIdentity.create(settings.host_id, role))
     metrics = Metrics(settings)
     metrics.serve(f"worker-{pool}")
+    totals_stop = start_totals_flusher(settings, metrics)
     frontier_client = connect_redis(settings.redis)
     frontier = RedisFrontier(frontier_client, settings.frontier, namespace=settings.redis.namespace)
     storage = None
@@ -178,6 +184,8 @@ async def run_pool(
     finally:
         if refresher is not None:
             refresher.cancel()
+        if totals_stop is not None:
+            totals_stop.set()
         heartbeat.cancel()  # deregisters on graceful stop; a crash is caught by the record TTL
         with contextlib.suppress(asyncio.CancelledError):
             await heartbeat

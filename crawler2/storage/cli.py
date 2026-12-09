@@ -20,6 +20,7 @@ from datetime import UTC, datetime, timedelta
 
 import redis
 
+from crawler2.core.worker_registry import start_process_beat
 from crawler2.core.configuration import Settings
 from crawler2.core.observability import Metrics, configure_logging, get_logger
 from crawler2.storage.events.publisher import RedisStreamPublisher
@@ -123,6 +124,7 @@ def cmd_relay(settings: Settings, args: argparse.Namespace) -> int:
         signal.signal(signal.SIGTERM, _stop)
         signal.signal(signal.SIGINT, _stop)
         metrics.serve("relay")
+        start_process_beat(settings, metrics, "relay")
         relay.run_forever(
             poll_interval_s=settings.events.relay_poll_interval_s,
             stop=lambda: stopping,

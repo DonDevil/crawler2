@@ -18,6 +18,7 @@ from antipiracy_contracts.events import ContractError
 from antipiracy_contracts.events.web import PageObserved
 from pydantic import ValidationError
 
+from crawler2.core.worker_registry import start_process_beat
 from crawler2.core.configuration import Settings, WorkerRole
 from crawler2.core.identity import WorkerIdentity
 from crawler2.core.observability import Metrics, configure_logging, get_logger
@@ -93,6 +94,7 @@ def build(settings: Settings, *, serve_metrics: bool = False) -> ExtractionLoop:
     metrics = Metrics(settings)
     if serve_metrics:
         metrics.serve("extract")
+        start_process_beat(settings, metrics, "extract")
     service = PageIntelligenceService(
         objects=S3ObjectStore(settings.minio, scratch_dir=settings.scratch_dir),
         links=storage.links,
