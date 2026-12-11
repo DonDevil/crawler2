@@ -12,11 +12,14 @@ from __future__ import annotations
 
 import contextlib
 import json
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Protocol
 
 from antipiracy_contracts.digests import ContentDigest
 from antipiracy_contracts.events import new_event
+from antipiracy_contracts.events.envelope import EventEnvelope
+from antipiracy_contracts.events.media import MediaDiscovered
 from antipiracy_contracts.events.web import FetchCompleted, PageObserved
 from antipiracy_contracts.ids import (
     CorrelationId,
@@ -26,6 +29,7 @@ from antipiracy_contracts.ids import (
     PageVersionId,
     UrlId,
 )
+from antipiracy_contracts.models.media import DiscoveryMethod, MediaKind, MediaReference
 from antipiracy_contracts.models.web import (
     FetchAttempt,
     FetchOutcome,
@@ -39,6 +43,7 @@ from antipiracy_contracts.ownership import Component, Producer
 from crawler2.core.observability import get_logger
 from crawler2.crawlers.model import FetchResult, Outcome
 from crawler2.crawlers.policy import NavigationRecord
+from crawler2.extraction.urls import media_kind
 from crawler2.storage.errors import InvalidRecordError, StorageError
 from crawler2.storage.objectstore.base import ObjectStore
 from crawler2.storage.repositories import (
@@ -83,6 +88,14 @@ def _ref(url: str | None) -> UrlRef | None:
         return None
     with contextlib.suppress(ValueError):
         return UrlRef.of(url)
+    return None
+
+
+def _kind_of_container(container: str | None) -> MediaKind | None:
+    if container in ("mp4", "webm", "flv", "mpegts"):
+        return MediaKind.VIDEO_FILE
+    if container == "mp3":
+        return MediaKind.AUDIO_FILE
     return None
 
 
@@ -180,7 +193,9 @@ class StorageRecorder:
         worker: str,
         interceptions: DiscoveryRepository | None = None,
         navigation: NavigationSink | None = None,
+        media_events: Callable[[EventEnvelope[MediaDiscovered]], None] | None = None,
     ) -> None:
+        self._media_events = media_events
         self._navigation = navigation
         self._attempts = attempts
         self._pages = pages
@@ -242,11 +257,70 @@ class StorageRecorder:
             attempt_number=attempt_number,
             crawl_job_id=crawl_job_id,
         )
+        if result.outcome is Outcome.MEDIA and result.media is not None:
+            self._record_media_response(requested, attempt, result, correlation, crawl_job_id)
         if self._navigation is not None and result.navigation is not None:
             self._persist_navigation(
                 result.navigation, attempt, finished_at, correlation, crawl_job_id
             )
         return attempt
+
+    def _record_media_response(
+        self,
+        requested: UrlRef,
+        attempt: FetchAttempt,
+        result: FetchResult,
+        correlation: CorrelationId,
+        crawl_job_id: CrawlJobId | None,
+    ) -> None:
+        """A fetched URL that *answered* with media (``download.php?id=7`` -> ``video/mp4``).
+
+        Extraction only sees media a page links with a media-looking address. A script URL that
+        returns a movie has no page body to extract, so without this the file is fetched, probed
+        and then forgotten: no ``media.discovered``, nothing for the registry or the fingerprinter.
+        The reference is the *requested* address (the stable, linkable one; a redirect target is
+        often a short-lived token URL). The page is the page that linked it when the strict
+        navigation knows it, else the URL itself."""
+        if self._media_events is None or result.media is None:
+            return
+        probe = result.media
+        kind = (
+            media_kind(requested.url, probe.content_type)
+            or media_kind(result.final_url or "", probe.content_type)
+            or _kind_of_container(probe.container)
+            or MediaKind.UNKNOWN
+        )
+        origin = result.navigation.provenance.origin_page_url if result.navigation else None
+        page = _ref(origin) or requested
+        seen = f"{requested.url}|{probe.etag}|{probe.total_length or probe.declared_length}"
+        discovered = MediaDiscovered(
+            page_observation_id=ObservationId.new(),
+            page=page,
+            page_version_id=PageVersionId.of(page.url_id, ContentDigest.of_bytes(seen.encode())),
+            references=(
+                MediaReference.model_construct(
+                    locator=requested,
+                    kind=kind,
+                    method=DiscoveryMethod.NETWORK_CAPTURE,
+                    declared_type=(probe.content_type or "")[:200] or None,
+                ),
+            ),
+        )
+        self._media_events(
+            new_event(
+                discovered,
+                # ``media.discovered`` belongs to extraction; this is its one other source (a
+                # fetched URL that is itself the media), so it is stamped as extraction's event.
+                producer=Producer(
+                    service=Component.EXTRACTION.service,
+                    component=Component.EXTRACTION,
+                    instance=self._producer.instance,
+                ),
+                occurred_at=attempt.finished_at,
+                correlation_id=correlation,
+                crawl_job_id=crawl_job_id,
+            )
+        )
 
     def _persist_navigation(
         self,

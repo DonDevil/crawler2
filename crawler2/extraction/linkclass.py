@@ -84,7 +84,11 @@ _DOWNLOAD_TEXT = re.compile(
 )
 _EDGE_SYMBOLS = re.compile(r"^[\W_]+|[\W_]+$")
 """Arrows/emoji/punctuation around a button label ("⬇ Download Mirror 1") are not evidence."""
-_DOWNLOAD_SEGMENT = frozenset({"download", "downloads", "dl", "mirror", "getfile"})
+_STEM = re.compile(r"\.(?:php\d?|phtml|aspx?|ashx|jspx?|cgi|pl|do|action|cfm|html?)$")
+_DOWNLOAD_SEGMENT = frozenset(
+    {"download", "downloads", "dl", "mirror", "getfile", "get_file", "getlink", "get-link"}
+    | {"dlfile", "download_file", "download-file", "downloadfile"}
+)
 _DOWNLOAD_PARAMS = frozenset({"download", "dl", "file", "fid"})
 
 
@@ -175,7 +179,8 @@ def classify_link(
         if text and len(text) <= 80 and _DOWNLOAD_TEXT.match(text):
             score += 0.5
             reasons.append("anchor_download_intent")
-        segments = {s for s in parts.path.lower().split("/") if s}
+        # ``/download.php``, ``/getfile.aspx`` and ``/dl.php`` name the action in the file stem.
+        segments = {_STEM.sub("", s) for s in parts.path.lower().split("/") if s}
         if segments & _DOWNLOAD_SEGMENT:
             score += 0.4
             reasons.append("download_path_segment")

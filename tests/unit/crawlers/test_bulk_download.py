@@ -42,8 +42,21 @@ def _fetch(headers: dict[str, str], stream: httpx.AsyncByteStream, limit: int = 
     return asyncio.run(go())
 
 
+class _ProbeThenExplodes(httpx.AsyncByteStream):
+    """One probe-sized chunk of non-media bytes; reading anything past it fails the test."""
+
+    async def __aiter__(self) -> AsyncIterator[bytes]:
+        yield b"x" * 70_000
+        raise AssertionError("bulk body was streamed past the probe")
+
+
 def test_declared_oversize_body_is_not_read() -> None:
     headers = {"content-type": "application/octet-stream", "content-length": "5000000"}
+    assert _fetch(headers, _ProbeThenExplodes()) is Outcome.TOO_LARGE
+
+
+def test_declared_oversize_labelled_text_is_not_read_at_all() -> None:
+    headers = {"content-type": "text/html", "content-length": "5000000"}
     assert _fetch(headers, _Explodes()) is Outcome.TOO_LARGE
 
 

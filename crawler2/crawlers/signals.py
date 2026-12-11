@@ -15,9 +15,10 @@ same shape as V1's own ``<script> ≥ 6 and <a> ≤ 1`` heuristic.
 from __future__ import annotations
 
 import re
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 from crawler2.crawlers.model import BodyKind, Outcome
+from crawler2.extraction.urls import query_media_kind
 
 _MIN_ANCHORS = 3
 
@@ -105,8 +106,33 @@ _MEDIA_EXT = (
     ".3gp",
     ".ogg",
     ".ogv",
+    ".mpg",
+    ".mpeg",
+    ".m2ts",
+    ".mts",
+    ".vob",
+    ".divx",
+    ".rmvb",
+    ".asf",
+    ".f4v",
+    ".wma",
+    ".wav",
+    ".flac",
+    ".opus",
 )
-_GENERIC_BINARY = ("application/octet-stream", "binary/octet-stream", "application/mp4")
+_GENERIC_BINARY = (
+    "application/octet-stream",
+    "binary/octet-stream",
+    "application/mp4",
+    "application/force-download",
+    "application/x-force-download",
+    "application/download",
+    "application/x-download",
+    "application/save",
+    "application/unknown",
+    "application/x-unknown",
+)
+_FILENAME = re.compile(r"""filename\*?\s*=\s*(?:[\w-]*'[\w-]*')?\s*(?:"([^"]*)"|([^;]*))""", re.I)
 
 
 def _media_type(content_type: str | None) -> str:
@@ -122,17 +148,51 @@ def is_manifest(url: str, content_type: str | None) -> bool:
 
 
 def has_media_extension(url: str) -> bool:
-    return _path(url).endswith(_MEDIA_EXT)
+    """A media file ending the path, or named by the query of a script URL (``get.php?f=a.mkv``)."""
+    return _path(url).endswith(_MEDIA_EXT) or query_media_kind(url) is not None
 
 
-def is_media(url: str, content_type: str | None) -> bool:
-    """Decided from headers and URL only, before any body byte is read (D2)."""
+def disposition_filename(disposition: str | None) -> str | None:
+    """The file name a ``Content-Disposition`` header proposes (``None`` when it has none)."""
+    if not disposition:
+        return None
+    m = _FILENAME.search(disposition)
+    if m is None:
+        return None
+    raw = (m.group(1) if m.group(1) is not None else m.group(2) or "").strip()
+    return unquote(raw) or None
+
+
+def is_attachment(disposition: str | None) -> bool:
+    return bool(disposition) and disposition.strip().lower().startswith("attachment")  # type: ignore[union-attr]
+
+
+def is_generic_binary(content_type: str | None) -> bool:
+    """``application/octet-stream`` and friends: the type says "bytes", not which kind."""
+    return _media_type(content_type) in _GENERIC_BINARY
+
+
+def is_media(url: str, content_type: str | None, disposition: str | None = None) -> bool:
+    """Decided from headers and URL only, before any body byte is read (D2).
+
+    A generic binary type is media when the URL, its query or the ``Content-Disposition`` file
+    name carries a media extension. Anything else generic is decided by ``is_unlabelled_binary``
+    plus a magic-number sniff of the first bytes.
+    """
     if is_manifest(url, content_type):
         return False
     kind = _media_type(content_type)
     if kind.startswith(("video/", "audio/")):
         return True
-    return kind in _GENERIC_BINARY and has_media_extension(url)
+    if kind not in _GENERIC_BINARY:
+        return False
+    name = disposition_filename(disposition)
+    return has_media_extension(url) or (name is not None and name.lower().endswith(_MEDIA_EXT))
+
+
+def is_unlabelled_binary(url: str, content_type: str | None, disposition: str | None) -> bool:
+    """A generic binary with no media evidence in its headers: only its bytes can tell."""
+    return is_generic_binary(content_type) and not is_media(url, content_type, disposition)
 
 
 def body_kind(url: str, content_type: str | None) -> BodyKind:

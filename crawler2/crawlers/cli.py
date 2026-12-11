@@ -101,6 +101,7 @@ def build_recorder(settings: Settings, worker: str, storage: ScyllaStorage) -> R
         worker=worker,
         interceptions=storage.discovery,
         navigation=storage.navigation,
+        media_events=storage.outbox.enqueue,
     )
 
 

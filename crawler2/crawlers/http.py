@@ -26,7 +26,7 @@ import asyncio
 import http.cookiejar
 import time
 import zlib
-from collections.abc import Mapping
+from collections.abc import AsyncIterator, Mapping
 from dataclasses import replace
 from urllib.parse import urljoin, urlsplit
 
@@ -466,8 +466,31 @@ class HttpFetcher:
         if status == 304 and conditional is Conditional.SENT:
             result = state.result(self, Outcome.NOT_MODIFIED, response, url, ttfb)
             return replace(result, conditional=Conditional.NOT_MODIFIED)
-        if status < 400 and signals.is_media(url, content_type):
+        disposition = response.headers.get("content-disposition")
+        labelled = status < 400 and signals.is_media(url, content_type, disposition)
+        unlabelled = status < 400 and signals.is_unlabelled_binary(url, content_type, disposition)
+        head: list[bytes] = []
+        rest: AsyncIterator[bytes] | None = None
+        prefix = b""
+        container: str | None = None
+        if labelled:
             prefix = await self._read_raw(response, s.media_probe_bytes, state)
+            container = signals.sniff_container(prefix[:_SNIFF])
+        elif unlabelled:
+            # ``application/octet-stream`` from ``download.php?id=7``: the header says "bytes", so
+            # only the first bytes can say whether it is a movie. Peek at them; if they are not
+            # a media container the stream carries on through the ordinary path below.
+            rest = response.aiter_raw().__aiter__()
+            size = 0
+            async for raw in rest:
+                head.append(raw)
+                size += len(raw)
+                if size >= s.media_probe_bytes:
+                    break
+            if not response.headers.get("content-encoding"):
+                prefix = b"".join(head)[: s.media_probe_bytes]
+                container = signals.sniff_container(prefix[:_SNIFF])
+        if labelled or container is not None:
             headers = response.headers
             probe = MediaProbe(
                 content_type=content_type,
@@ -479,7 +502,7 @@ class HttpFetcher:
                 etag=headers.get("etag"),
                 last_modified=headers.get("last-modified"),
                 bytes_read=len(prefix),
-                container=signals.sniff_container(prefix[:_SNIFF]),
+                container=container,
             )
             result = state.result(self, Outcome.MEDIA, response, url, ttfb)
             return replace(result, media=probe)
@@ -487,15 +510,24 @@ class HttpFetcher:
         limit = s.max_manifest_bytes if kind is BodyKind.MANIFEST else s.max_body_bytes
         declared = _int_header(_safe_headers(response.headers), "content-length")
         if (
-            declared is not None
+            not unlabelled
+            and declared is not None
             and declared > limit
             and not response.headers.get("content-encoding")
         ):
             # X-15: a bulk file announces its size; do not stream it up to the limit to find out.
             return state.result(self, Outcome.TOO_LARGE, response, url, ttfb)
+        if unlabelled and declared is not None and declared > limit:
+            # A bulk binary that is not media (archive, installer): recorded, never read in full.
+            return replace(
+                state.result(self, Outcome.TOO_LARGE, response, url, ttfb),
+                signals=("binary_not_media",),
+            )
         decoder = _BoundedDecoder(response.headers.get("content-encoding", ""), limit)
         chunks: list[bytes] = []
-        async for raw in response.aiter_raw():
+        for raw in head:
+            chunks.append(decoder.feed(raw))
+        async for raw in rest if rest is not None else response.aiter_raw():
             chunks.append(decoder.feed(raw))
         body = b"".join(chunks)
         if kind is BodyKind.HTML:
