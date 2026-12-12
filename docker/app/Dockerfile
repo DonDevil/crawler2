@@ -24,7 +24,7 @@ ARG APP_UID=10001
 ARG GIT_REVISION=unknown
 LABEL org.opencontainers.image.revision="${GIT_REVISION}" \
       org.opencontainers.image.title="crawler2-app" \
-      org.opencontainers.image.source="https://github.com/DonDevil/crawler2"
+      org.opencontainers.image.source="https://github.com/Ultimate-Takedown/crawler2"
 RUN groupadd --gid "${APP_UID}" crawler2 \
  && useradd --no-log-init --uid "${APP_UID}" --gid crawler2 --home-dir /app --shell /usr/sbin/nologin crawler2 \
  && install -d -o crawler2 -g crawler2 /app /var/lib/crawler2/scratch
