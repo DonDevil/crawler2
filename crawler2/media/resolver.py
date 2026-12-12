@@ -43,9 +43,11 @@ from antipiracy_contracts.models.media import (
     MediaReference,
     ProbeStatus,
 )
+from antipiracy_contracts.models.web import UrlRef
 from antipiracy_contracts.ownership import Producer
 
 from crawler2.core.observability import Metrics, get_logger
+from crawler2.media.identity import stable_locator
 from crawler2.media.model import ClaimResult, MediaLatest, ReaderMode, ReaderState, StoredClaim
 from crawler2.storage.errors import IntegrityError, StorageError
 from crawler2.storage.events.relay import OutboxRecord
@@ -172,6 +174,8 @@ class ResolverConfig:
     lag_warn: timedelta = timedelta(days=3)
     lag_critical: timedelta = timedelta(days=7)
     shards: tuple[int, ...] = field(default_factory=lambda: tuple(range(OUTBOX_SHARDS)))
+    ignore_params: tuple[str, ...] = ()
+    """Query parameters left out of a media's identity (``media.locator_ignore_params``)."""
 
 
 class Level(StrEnum):
@@ -495,11 +499,18 @@ class Resolver:
                 report.events += 1
                 seen: set[MediaId] = set()
                 for reference in discovered.payload.references:
-                    media = Media.of(reference.locator, reference.kind)
+                    media = self._media_of(reference)
                     if media.media_id in seen:
                         continue  # one observation per (page observation, media)
                     seen.add(media.media_id)
                     self._fold_reference(discovered, reference, media, report)
+
+    def _media_of(self, reference: MediaReference) -> Media:
+        """The media a reference names: identified by its stable locator, fetched by the link."""
+        stable = stable_locator(reference.locator.url, self._c.ignore_params)
+        if stable == reference.locator.url:
+            return Media.of(reference.locator, reference.kind)
+        return Media.of(UrlRef.of(stable), reference.kind, fetch=reference.locator)
 
     def _decode(
         self, record: OutboxRecord, report: CycleReport

@@ -64,7 +64,7 @@ every field is overridable via `CRAWLER2_<FIELD>` / `CRAWLER2_<SECTION>__<FIELD>
 | `crawler2/ops` | backup create/verify/restore/prune, `crawler2-backup` |
 | `crawler2/diagnostics` | `crawler2-check`, `crawler2-exporter`, `crawler2-trace` |
 | `crawler2/soak` | soak harness, `crawler2-soak` |
-| `contracts/` | `antipiracy-contracts` 1.1.0: IDs, models, events, JSON Schemas, compatibility fixtures (shared with the fingerprinter) |
+| `contracts/` | `antipiracy-contracts` 1.2.0: IDs, models, events, JSON Schemas, compatibility fixtures (shared with the fingerprinter) |
 | `deploy/` | systemd units, Prometheus/Alertmanager/Grafana as code, secure/TLS/firewall provisioning, ops helpers |
 | `docker/`, `docker-compose*.yml` | dev stack (profiles `single`, `two-host`, `browser`) and the secure, Redis-ACL and TLS overlays |
 | `scripts/` | stack validation, per-area test tiers, backup rehearsal, soak configs |

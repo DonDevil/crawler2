@@ -14,9 +14,9 @@ A weaker level never asserts what only a stronger level can.
 from __future__ import annotations
 
 from enum import StrEnum
-from typing import Annotated, ClassVar, Self
+from typing import Annotated, Any, ClassVar, Self
 
-from pydantic import Field, model_validator
+from pydantic import Field, SerializerFunctionWrapHandler, model_serializer, model_validator
 
 from antipiracy_contracts.base import ContractKind, ContractModel, UtcTimestamp
 from antipiracy_contracts.digests import ContentDigest
@@ -102,10 +102,34 @@ class Media(ContractModel):
     media_id: MediaId
     locator: UrlRef
     kind: MediaKind
+    fetch: UrlRef | None = None
+    """The address to download from, when it differs from the identity ``locator`` (added in
+    contract 1.2.0). A link carrying short-lived values (``exp``, ``hash``, ...) cannot be an
+    identity: every page visit mints a new one. The registry then keys the media by a ``locator``
+    without those values and keeps the latest working link here. Absent: ``locator`` is both.
+    Consumers that predate the field ignore it and fall back to ``locator``."""
+
+    @model_serializer(mode="wrap")
+    def _omit_absent_fetch(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        # Keeps every payload without a distinct fetch link byte-identical to contract 1.1.
+        data: dict[str, Any] = handler(self)
+        if data.get("fetch") is None:
+            data.pop("fetch", None)
+        return data
+
+    @property
+    def fetch_url(self) -> str:
+        """Where to download the bytes from."""
+        return (self.fetch or self.locator).url
 
     @classmethod
-    def of(cls, locator: UrlRef, kind: MediaKind) -> Self:
-        return cls(media_id=MediaId.of_locator(locator.url), locator=locator, kind=kind)
+    def of(cls, locator: UrlRef, kind: MediaKind, *, fetch: UrlRef | None = None) -> Self:
+        return cls(
+            media_id=MediaId.of_locator(locator.url),
+            locator=locator,
+            kind=kind,
+            fetch=fetch if fetch is not None and fetch.url != locator.url else None,
+        )
 
     @model_validator(mode="after")
     def _id_matches_locator(self) -> Self:

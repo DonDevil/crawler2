@@ -102,6 +102,8 @@ def build_recorder(settings: Settings, worker: str, storage: ScyllaStorage) -> R
         interceptions=storage.discovery,
         navigation=storage.navigation,
         media_events=storage.outbox.enqueue,
+        revisit_after_s=settings.discovery.revisit_after_s,
+        blocked_retry_s=settings.discovery.blocked_retry_s,
     )
 
 

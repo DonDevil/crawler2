@@ -228,6 +228,51 @@ def test_ready_suppresses_and_failed_never_re_requests(storage: ScyllaStorage) -
     assert rig.one_logical_request(failed)[1] == 1
 
 
+def test_expired_failure_reissues_the_claim_with_a_fresh_link_exactly_once(
+    storage: ScyllaStorage,
+) -> None:
+    rig = Rig(storage)
+    content = _content(rig.run, "expired")
+    requester = rig.requester("A")
+    assert requester.request_content(content, _media(rig.run, 1), None) is RequestResult.EMITTED
+    claim = rig.store.encode_claim(content.content_id, "default")
+    assert claim is not None
+    storage.projections.apply_encode_failed(
+        new_event(
+            EncodeFailed(
+                request_id=EventId(claim.event_id),
+                content_id=content.content_id,
+                failure=EncodeFailure.SOURCE_EXPIRED,
+                retryable=False,
+                attempt=1,
+            ),
+            producer=ENCODER,
+            occurred_at=datetime.now(UTC),
+        )
+    )
+    fresh = _media(rig.run, 2)
+    assert requester.reissue(content.content_id, fresh) is RequestResult.EMITTED
+    renewed = rig.store.encode_claim(content.content_id, "default")
+    assert renewed is not None
+    assert renewed.event_id != claim.event_id
+    assert renewed.emitted
+    assert decode_event_as(renewed.envelope, EncodeRequested).payload.source == fresh
+    # a second host reissuing from the stale claim loses; the same link offers nothing new
+    stale = rig.store.reissue_encode(
+        content.content_id,
+        "default",
+        old_event_id=EventId(claim.event_id),
+        event_id=EventId.new(),
+        envelope=renewed.envelope,
+        at=datetime.now(UTC),
+        by="B",
+    )
+    assert stale is False
+    assert requester.reissue(content.content_id, fresh) is RequestResult.SUPPRESSED
+    (status,) = storage.projections.representation_status(content.content_id)
+    assert status.state is RepresentationState.REQUESTED  # requested again after the failure
+
+
 def test_ensure_recovers_a_crash_between_hash_and_claim(storage: ScyllaStorage) -> None:
     rig = Rig(storage)
     content = _content(rig.run)

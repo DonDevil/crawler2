@@ -31,10 +31,10 @@ from antipiracy_contracts.ids import MediaId
 from antipiracy_contracts.models.web import UrlRef
 from antipiracy_contracts.ownership import Component, Producer
 
-from crawler2.core.worker_registry import start_process_beat
 from crawler2.core.configuration import Settings, WorkerRole
 from crawler2.core.identity import WorkerIdentity
 from crawler2.core.observability import Metrics, configure_logging
+from crawler2.core.worker_registry import start_process_beat
 from crawler2.media.encode import EncodeRequester, RepresentationLoop, RepresentationProjection
 from crawler2.media.hashing import FullContentHasher
 from crawler2.media.probe import (
@@ -46,6 +46,8 @@ from crawler2.media.probe import (
     probe_fetcher,
     run_pool,
 )
+from crawler2.media.refresh import LinkRefresher
+from crawler2.media.renew import RenewScheduler, RenewWorker
 from crawler2.media.resolver import Resolver, ResolverConfig
 from crawler2.media.schedule import ProbeScheduler
 from crawler2.media.store import ScyllaRegistryStore
@@ -71,6 +73,7 @@ def resolver_config(settings: Settings) -> ResolverConfig:
         max_buckets_per_cycle=m.max_buckets_per_cycle,
         lag_warn=timedelta(seconds=m.lag_warn_s),
         lag_critical=timedelta(seconds=m.lag_critical_s),
+        ignore_params=tuple(m.locator_ignore_params),
     )
 
 
@@ -100,6 +103,7 @@ class Context:
             grace=timedelta(seconds=m.claim_emit_grace_s),
             lookback_days=m.sweep_lookback_days,
             metrics=self.metrics,
+            ignore_params=tuple(m.locator_ignore_params),
         )
 
     def resolver(self, *, schedule: bool = True) -> Resolver:
@@ -189,7 +193,15 @@ def cmd_probe_run(args: Any, settings: Settings) -> int:
         guarded(m, on_reject=pm.rejected("probe")),
         connections=m.probe_concurrency * 2,
     )
-    worker = ProbeWorker(fetcher, ctx.store, ctx.work, worker=ctx.identity, settings=m, metrics=pm)
+    worker = ProbeWorker(
+        fetcher,
+        ctx.store,
+        ctx.work,
+        worker=ctx.identity,
+        settings=m,
+        metrics=pm,
+        refresher=LinkRefresher(fetcher, ignore_params=m.locator_ignore_params),
+    )
     stop = _stopper()
 
     async def main() -> None:
@@ -222,6 +234,11 @@ def cmd_hash_run(args: Any, settings: Settings) -> int:
         hasher = FullContentHasher(
             guarded(m, on_reject=pm.rejected("hash")), hash_limits(m, settings.workers.fetch)
         )
+        page_fetcher = probe_fetcher(
+            settings.workers.fetch,
+            guarded(m, on_reject=pm.rejected("hash")),
+            connections=m.hash_concurrency * 2,
+        )
         worker = HashWorker(
             hasher,
             ctx.store,
@@ -230,18 +247,41 @@ def cmd_hash_run(args: Any, settings: Settings) -> int:
             settings=m,
             requester=ctx.requester(),
             metrics=pm,
+            refresher=LinkRefresher(page_fetcher, ignore_params=m.locator_ignore_params),
+        )
+        renewer = RenewWorker(
+            ctx.store,
+            ctx.work,
+            ctx.requester(),
+            LinkRefresher(page_fetcher, ignore_params=m.locator_ignore_params),
+            worker=ctx.identity,
+            max_renewals=m.max_link_renewals,
+            metrics=pm,
         )
         try:
-            await run_pool(
-                "hash",
-                ctx.work,
-                worker.handle,
-                concurrency=m.hash_concurrency,
-                stop=stop,
-                block_s=m.queue_block_s,
+            await asyncio.gather(
+                run_pool(
+                    "hash",
+                    ctx.work,
+                    worker.handle,
+                    concurrency=m.hash_concurrency,
+                    stop=stop,
+                    block_s=m.queue_block_s,
+                ),
+                # expired source links of encode requests (queue "renew", fed by the
+                # representations process); one lane is plenty, a renewal is one page read
+                run_pool(
+                    "renew",
+                    ctx.work,
+                    renewer.handle,
+                    concurrency=1,
+                    stop=stop,
+                    block_s=m.queue_block_s,
+                ),
             )
         finally:
             await hasher.close()
+            await page_fetcher.close()
 
     asyncio.run(main())
     return 0
@@ -276,7 +316,9 @@ def cmd_representations_run(args: Any, settings: Settings) -> int:
     ctx = Context(settings, metrics=metrics)
     m = settings.media
     client = connect_stream_client(settings.redis)
-    projection = RepresentationProjection(ctx.storage.projections)
+    projection = RepresentationProjection(
+        ctx.storage.projections, on_expired=RenewScheduler(ctx.store, ctx.work)
+    )
     ready_reader = RedisStreamReader(
         client,
         stream_name(

@@ -95,6 +95,17 @@
     "Media": {
       "description": "A media resource known to the registry, identified by its locator (level 1).",
       "properties": {
+        "fetch": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UrlRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "kind": {
           "$ref": "#/$defs/MediaKind"
         },

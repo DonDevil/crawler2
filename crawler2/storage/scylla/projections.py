@@ -103,13 +103,18 @@ _MATCHES_OF_DOMAIN = (
 )
 
 
+def _renewed_after_failure(r: Any) -> bool:
+    """A new request was made after the last failure (a fresh link for an expired one)."""
+    return r.requested_at is not None and r.failed_at is not None and r.requested_at > r.failed_at
+
+
 def _status(content_id: ContentId, r: Any) -> RepresentationStatus:
     representation = (
         Representation.model_validate_json(r.representation_doc) if r.representation_doc else None
     )
     if representation is not None:
         state = RepresentationState.READY
-    elif r.failed_attempt is not None:
+    elif r.failed_attempt is not None and not _renewed_after_failure(r):
         state = RepresentationState.FAILED
     else:
         state = RepresentationState.REQUESTED

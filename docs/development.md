@@ -25,7 +25,7 @@ CI is defined in `.github/workflows/ci.yml`. The workflow has been validated as 
 **Not in CI by design** (need hardware, licensed media or elapsed time): GPU/encoder tiers
 (`scripts/test-fingerprinter-p9.sh`, fingerprinter repo), `scripts/test-crawlers.sh` with the live stack and
 multi-host tiers (`test-media-two-host.sh`) and the 24 h/7-day runs. The contract-compatibility check
-against the fingerprinter pin (`antipiracy-contracts` 1.1.0) runs only where both repositories are checked out.
+against the fingerprinter pin (`antipiracy-contracts` 1.2.0) runs only where both repositories are checked out.
 
 Integration tests are marked `integration` and skipped unless
 `RUN_INTEGRATION_TESTS=1`. Tests that need only Redis (the frontier) can

@@ -847,6 +847,10 @@ class DiscoveryRepository(Protocol):
 
     def mark_admitted(self, rows: Sequence[AdmittedUrl]) -> None: ...
 
+    def set_last_admitted(self, url_id: UrlId, at: datetime) -> None:
+        """Move the revisit gate's reference instant (a refusal gives the window back)."""
+        ...
+
     def record_decisions(self, rows: Sequence[FilterDecisionRow], *, ttl_s: int) -> None:
         """F6 history rows plus the F5 latest-decision columns."""
         ...

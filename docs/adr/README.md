@@ -30,6 +30,7 @@
 | [026](ADR-026-durable-intents-and-held-publication.md) | One-LWT commit point, durable intents + reconciler, events held until consumers exist (P9) | Accepted |
 | [027](ADR-027-runtime-profiles-fail-closed.md) | Specs pin a runtime profile and precision; encoders outside it refuse (P9) | Accepted |
 | [028](ADR-028-staged-deployment-and-tiered-retention.md) | Staged deployment, flexible GPU hosting and tiered retention | Accepted (topology / capacity open) |
+| [029](ADR-029-time-limited-media-links-and-policy-resync.md) | Time-limited media links (contract 1.2), renewal of expired encode sources, re-admission of policy-refused pages | Accepted |
 
 An ADR records one irreversible or expensive-to-reverse choice. Changing an
 accepted ADR requires a new ADR that supersedes it.

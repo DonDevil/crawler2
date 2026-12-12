@@ -144,6 +144,10 @@ _ENC_EMITTED = (
     "UPDATE {ks}.encode_claims SET emitted_at = ? WHERE content_id = ? AND spec_key = ? "
     "IF emitted_at = null"
 )
+_ENC_REISSUE = (
+    "UPDATE {ks}.encode_claims SET event_id = ?, envelope = ?, claimed_at = ?, claimed_by = ?, "
+    "emitted_at = null WHERE content_id = ? AND spec_key = ? IF event_id = ?"
+)
 _ENC_INDEX = (
     "INSERT INTO {ks}.encode_claims_by_day (day, shard, content_id, spec_key, claimed_at) "
     "VALUES (?, ?, ?, ?, ?)"
@@ -592,6 +596,37 @@ class ScyllaRegistryStore:
             return EncodeClaimResult(won=True, claim=claim)
         stored = _encode_claim(rows[0])
         return EncodeClaimResult(won=stored.event_id == str(event_id), claim=stored)
+
+    def reissue_encode(
+        self,
+        content_id: ContentId,
+        spec_key: str,
+        *,
+        old_event_id: EventId,
+        event_id: EventId,
+        envelope: str,
+        at: datetime,
+        by: str,
+    ) -> bool:
+        """Replace the claim's request with a newer one (a fresh source link), exactly once.
+
+        Conditional on the stored ``event_id``: of two hosts reissuing from the same claim only
+        one wins. ``emitted_at`` is cleared so the sweeper emits the new envelope if this
+        process dies before it does. Nothing else of the claim, its day index or the source media
+        changes.
+        """
+        return self._cas(
+            _ENC_REISSUE,
+            (
+                event_id.uuid,
+                envelope,
+                at,
+                by,
+                content_id.uuid,
+                spec_key,
+                old_event_id.uuid,
+            ),
+        )
 
     def encode_claim(self, content_id: ContentId, spec_key: str) -> EncodeClaim | None:
         rows = self._serial_read(_ENC_GET, (content_id.uuid, spec_key))

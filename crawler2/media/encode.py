@@ -43,6 +43,7 @@ from antipiracy_contracts.events import (
 )
 from antipiracy_contracts.events.fingerprinting import (
     EncodeFailed,
+    EncodeFailure,
     EncodeRequested,
     RepresentationReady,
 )
@@ -53,6 +54,7 @@ from antipiracy_contracts.ownership import Producer
 from pydantic import ValidationError
 
 from crawler2.core.observability import Metrics, get_logger
+from crawler2.media.identity import stable_locator
 from crawler2.media.model import (
     EncodeClaim,
     EncodeClaimResult,
@@ -85,6 +87,18 @@ class EncodeStore(Protocol):
     ) -> EncodeClaimResult: ...
 
     def encode_claim(self, content_id: ContentId, spec_key: str) -> EncodeClaim | None: ...
+
+    def reissue_encode(
+        self,
+        content_id: ContentId,
+        spec_key: str,
+        *,
+        old_event_id: EventId,
+        event_id: EventId,
+        envelope: str,
+        at: datetime,
+        by: str,
+    ) -> bool: ...
 
     def mark_emitted(self, content_id: ContentId, spec_key: str, *, at: datetime) -> None: ...
 
@@ -140,7 +154,9 @@ class EncodeRequester:
         lookback_days: int = 2,
         hook: Hook = _no_hook,
         metrics: Metrics | None = None,
+        ignore_params: tuple[str, ...] = (),
     ) -> None:
+        self._ignore_params = ignore_params
         self._store = store
         self._projections = projections
         self._outbox = outbox
@@ -161,8 +177,21 @@ class EncodeRequester:
         content = record.content
         if content is None:
             raise ValueError("only an ok hash has a content key")
-        source = Media.of(UrlRef.of(probe.locator_url), probe.kind)
-        return self.request_content(content, source, referer)
+        return self.request_content(content, self.source_of(probe), referer)
+
+    def source_of(self, probe: ProbeRecord) -> Media:
+        """The probed media: identified by its stable locator, downloaded from the probed link.
+
+        A media recorded before stable identities existed is keyed by its whole URL; it keeps
+        that key (the stable form would name a different media id).
+        """
+        link = UrlRef.of(probe.locator_url)
+        stable = stable_locator(probe.locator_url, self._ignore_params)
+        if stable != probe.locator_url:
+            keyed = Media.of(UrlRef.of(stable), probe.kind, fetch=link)
+            if str(keyed.media_id) == probe.media_id:
+                return keyed
+        return Media.of(link, probe.kind)
 
     def request_content(
         self, content: ContentKey, source: Media, referer: str | None
@@ -206,6 +235,51 @@ class EncodeRequester:
             return  # cheap EC read first; the SERIAL claim read only when needed
         if self._store.encode_claim(content.content_id, DEFAULT_SPEC_KEY) is None:
             self.request_content(content, source, referer)
+
+    def reissue(self, content_id: ContentId, source: Media) -> RequestResult:
+        """Ask again for the same content with a fresh source link (after ``source_expired``).
+
+        Keeps the claim, its content key, referer, spec and priority; only the source changes.
+        The old request stays the claim's history until the new one replaces it atomically.
+        """
+        claim = self._store.encode_claim(content_id, DEFAULT_SPEC_KEY)
+        if claim is None:
+            raise LookupError(f"no encode claim for {content_id}")
+        old = decode_event_as(claim.envelope, EncodeRequested).payload
+        if old.source.fetch_url == source.fetch_url:
+            return self._result(RequestResult.SUPPRESSED, old.content)  # nothing new to offer
+        now = self._clock()
+        envelope = new_event(
+            old.model_copy(update={"source": source}),
+            producer=self._producer,
+            occurred_at=now,
+            event_id=EventId.new(),
+        )
+        won = self._store.reissue_encode(
+            content_id,
+            DEFAULT_SPEC_KEY,
+            old_event_id=EventId(claim.event_id),
+            event_id=envelope.event_id,
+            envelope=encode_event(envelope).decode("utf-8"),
+            at=now,
+            by=self._producer.instance,
+        )
+        self._hook("after_reissue", content_id=content_id, won=won)
+        if not won:
+            return self._result(RequestResult.CLAIMED_ELSEWHERE, old.content)
+        self._emit(
+            EncodeClaim(
+                str(content_id),
+                DEFAULT_SPEC_KEY,
+                str(envelope.event_id),
+                encode_event(envelope).decode("utf-8"),
+                now,
+                self._producer.instance,
+                claim.source_media_id,
+                emitted=False,
+            )
+        )
+        return self._result(RequestResult.EMITTED, old.content)
 
     def _suppressed(self, content_id: ContentId) -> bool:
         """The default spec is requested/ready, or any representation is ready.
@@ -283,14 +357,21 @@ class EncodeRequester:
 class RepresentationProjection:
     """Applies the fingerprinter's events to P2's ``representation_status`` (idempotent)."""
 
-    def __init__(self, projections: Any) -> None:
+    def __init__(
+        self, projections: Any, *, on_expired: Callable[[ContentId, EventId], None] | None = None
+    ) -> None:
         self._p = projections
+        self._on_expired = on_expired
 
     def ready(self, envelope: EventEnvelope[RepresentationReady]) -> None:
         self._p.apply_representation_ready(envelope.payload.representation)
 
     def failed(self, envelope: EventEnvelope[EncodeFailed]) -> None:
-        self._p.apply_encode_failed(envelope)  # no re-request (P8-D7)
+        self._p.apply_encode_failed(envelope)
+        # No re-request for a failure, except one that a fresh link cures (P8-D7, amended: an
+        # expired time-limited link is renewed from its page, a bounded number of times).
+        if envelope.payload.failure is EncodeFailure.SOURCE_EXPIRED and self._on_expired:
+            self._on_expired(envelope.payload.content_id, envelope.payload.request_id)
 
 
 class RepresentationLoop:

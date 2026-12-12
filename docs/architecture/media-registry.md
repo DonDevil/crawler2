@@ -318,6 +318,10 @@ suppresses a request. The claim guarantees one logical request regardless.
 **No re-request after `encode.failed`** (P8-D7): the failure is recorded in
 the projection; a later request for the same content finds the claim and
 emits nothing. The idempotency-key conflict of re-requests is P9's.
+One exception ([ADR-029](../adr/ADR-029-time-limited-media-links-and-policy-resync.md)):
+`source_expired` (a time-limited link ran out while the request waited) renews
+the claim's request with a fresh link, at most `media.max_link_renewals` times
+per content in 24 h.
 
 **Representation projection.** `representations run` reads the
 fingerprinter's streams `representation.ready.v1` and `encode.failed.v1`

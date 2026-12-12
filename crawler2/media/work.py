@@ -51,6 +51,8 @@ class Job:
     kind: str
     referer: str | None = None
     probe_id: str | None = None
+    content_id: str | None = None
+    """Set for ``renew`` jobs: the content whose encode request needs a fresh link."""
 
     def to_json(self) -> str:
         return json.dumps(asdict(self), sort_keys=True)
@@ -106,6 +108,18 @@ class RedisWork:
 
     def depth(self, stage: str) -> int:
         return int(self._call(self._r.llen, self.key("q", stage)))
+
+    def bump(self, name: str, *, ttl_s: float) -> int:
+        """Count one occurrence of ``name`` within a rolling ``ttl_s`` window; returns the count.
+
+        A throttle only (it bounds how often a renewal is tried), never a fact: if Redis loses it
+        the count restarts and the next renewal is simply allowed.
+        """
+        key = self.key("count", name)
+        count = int(self._call(self._r.incr, key))
+        if count == 1:
+            self._call(self._r.expire, key, int(ttl_s))
+        return count
 
     # --- leases and host limits -------------------------------------------------------
 

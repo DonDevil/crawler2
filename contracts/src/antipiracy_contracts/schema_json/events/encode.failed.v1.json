@@ -84,6 +84,7 @@
       "enum": [
         "source_unreachable",
         "source_forbidden",
+        "source_expired",
         "unsupported_format",
         "too_large",
         "decode_error",

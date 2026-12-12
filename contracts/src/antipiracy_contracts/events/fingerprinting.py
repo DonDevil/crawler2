@@ -50,6 +50,9 @@ class RepresentationReady(EventPayload):
 class EncodeFailure(StrEnum):
     SOURCE_UNREACHABLE = "source_unreachable"
     SOURCE_FORBIDDEN = "source_forbidden"
+    SOURCE_EXPIRED = "source_expired"
+    """The link was refused because it is time-limited and has run out (added in 1.2.0). Unlike
+    ``source_forbidden`` a fresh link may work, so the registry may re-request with one."""
     UNSUPPORTED_FORMAT = "unsupported_format"
     TOO_LARGE = "too_large"
     DECODE_ERROR = "decode_error"

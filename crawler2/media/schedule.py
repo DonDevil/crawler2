@@ -84,7 +84,7 @@ class ProbeScheduler:
             "probe",
             Job(
                 media_id=str(media.media_id),
-                locator_url=media.locator.url,
+                locator_url=media.fetch_url,
                 kind=media.kind.value,
                 referer=observation.page.url,
             ),

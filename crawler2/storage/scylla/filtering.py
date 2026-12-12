@@ -89,6 +89,7 @@ _ADMITTED = (
     "UPDATE {ks}.url_admission SET url = ?, last_admitted_at = ?, last_origin = ?, "
     "last_priority = ?, last_queue = ? WHERE url_id = ?"
 )
+_ADMITTED_AT = "UPDATE {ks}.url_admission SET last_admitted_at = ? WHERE url_id = ?"
 _LAST_DECISION = (
     "UPDATE {ks}.url_admission SET url = ?, last_action = ?, last_rule_id = ?, last_ruleset = ?, "
     "last_decided_at = ? WHERE url_id = ?"
@@ -320,6 +321,10 @@ class ScyllaDiscoveryRepository:
             )
             for a in rows
         )
+
+    def set_last_admitted(self, url_id: UrlId, at: datetime) -> None:
+        """Move the revisit gate's reference instant (only ``last_admitted_at`` changes)."""
+        self._s.execute(self._s.bind(_ADMITTED_AT, DERIVED, (at, url_id.uuid)))
 
     def record_decisions(self, rows: Sequence[FilterDecisionRow], *, ttl_s: int) -> None:
         statements = []

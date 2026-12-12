@@ -505,6 +505,14 @@ class DiscoverySettings(BaseModel):
     claim_idle_ms: PositiveInt = 60_000
     revisit_after_s: float = Field(default=24 * 3600.0, ge=0)
     """A rediscovered URL is admitted again once its last admission is this old (Q3)."""
+    blocked_retry_s: float = Field(default=900.0, ge=0)
+    """A URL that crawl policy refused is admitted again this long after the refusal, instead of
+    waiting out ``revisit_after_s``: a refusal fetched nothing, so it must not use up the revisit
+    window. 0 keeps the full window."""
+    policy_sync: bool = True
+    """At start, if the crawl policy changed since the last start (allowed domains, mode, hops,
+    redirects, review leads), re-admit the URLs it had refused (``crawler2-discover seeds`` and
+    ``crawler2-discover policy-sync``)."""
     seed_revisit_s: float = Field(default=6 * 3600.0, gt=0)
     """``crawler2-discover seeds --every`` default (Q3)."""
     scope_refresh_s: float = Field(default=60.0, gt=0)
@@ -599,6 +607,14 @@ class MediaSettings(BaseModel):
     assumptions, not performance-validated.
     """
 
+    locator_ignore_params: CsvList = Field(
+        default_factory=lambda: ["exp", "expires", "hash", "sig", "signature", "token"]
+    )
+    """Query parameters left out of a media's identity (its stable locator). A link with
+    per-visit values (``exp``, ``hash``, a base64 ``dl`` payload) would otherwise be a new media on
+    every visit. Empty: identity is the whole URL, as before. Changing it changes media ids."""
+    max_link_renewals: PositiveInt = 3
+    """How often one content's expired source link is renewed within 24 h (``source_expired``)."""
     reader: str = Field(default="resolver", pattern=r"^[a-z0-9._-]{1,64}$")
     """Name of the resolver's reader-state row (one active reader per name)."""
     lease_ttl_s: float = Field(default=60.0, gt=0)

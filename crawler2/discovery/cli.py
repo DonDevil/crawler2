@@ -33,6 +33,8 @@ from crawler2.core.identity import WorkerIdentity
 from crawler2.core.observability import Metrics, configure_logging, get_logger
 from crawler2.crawlers.policy import NavigationPolicy
 from crawler2.discovery.admission import Admitter, LinkAdmissionService, Scope
+from crawler2.discovery.policy_sync import RedisMarker
+from crawler2.discovery.policy_sync import sync as policy_sync
 from crawler2.discovery.requeue import RequeueReport, find_blocked, requeue
 from crawler2.discovery.search.runner import SearchRunner, http_fetch, read_queries
 from crawler2.discovery.seeds import load_seeds
@@ -269,9 +271,52 @@ def _finish_job(ctx: Any, job: CrawlJobId) -> None:
         _log.warning("crawl_job_finish_failed", crawl_job_id=str(job), error=str(exc)[:200])
 
 
+def _policy_sync(ctx: Any, settings: Settings, *, apply: bool = True) -> Any:
+    """Re-admit policy-refused pages if the crawl policy changed since the last start."""
+    job = _start_job(ctx, "policy-sync", "policy", "policy_blocked") if apply else None
+
+    def urls_of_host(host: str) -> Any:
+        ref = UrlRef.of(f"https://{host}/")
+        for known in ctx.storage.urls.urls_of_domain(ref.domain_id):
+            yield known.url, known.url_id
+
+    report = policy_sync(
+        settings,
+        RedisMarker(ctx.redis, namespace=settings.redis.namespace),
+        urls_of_host,
+        ctx.storage.fetch_attempts,
+        ctx.admitter,
+        crawl_job_id=job,
+        apply=apply,
+    )
+    if job is not None:
+        _finish_job(ctx, job)
+    return report
+
+
+def cmd_policy_sync(args: Any, settings: Settings) -> int:
+    ctx = build(settings)
+    report = _policy_sync(ctx, settings, apply=args.apply)
+    doc = {
+        "state": report.state,
+        "fingerprint": report.fingerprint,
+        "previous": report.previous,
+        "requeue": report.requeue.to_doc() if report.requeue else None,
+        "dry_run": not args.apply,
+    }
+    print(json.dumps(doc, indent=2, sort_keys=True), flush=True)
+    return 0
+
+
 def cmd_seeds(args: Any, settings: Settings) -> int:
     ctx = build(settings)
     meta = dict(item.split("=", 1) for item in args.meta)
+    if settings.discovery.policy_sync:
+        try:  # a failed sync must never keep the seeds from loading
+            report = _policy_sync(ctx, settings)
+            print(json.dumps({"policy_sync": report.state, "fingerprint": report.fingerprint}))
+        except Exception as exc:  # noqa: BLE001
+            _log.warning("policy_sync_failed", error=str(exc)[:300])
 
     def run() -> None:
         job = _start_job(ctx, "seeds", args.source, Path(args.file).name)
@@ -431,6 +476,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--limit", type=int, default=None, help="stop after N refused URLs")
     p.add_argument("--apply", action="store_true", help="really re-admit (default: only count)")
     p.set_defaults(func=cmd_requeue)
+    p = sub.add_parser(
+        "policy-sync",
+        help="re-admit policy-refused URLs if the crawl policy changed since the last start",
+    )
+    p.add_argument("--apply", action="store_true", help="really re-admit (default: only count)")
+    p.set_defaults(func=cmd_policy_sync)
     p = sub.add_parser("decisions", help="show the recorded filter decisions of a URL")
     p.add_argument("url")
     p.set_defaults(func=cmd_decisions)

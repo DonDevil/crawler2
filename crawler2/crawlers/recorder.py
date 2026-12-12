@@ -13,7 +13,7 @@ from __future__ import annotations
 import contextlib
 import json
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Protocol
 
 from antipiracy_contracts.digests import ContentDigest
@@ -54,6 +54,9 @@ from crawler2.storage.repositories import (
 )
 
 _log = get_logger("crawlers.recorder")
+
+_REFUSED = frozenset({Outcome.POLICY_BLOCKED, Outcome.REDIRECT_BUDGET_EXHAUSTED})
+"""Attempts that crawl policy refused before any request: nothing was fetched."""
 
 _P1_OUTCOME = {
     Outcome.OK: FetchOutcome.RESPONSE,
@@ -194,7 +197,11 @@ class StorageRecorder:
         interceptions: DiscoveryRepository | None = None,
         navigation: NavigationSink | None = None,
         media_events: Callable[[EventEnvelope[MediaDiscovered]], None] | None = None,
+        revisit_after_s: float = 0.0,
+        blocked_retry_s: float = 0.0,
     ) -> None:
+        self._revisit_after_s = revisit_after_s
+        self._blocked_retry_s = blocked_retry_s
         self._media_events = media_events
         self._navigation = navigation
         self._attempts = attempts
@@ -257,6 +264,8 @@ class StorageRecorder:
             attempt_number=attempt_number,
             crawl_job_id=crawl_job_id,
         )
+        if result.outcome in _REFUSED:
+            self._give_back_revisit_window(requested, finished_at)
         if result.outcome is Outcome.MEDIA and result.media is not None:
             self._record_media_response(requested, attempt, result, correlation, crawl_job_id)
         if self._navigation is not None and result.navigation is not None:
@@ -264,6 +273,26 @@ class StorageRecorder:
                 result.navigation, attempt, finished_at, correlation, crawl_job_id
             )
         return attempt
+
+    def _give_back_revisit_window(self, requested: UrlRef, at: datetime) -> None:
+        """A policy refusal fetched nothing, so it must not use up the URL's revisit window.
+
+        The gate lets a URL in again ``revisit_after_s`` after its last admission; moving that
+        instant back makes it admissible ``blocked_retry_s`` after the refusal. Best effort: a
+        failure leaves the full window (the operator's ``requeue`` still works).
+        """
+        if self._interceptions is None or self._blocked_retry_s <= 0 or self._revisit_after_s <= 0:
+            return
+        reference = at - timedelta(seconds=max(self._revisit_after_s - self._blocked_retry_s, 0.0))
+        try:
+            state = self._interceptions.admission_states([requested.url_id]).get(requested.url_id)
+            if state is None or state.last_admitted_at is None:
+                return  # never admitted through the gate: there is no window to give back
+            if state.last_admitted_at <= reference:
+                return  # already admissible by then
+            self._interceptions.set_last_admitted(requested.url_id, reference)
+        except StorageError:
+            _log.warning("revisit_window_not_released", url=requested.url)
 
     def _record_media_response(
         self,

@@ -37,6 +37,7 @@ from crawler2.crawlers.http import HttpFetcher
 from crawler2.crawlers.model import BodyKind, Expectation, FetchRequest, FetchResult, Outcome
 from crawler2.media.hashing import FullContentHasher, HashLimits
 from crawler2.media.model import HashOutcome, HashRecord, MediaLatest, ProbeRecord
+from crawler2.media.refresh import LinkRefresher
 from crawler2.media.schedule import hash_due, probe_due
 from crawler2.media.ssrf import GuardedTransport, Resolver, default_resolver, parse_networks
 from crawler2.media.work import Job, RedisWork
@@ -149,6 +150,11 @@ class ProbeMetrics:
         self.skipped = metrics.counter(
             "media_work_skipped_total", "Jobs not worked, by stage and reason", ["stage", "reason"]
         )
+        self.refreshes = metrics.counter(
+            "media_link_refresh_total",
+            "Fresh-link lookups for time-limited media links, by stage and result",
+            ["stage", "result"],
+        )
         self.seconds = metrics.histogram(
             "media_hash_seconds",
             "Duration of one full-content hash read",
@@ -165,6 +171,29 @@ class ProbeMetrics:
     def skip(self, stage: str, reason: str) -> None:
         if self.enabled:
             self.skipped.labels(stage=stage, reason=reason).inc()
+
+    def refreshed(self, stage: str, result: str) -> None:
+        if self.enabled:
+            self.refreshes.labels(stage=stage, result=result).inc()
+
+
+async def fresh_link(
+    refresher: LinkRefresher | None,
+    url: str,
+    referer: str | None,
+    metrics: ProbeMetrics,
+    stage: str,
+) -> str:
+    """``url`` renewed from its page when it is time-limited; ``url`` itself when it cannot be.
+
+    A page that no longer lists the file leaves the old link in use: the next request then fails
+    on its own and is recorded as such, instead of the file being dropped here.
+    """
+    if refresher is None or not refresher.needed(url):
+        return url
+    fresh = await refresher.refresh(url, referer)
+    metrics.refreshed(stage, "renewed" if fresh else "unavailable")
+    return fresh or url
 
 
 def guarded(
@@ -216,7 +245,9 @@ class ProbeWorker:
         worker: str,
         settings: MediaSettings,
         metrics: ProbeMetrics | None = None,
+        refresher: LinkRefresher | None = None,
     ) -> None:
+        self._refresher = refresher
         self._fetcher = fetcher
         self._store = store
         self._work = work
@@ -237,6 +268,7 @@ class ProbeWorker:
             if not probe_due(latest, now, timedelta(seconds=self._s.reprobe_after_s)):
                 self._m.skip("probe", "fresh")
                 return None
+            job = await self._with_fresh_link(job)
             host = urlsplit(job.locator_url).hostname or ""
             while (
                 wait := await asyncio.to_thread(
@@ -273,6 +305,11 @@ class ProbeWorker:
         finally:
             await asyncio.to_thread(work.release, "probe", job.media_id, self._worker)
 
+    async def _with_fresh_link(self, job: Job) -> Job:
+        """The job with a link that has not expired (re-read from its page when time-limited)."""
+        fresh = await fresh_link(self._refresher, job.locator_url, job.referer, self._m, "probe")
+        return job if fresh == job.locator_url else replace(job, locator_url=fresh)
+
 
 class HashWorker:
     def __init__(
@@ -286,7 +323,9 @@ class HashWorker:
         requester: EncodeRequester | None = None,
         metrics: ProbeMetrics | None = None,
         requeue_delay_s: float = 1.0,
+        refresher: LinkRefresher | None = None,
     ) -> None:
+        self._refresher = refresher
         self._hasher = hasher
         self._store = store
         self._work = work
@@ -325,6 +364,11 @@ class HashWorker:
                 await asyncio.sleep(self._requeue_delay_s)
                 await asyncio.to_thread(work.want, "hash", job)
                 return None
+            link = await fresh_link(
+                self._refresher, probe.locator_url, job.referer, self._m, "hash"
+            )
+            if link != probe.locator_url:
+                probe = replace(probe, locator_url=link)  # request and encode use the live link
             record = await self._hasher.hash(
                 probe, worker=self._worker, now=now, referer=job.referer
             )
