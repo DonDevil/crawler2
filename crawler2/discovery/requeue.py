@@ -33,6 +33,21 @@ from crawler2.discovery.admission import Admitter, Candidate, Origin
 REQUEUE_DETAILS = frozenset({"policy_blocked", "redirect_budget_exhausted"})
 
 
+def detail_code(detail: str | None) -> str | None:
+    """The fine outcome code of a recorded attempt.
+
+    ``FetchAttempt.detail`` is ``outcome=<code>;error=<kind>`` as the recorder writes it for the
+    attempts it projects (a bare code is accepted too).
+    """
+    if not detail:
+        return None
+    for part in detail.split(";"):
+        key, sep, value = part.partition("=")
+        if sep and key.strip() == "outcome":
+            return value.strip()
+    return detail.strip()
+
+
 class AttemptSource(Protocol):
     """The part of ``ScyllaFetchAttemptRepository`` the search uses."""
 
@@ -100,7 +115,7 @@ def find_blocked(
             continue
         if since is not None and last.finished_at < since:
             continue
-        detail = getattr(attempts.get(last.fetch_attempt_id), "detail", None)
+        detail = detail_code(getattr(attempts.get(last.fetch_attempt_id), "detail", None))
         if detail not in REQUEUE_DETAILS:
             continue
         rep.blocked += 1
@@ -156,6 +171,7 @@ __all__ = [
     "AttemptSource",
     "BlockedUrl",
     "RequeueReport",
+    "detail_code",
     "find_blocked",
     "requeue",
 ]

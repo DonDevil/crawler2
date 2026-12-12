@@ -10,7 +10,7 @@ from antipiracy_contracts.ids import CrawlJobId, FetchAttemptId, UrlId
 from antipiracy_contracts.models.web import FetchOutcome, UrlRef
 
 from crawler2.discovery.admission import Candidate, Origin
-from crawler2.discovery.requeue import RequeueReport, find_blocked, requeue
+from crawler2.discovery.requeue import RequeueReport, detail_code, find_blocked, requeue
 from tests.unit.discovery.test_admission import T0, World
 
 T1 = T0 + timedelta(hours=1)
@@ -79,6 +79,21 @@ def test_only_urls_whose_newest_attempt_was_a_policy_refusal_are_found() -> None
     ]
     assert (rep.scanned, rep.blocked) == (7, 3)
     assert dict(rep.by_detail) == {"policy_blocked": 2, "redirect_budget_exhausted": 1}
+
+
+def test_the_recorders_detail_format_is_understood() -> None:
+    # what the fetch recorder really stores (seen on production data): outcome=<code>;error=<kind>
+    assert detail_code("outcome=policy_blocked;error=NavigationPolicy") == "policy_blocked"
+    assert detail_code("error=X;outcome=redirect_budget_exhausted") == "redirect_budget_exhausted"
+    assert detail_code("policy_blocked") == "policy_blocked"
+    assert detail_code("outcome=timeout;error=ReadTimeout") == "timeout"
+    assert detail_code(None) is None
+    a = Attempts()
+    a.add("https://site.test/p", FAIL, "outcome=policy_blocked;error=NavigationPolicy", T0)
+    a.add("https://site.test/t", FAIL, "outcome=timeout;error=ReadTimeout", T0)
+    got = list(find_blocked(urls("p", "t"), a))
+    assert [b.url for b in got] == ["https://site.test/p"]
+    assert got[0].detail == "policy_blocked"
 
 
 def test_since_and_limit_narrow_the_search() -> None:
