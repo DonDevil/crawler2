@@ -1,0 +1,183 @@
+{
+  "status": "MEASURED (one real-web run, counters only; no ground truth for the site, so no recall/precision)",
+  "target": "https://moviesda36.com/ (real piracy site on the internet)",
+  "date": "2026-12-11",
+  "run_start_approx_utc": "2026-12-09T21:39Z (first_seen of moviesda36.com in the production crawl data; end time not recorded, services may have been paused during the run)",
+  "environment": {
+    "workgroup": "production-crawler-default",
+    "crawler_host": "NitKit (i5-11400H)",
+    "stores": "Dhanush (Redis p001 namespace crawler2, Scylla keyspace crawler2, MinIO bucket crawler2-raw)",
+    "fetch_pools": "2nd-fetcher-http (http) and fetch-worker-browser (browser); only the http pool recorded attempts",
+    "workers": "worker-1 + 2nd-fetcher-http + fetch-worker-browser, admit, relay, extract, media-resolve/probe/hash/results, intel-sources/feedback, evidence, ops"
+  },
+  "config": {
+    "workers.fetch.strict.mode": "external_strict",
+    "workers.fetch.strict.max_external_redirect_hops": 2,
+    "workers.fetch.strict.allowed_domains": [
+      "moviesda36.com",
+      "download.moviespage.xyz",
+      "movies.downloadpage.xyz"
+    ],
+    "seed": "https://moviesda36.com/",
+    "note": "strict settings are on the two fetch workers only; admit/extract/media services carry no explicit settings"
+  },
+  "counters": {
+    "consumer_events": {
+      "total": 204196,
+      "discovery-admission/applied": 102010,
+      "extraction/applied": 102172,
+      "media-registry/applied": 14
+    },
+    "discovery_admissions": {
+      "total": 1547081,
+      "link/admitted": 108909,
+      "link/recent": 1438172
+    },
+    "discovery_link_events": {
+      "total": 178265,
+      "admitted": 76587,
+      "strict_blocked_external_navigation": 25424,
+      "strict_blocked_unknown": 25423,
+      "strict_nothing_admitted": 25423,
+      "strict_review_candidate": 25408
+    },
+    "fetch_attempts": {
+      "total": 108940,
+      "ok": 102127,
+      "policy_blocked": 6735,
+      "http_error": 49,
+      "network_error": 17,
+      "timeout": 12,
+      "pool": "http only"
+    },
+    "fetch_bytes": 178193649,
+    "fetch_frontier_ops": {
+      "total": 108940,
+      "complete": 108905,
+      "fail": 35
+    },
+    "fetch_redirects": 6749,
+    "filter_decisions": {
+      "total": 1547081,
+      "allow/unknown/link/default": 1547081
+    },
+    "filter_reload": {
+      "total": 10182,
+      "no_active": 10181,
+      "failed": 1
+    },
+    "intel_sources": {
+      "buckets": 4911,
+      "facts_applied": 108667,
+      "profile_writes": 2876,
+      "rebuilds": 1
+    },
+    "media": {
+      "encode_claims": 14,
+      "hashes_ok": 14,
+      "hash_bytes": 27248862247,
+      "observations_claimed": 15,
+      "observations_committed": 15,
+      "probes_probed": 14,
+      "probes_unreachable": 1,
+      "reader_buckets": 4913,
+      "wants_queued_probe": 15,
+      "work_skipped_host_busy_hash": 1
+    },
+    "outbox_publish_failures": 1,
+    "outbox_published": {
+      "total": 415235,
+      "encode.requested": 14,
+      "fetch.completed": 108942,
+      "media.discovered": 15,
+      "media.observed": 15,
+      "page.changed": 102056,
+      "page.observed": 102178,
+      "urls.discovered": 102015
+    },
+    "p5_archival_decisions": {
+      "total": 102123,
+      "retain/new_revision": 102049,
+      "retain/sampled": 3,
+      "sampled_out": 71
+    },
+    "p5_dropped_refs": {
+      "total": 229140,
+      "asset": 50849,
+      "empty": 1,
+      "self": 178290
+    },
+    "p5_metadata_fields": {
+      "total": 408353,
+      "lang": 102009,
+      "og_title": 51163,
+      "og_type": 51163,
+      "robots": 102009,
+      "title": 102009
+    },
+    "p5_pages": {
+      "total": 102172,
+      "extracted": 102049,
+      "reused": 74,
+      "skipped_status": 49
+    },
+    "p5_revisions": {
+      "total": 102123,
+      "new": 102049,
+      "resighted": 74
+    }
+  },
+  "first_snapshot": {
+    "note": "first snapshot of the same run, pasted earlier in the session (time of day not recorded)",
+    "fetch_attempts": 90274,
+    "ok": 90237,
+    "policy_blocked": 0,
+    "fetch_redirects": 14,
+    "admissions": 1421267,
+    "recent": 1320740,
+    "media_wants": 15,
+    "media_hashes": 14
+  },
+  "derived": {
+    "fetch_ok_rate_all_attempts": 0.9375,
+    "fetch_ok_rate_excluding_policy_blocked": 0.9992,
+    "admission_recent_share": 0.9296,
+    "bytes_per_attempt": 1636,
+    "media_per_1000_pages": 0.147,
+    "delta_since_first_snapshot": {
+      "fetch_attempts": 18666,
+      "ok": 11890,
+      "policy_blocked": 6735,
+      "redirects": 6735,
+      "media_discovered": 0
+    }
+  },
+  "domains_seen_page_records": {
+    "moviesda36.com": "10000+ (capped)",
+    "download.moviespage.xyz": "10000+",
+    "movies.downloadpage.xyz": "10000+",
+    "download.fastbytes.xyz": "10000+",
+    "play.onestream.today": "10000+",
+    "cdn.uptomkv.ch": 2406,
+    "fastly.mvbytes.xyz": 814,
+    "fastly.southbytes.xyz": 797,
+    "fastly.cinebytes.xyz": 774,
+    "fastly.fastbytes.xyz": 263,
+    "fastly.newbytes.club": 24,
+    "s14.uptodl.ch": 2,
+    "red-suspect.com": 1,
+    "www.isaidub.world": 1
+  },
+  "findings": [
+    "Only 15 media items were found (14 hashed, 1 unreachable) in 102,172 extracted pages.",
+    "The first 90,274 attempts had 0 policy_blocked; the next 18,666 had 6,735 policy_blocked and 6,735 new redirects: the crawl reached download links that redirect to hosts outside the allowed list.",
+    "Cause of the low media count (verified on one URL and the code): CDN links are download.php?dl=<base64> whose decoded value ends in .mp4; media detection reads the extension from the URL path only (extraction/urls.py media_kind/path_extension), so these are not classed as media.",
+    "About 5,080 URL records sit on the CDN hosts (cdn.uptomkv.ch, fastly.*, s14.uptodl.ch); they are not in allowed_domains and carry tokens with an expiry (exp=).",
+    "92.96% of link candidates were skipped as recently seen; 25.4k link events each were blocked/review in strict mode."
+  ],
+  "caveats": [
+    "Counters are cumulative for the namespace and include a role swap and pauses; throughput over wall-clock time is a lower bound.",
+    "fetch_bytes / fetch_attempts is 1,636 bytes, far below the P4 gate's 41.9 KB per page; not investigated.",
+    "Not comparable to the FilmHub numbers (synthetic LAN site with ground truth)."
+  ]
+}
