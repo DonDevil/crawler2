@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # P12 evidence test tier, run from the host against the compose stack (like
 # scripts/test-feedback.sh): unit tests and the Scylla/MinIO/Redis-backed integration
-# tests (docs/phases/p12-evidence-collector/validation.md). Needs `make up` first.
+# tests. Needs `make up` first.
 # Uses its own throwaway keyspace (crawler2_it_p12_host), a test bucket and private
 # stream prefixes; never a run's keyspace, bucket or streams. Nothing is fetched.
 #

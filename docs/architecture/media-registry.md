@@ -3,9 +3,9 @@
 P8 separates URL identity from content identity (V1 defect D11). It owns
 identity levels 1–3 only; levels 4–5 are the fingerprinter's (P9/P10).
 Design, decisions and gate evidence:
-[P8 documents](../phases/p08-media-registry/) ([design](../phases/p08-media-registry/design.md),
-[decisions](../phases/p08-media-registry/decisions.md),
-[validation](../phases/p08-media-registry/validation.md)). Package:
+P8 documents (design,
+decisions,
+validation). Package:
 `crawler2/media`. CLI: `crawler2-media`.
 
 | Level | Key | Asserts | P8 part |
@@ -224,7 +224,7 @@ non-empty list stops the process at startup. **DNS rebinding is closed since
 P14**: the implementation moved to `crawler2/core/netguard.py` (`media/ssrf.py`
 re-exports it) and the default transport now resolves, validates and connects
 in one step, so the address checked is the address used. See
-[P14 security](../phases/p14-production-hardening/security.md).
+P14 security.
 
 **Politeness and concurrency.** Media hosts are third parties, outside P3's
 per-domain gate, so P8 has its own limits on Redis `TIME`, keyed by the

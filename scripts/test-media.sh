@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # P8 media-registry test tier, run from the host against the compose stack (like
 # scripts/test-intelligence.sh): unit tests and the real Scylla/Redis resolver,
-# probe/hash and encode suites (docs/phases/p08-media-registry/design.md §10).
+# probe/hash and encode suites.
 # Needs `make up` first. Uses its own throwaway keyspace (crawler2_it_p8_host) and
 # private Redis key/stream prefixes; never a run's keyspace or Redis keys.
 #

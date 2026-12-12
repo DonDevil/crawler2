@@ -1,8 +1,8 @@
 # Analytics layer (operator guide)
 
-P13. Design: [../phases/p13-analytics/design.md](../phases/p13-analytics/design.md).
+P13.
 Status: implemented and tested on synthetic fixtures and a throwaway Scylla
-keyspace; **no real-data export has been run yet** (exit.md). Offline only:
+keyspace; **no real-data export has been run yet** . Offline only:
 nothing in the crawler, extraction, media, matching, evidence or feedback
 paths calls it, and it never writes to Scylla, Redis or MinIO.
 

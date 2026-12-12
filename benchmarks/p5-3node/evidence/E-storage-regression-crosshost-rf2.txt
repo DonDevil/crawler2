@@ -1,8 +1,0 @@
-storage regression tier vs cross-host cluster 192.168.29.226+225 (TLS verified, auth, NTS dc1 RF=2, CL default), keyspace crawler2_it_p5_xhost, 2026-12-02T03:00:50+05:30
-cmd: RUN_INTEGRATION_TESTS=1 CRAWLER2_SCYLLA__*(TLS,port 29142,RF2) pytest tests/integration/storage --ignore=test_media_outage.py
-SKIPPED [1] tests/integration/storage/test_schema.py:118: server default does not create tablet keyspaces
-143 passed, 1 skipped in 892.57s (0:14:52)
-
-real	14m58.183s
-user	0m50.153s
-sys	0m8.011s

@@ -6,7 +6,7 @@ target (by at most 15), and of URLs following a productive template on that
 host (by at most 5 more; total ≤ 20), and may start such a host on the
 browser queue when only browser fetches reached its media. It never lowers a
 priority, never admits or rejects a URL and never touches fetch workers.
-Design: [P11 design](../phases/p11-feedback-loop/design.md).
+Design: P11 design.
 
 ## Enable / disable
 
@@ -50,4 +50,4 @@ derived; rows expire after 90 days.
 
 Matcher quality is P10's (M3 not passed); `probable` matches weigh half.
 No effort-normalised productivity. P7 informed capability advice overrides
-P11's browser preference. M4 status: [exit](../phases/p11-feedback-loop/exit.md).
+P11's browser preference. M4 status: exit.

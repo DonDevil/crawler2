@@ -1,45 +1,32 @@
-# crawler2 — Anti-piracy crawler V2
+# crawler2 — anti-piracy crawler V2
 
-V2 is a fresh architecture; V1 (`../crawler`) is a reference and benchmark
-baseline only. The authoritative plan is [`docs/v2-phase-plan.md`](docs/v2-phase-plan.md).
+Second-generation crawler for the anti-piracy pipeline: a Redis frontier feeding HTTP, Tor and browser fetch pools, with durable
+state in ScyllaDB and raw objects in MinIO, an outbox-driven event pipeline (extraction, filtering and discovery, crawl intelligence,
+media registry, evidence collector, offline analytics) and an operations HTTP API for the Control Center. The V1 crawler
+(`../crawler`) is a separate repository.
 
-**P8 — Media registry & identity is complete** (exit gate passed:
-[`docs/phases/p08-media-registry/exit.md`](docs/phases/p08-media-registry/exit.md));
-P9 (fingerprinter encoder) **is complete for its approved scope** (accepted 2026-10-15 with documented limitations; not production-deployed): on
-licensed real media the S1/S2 reuse, GPU ≥ 5× (6.59×) and 1,000-video soak gates pass (soak
-criteria 3/4 only vacuously); FP16 stays gated (its precision gate G-2 failed):
-[`docs/phases/p09-fingerprinter-encoder/exit.md`](docs/phases/p09-fingerprinter-encoder/exit.md).
-**P11 — Feedback loop is implemented; M4 is not passed** (matcher and fetch simulated in the
-replay because P10's M3 is not passed; feedback is off by default):
-[`docs/phases/p11-feedback-loop/exit.md`](docs/phases/p11-feedback-loop/exit.md).
-**P12 — Evidence collector & finalizer is implemented; M5 is not passed.** The fixture case package
-(all inputs synthetic) was reported accepted by the operator on 2026-10-22 (no durable record: reviewer,
-date and scope not supplied); the real-package check is pending and ADR-005 is open:
-[`docs/phases/p12-evidence-collector/exit.md`](docs/phases/p12-evidence-collector/exit.md).
-**P13 — Analytics layer is implemented** (offline Parquet/DuckDB exports, reports, graph,
-clustering prototype; validated on synthetic fixtures and a throwaway Scylla keyspace, real-data
-export not yet run): [`docs/phases/p13-analytics/exit.md`](docs/phases/p13-analytics/exit.md).
-**P10 — vector index & matcher** lives in the fingerprinter repository (`p10-impl`, unpushed): implementation
-complete, **M3 not passed** (level-5 equivalence recall 0.933 vs 1.0; capacity, calibration blocked; `match.found`
-publication held), recorded in the plan. **P14 — production hardening: groundwork only** (SSRF/DNS-rebinding
-closure for page fetching, metrics endpoints + alerts + dashboards, supervision units, backup/restore tooling and a
-local rehearsal, the 7-day soak **harness** — not the soak). **M6 is not passed and the system is not
-production-ready**; status and what is still open: [`docs/phases/p14-production-hardening/exit.md`](docs/phases/p14-production-hardening/exit.md).
-P7 is closed with WHEN and the M2 gate deferred, not passed (D-22):
-[`docs/phases/p07-crawl-intelligence/exit.md`](docs/phases/p07-crawl-intelligence/exit.md).
-**Current Phase 5 — crawler and Scylla production readiness (engineering milestone, not the original roadmap's Phase 5) is OPEN** (status 2026-12-04): the live
-Scylla node is secured (auth, TLS, least-privilege roles) and at schema version 16 (V001–V016), single node RF=1 with an off-machine daily backup; the
-firewall, live-Redis ACL and a real multi-host RF=3 cluster are not done; no production-readiness or high-availability claim is made:
-[`docs/phases/current-phase-5-crawler-scylla-readiness/README.md`](docs/phases/current-phase-5-crawler-scylla-readiness/README.md).
-Phase status for every phase is in the plan. Earlier phases:
-[`p13-analytics/`](docs/phases/p13-analytics/), [`p12-evidence-collector/`](docs/phases/p12-evidence-collector/), [`p11-feedback-loop/`](docs/phases/p11-feedback-loop/), [`p07-crawl-intelligence/`](docs/phases/p07-crawl-intelligence/), [`p06-filter-discovery/`](docs/phases/p06-filter-discovery/), [`p05-extraction-page-intelligence/`](docs/phases/p05-extraction-page-intelligence/),
-[`p04-fetch-workers/`](docs/phases/p04-fetch-workers/p4-fetch-layer-worker-pools.md), [`p03-frontier-scheduling/`](docs/phases/p03-frontier-scheduling/p3-frontier-scheduling.md), [`p02-storage/`](docs/phases/p02-storage/) (start with
-`what-was-built.md`), [`p01-contracts/`](docs/phases/p01-contracts/),
-[`p00-foundations/`](docs/phases/p00-foundations/).
-Architecture: [`docs/architecture/`](docs/architecture/); decisions:
-[`docs/adr/`](docs/adr/); development and test tiers:
-[`docs/development.md`](docs/development.md); benchmark index:
-[`docs/benchmarks.md`](docs/benchmarks.md).
+> **Status: development is paused; not production-ready.** The production-hardening gate (M6) has not been passed. Highlights:
+>
+> | Area | State |
+> |---|---|
+> | Frontier, fetch workers, storage, extraction, discovery, media registry | implemented and tested |
+> | Fingerprinter encoder (P9) | complete for its approved scope; lives in the `fingerprinter` repository; FP16 stays gated |
+> | Vector index and matcher (P10) | `fingerprinter` repository; gate M3 not passed, `match.found` publication held |
+> | Feedback loop (P11) / evidence collector (P12) | implemented; M4 and M5 not passed (ADR-005 open) |
+> | Analytics (P13) | implemented; validated on synthetic fixtures only |
+> | Production hardening (P14) | groundwork only: SSRF guard, metrics/alerts/dashboards, supervision units, backup tooling, soak harness (the 7-day soak has not run) |
+> | Live Scylla node | secured (auth, TLS, least-privilege roles), schema V001–V016, single node RF=1 with an off-machine daily backup; firewall, live Redis ACL and an RF=3 cluster are **not** done |
+
+## Documentation
+
+| | |
+|---|---|
+| [installation.md](installation.md) | install and run the development stack |
+| [usage.md](usage.md) | every CLI, setting and operator flow |
+| [docs/architecture/](docs/architecture/README.md) | current-state architecture by component, incl. the [operations API contract](docs/architecture/operational-api-contract.md) |
+| [docs/adr/](docs/adr/README.md) | architecture decision records |
+| [docs/operations/](docs/operations/) | deployment, observability, runbook, recovery, security, soak, current topology |
+| [docs/development.md](docs/development.md) | test tiers and CI |
 
 ## Quick start
 
@@ -63,29 +50,27 @@ every field is overridable via `CRAWLER2_<FIELD>` / `CRAWLER2_<SECTION>__<FIELD>
 
 | Path | Purpose |
 |---|---|
-| `crawler2/core/configuration` | typed settings, host roles, resource limits |
-| `crawler2/core/identity.py` | worker identity `{host_id}:{role}:{pid}:{instance_id}` |
-| `crawler2/core/observability` | structured JSON logging, Prometheus metrics scaffold |
-| `crawler2/storage` | repositories (Scylla), object store (MinIO), outbox relay, consumer idempotency, `crawler2-storage` CLI (ADR-012…014) |
-| `crawler2/frontier` | Redis frontier: execution queues, shared politeness gate, leases, scheduling, retries, admission limits (ADR-015, ADR-016) |
-| `crawler2/crawlers` | worker runtime, http/tor/browser fetchers, outcome mapping, recorder, `crawler2-worker` CLI (ADR-017, ADR-018) |
-| `crawler2/analytics` | P13 offline analytics: read-only Scylla export → revisioned Parquet, DuckDB reports/SQL, derived graph, site/template clustering, `crawler2-analytics` CLI |
-| `crawler2/core/netguard.py` | P14 SSRF guard shared by every fetch path (connection pinning, per-hop checks); `media/ssrf.py` re-exports it |
-| `crawler2/soak` | P14 soak harness: config, collectors, ledger reconciliation, verdicts, reports; `crawler2-soak` |
-| `crawler2/ops_api` | read-only/ops HTTP API (`crawler2-ops`): health, workers, frontier, jobs, evidence, trace, and (2026-12-08) read-only crawl data: domains, pages, versions, changes, links ([contract](docs/architecture/operational-api-contract.md)) |
-| `crawler2/ops` | P14 `crawler2-backup` create / verify / restore (new names only) / prune |
-| `crawler2/diagnostics` | `crawler2-check`; P14 `crawler2-exporter` (queue/lag/backlog SLIs) and `crawler2-trace` |
-| `deploy/` | P14 systemd units, Prometheus/Alertmanager/Grafana as code, secrets and MinIO/Redis least-privilege provisioning |
-| `crawler2/media` | P8 media registry: outbox resolver with per-observation claims (ADR-024), probe/hash, encode requester, `crawler2-media` CLI |
-| `contracts/` | `antipiracy-contracts` 1.0.0: IDs, domain models, events, catalog, JSON Schemas, compat fixtures (ADR-007…011) |
-| `docker/`, `docker-compose.yml` | dev stack, profiles `single` / `two-host` |
-| `tests/unit`, `tests/contract`, `tests/integration`, `tests/fixtures` | tests; contract suite; local fixture web server |
-| `benchmarks/v1-baseline/` | V1 baseline seed set, run script and raw results |
-| `benchmarks/p2-storage/` | partition-size (1M pages) and latency benchmarks, results |
-| `benchmarks/p4-fetch/` | V1 per-engine evaluation, exit-gate run (V1 hybrid vs V2 on 691 URLs), counting proxy, results |
-| `benchmarks/p3-frontier/` | frontier throughput, 1M-claim chaos run, starvation, eligible-index, crash/heartbeat benchmarks, results |
+| `crawler2/core` | typed settings (`core/configuration`), worker identity, structured logging and Prometheus metrics, SSRF guard (`netguard.py`), worker registry |
+| `crawler2/storage` | Scylla repositories and migrations, MinIO object store, outbox relay, consumer idempotency, `crawler2-storage` |
+| `crawler2/frontier` | Redis frontier: queues, shared politeness gate, leases, retries, admission limits, run limits |
+| `crawler2/crawlers` | worker runtime, http/tor/browser fetchers, strict-navigation policy, recorder, `crawler2-worker` |
+| `crawler2/extraction` | page parsing, link classification, revisions, `crawler2-extract` |
+| `crawler2/filtering`, `crawler2/discovery` | filter engine, seeds/search discovery, admission, `crawler2-filter`, `crawler2-discover` |
+| `crawler2/intelligence` | source health and match feedback, `crawler2-intel` |
+| `crawler2/media` | media registry, probe/hash, encode requester, `crawler2-media` |
+| `crawler2/evidence` | evidence collector and finalizer, `crawler2-evidence` |
+| `crawler2/analytics` | offline Parquet/DuckDB analytics, `crawler2-analytics` |
+| `crawler2/ops_api` | operations HTTP API, `crawler2-ops` |
+| `crawler2/ops` | backup create/verify/restore/prune, `crawler2-backup` |
+| `crawler2/diagnostics` | `crawler2-check`, `crawler2-exporter`, `crawler2-trace` |
+| `crawler2/soak` | soak harness, `crawler2-soak` |
+| `contracts/` | `antipiracy-contracts` 1.1.0: IDs, models, events, JSON Schemas, compatibility fixtures (shared with the fingerprinter) |
+| `deploy/` | systemd units, Prometheus/Alertmanager/Grafana as code, secure/TLS/firewall provisioning, ops helpers |
+| `docker/`, `docker-compose*.yml` | dev stack (profiles `single`, `two-host`, `browser`) and the secure, Redis-ACL and TLS overlays |
+| `scripts/` | stack validation, per-area test tiers, backup rehearsal, soak configs |
+| `tests/` | unit, contract, integration tests and the local fixture web server |
 
-## Project workspace
+## Related repositories
 
-Cross-repository coordination lives in the sibling repository `workspace/` (`../workspace/`, i.e. `~/anti_piracy/workspace`), not here: the master blocker register (`project/blocker-register/TDS-Blocks-gpt.odt`), current blocker status (`PROJECT_STATUS.md`), hardware records, shared benchmark evidence (`benchmarks/`, `monitoring/`), dataset manifests and the multi-machine/synchronisation procedures. Start with `workspace/CLAUDE_WORKSPACE_GUIDE.md`.
-Component-specific code, tests and implementation docs stay in this repository. `control_center/` is a separate future repository and is intentionally not part of the workspace.
+The `fingerprinter` repository holds the encoder (P9) and the matcher (P10); `control` holds Master Control, the host agent and the
+dashboard, which drive crawler2 through its CLIs and the operations API; `crawler` is the V1 crawler.

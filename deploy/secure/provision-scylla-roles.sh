@@ -10,7 +10,7 @@
 #
 # Limitation (verified 2026-12-01): in Scylla, TRUNCATE needs only MODIFY, so `app` can truncate every table
 # in its keyspace. It cannot be withheld without removing write access. Mitigations: backups, one keyspace per
-# service, and no credential sharing. See docs/phases/p02-storage/scylla-security.md.
+# service, and no credential sharing. See docs/operations/security.md.
 #
 # Secrets are read from $SECRETS_DIR (default ./secrets): scylla_admin_password, scylla_migrator_password,
 # scylla_app_password, scylla_reader_password (see provision-secrets.sh). The CQL, which contains the passwords,

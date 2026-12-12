@@ -9,7 +9,6 @@ Status labels below refer to this checkout:
 
 - **Code-verified:** confirmed in current source/configuration; not necessarily
   executed against every dependency.
-- **Verified here:** the command was executed in this environment.
 - **Environment-dependent:** needs external services, browser binaries,
   network access, or the other repository.
 - **Not production-ready:** a documented acceptance gate remains open.
@@ -187,7 +186,7 @@ defined by the current parser; no version option is defined.
 
 | Command | Positional inputs | Options (default) | Behavior |
 |---|---|---|---|
-| `crawler2-worker` | none | `--pool {browser,http,tor}` (required); `--max-claims INT` (unlimited); `--no-record` (false; benchmark-only) | `processes` comes from `CRAWLER2_WORKERS__<POOL>__PROCESSES`; SIGINT/SIGTERM stops pool. |
+| `crawler2-worker` | none | `--pool {browser,http,tor}` (required); `--max-claims INT` (unlimited); `--no-record` (false; fetch without recording, for tests) | `processes` comes from `CRAWLER2_WORKERS__<POOL>__PROCESSES`; SIGINT/SIGTERM stops pool. |
 | `crawler2-extract` | none | `--exit-when-idle INT` (unset; test utility) | consumes page-observed events until signalled. |
 | `crawler2-discover admit` | none | `--exit-when-idle INT` (unset; test utility) | consumes URL discovery events. |
 | `crawler2-discover seeds FILE` | seed path | `--source NAME` (required), repeated `--meta KEY=VALUE`, `--every SECONDS` (one-shot if unset) | imports and admits seed URLs. |
@@ -505,7 +504,7 @@ docker compose exec app crawler2-worker --pool tor --max-claims 10
 Each worker only claims the queue for its pool. Browser/Tor infrastructure
 must be configured separately. `--max-claims` limits claims for a bounded
 smoke run; it does not bound the number of seeds admitted or the duration of
-each fetch. `--no-record` is for benchmark-only fetching and is not the
+each fetch. `--no-record` is for fetching without recording and is not the
 normal crawl mode. Concurrency is in `CRAWLER2_WORKERS__HTTP__CONCURRENCY`,
 `...__BROWSER__CONCURRENCY`, and `...__TOR__CONCURRENCY`; process count is
 configured similarly. Do not increase concurrency to evade a remote site's
@@ -638,13 +637,12 @@ and is not equivalent to a production deployment.
 
 | Category | Location/command | Dependencies and side effects | Limitations |
 |---|---|---|---|
-| Unit + contract | `make test`; full local gate `make check` | No backend services; pytest unit/contract suites, plus Ruff and mypy in `make check` | Browser-specific tests are opt-in; CI modifications in this checkout have not run remotely. |
-| Browser contract | `RUN_BROWSER_TESTS=1 env/bin/pytest tests/contract/crawlers -q` | Chromium installed | Not run here. |
+| Unit + contract | `make test`; full local gate `make check` | No backend services; pytest unit/contract suites, plus Ruff and mypy in `make check` | Browser-specific tests are opt-in; CI is defined in `.github/workflows/ci.yml`. |
+| Browser contract | `RUN_BROWSER_TESTS=1 env/bin/pytest tests/contract/crawlers -q` | Chromium installed | Environment-dependent. |
 | Integration | `RUN_INTEGRATION_TESTS=1 env/bin/pytest tests/integration -q` | Disposable Compose services and integration env; test suites use throwaway keyspaces/namespaces | Do not point at production backends. |
 | Stack / multihost simulation | `make validate-stack` / `scripts/validate-stack.sh` | Builds/runs both Compose profiles, migrates, writes test records and includes explicit test reset operations | Use only isolated development Compose project and volumes; not physical multi-host validation. |
 | Feature suites | `scripts/test-extraction.sh`, `test-filter-discovery.sh`, `test-media.sh`, `test-intelligence.sh`, `test-feedback.sh`, `test-evidence.sh`, `test-analytics.sh` | Compose stack; scripts use feature-specific integration keyspaces/prefixes | `test-media-two-host.sh` and `test-media.sh` outage options have infrastructure side effects. Inspect scripts before using. |
-| P9 cross-service | `scripts/test-fingerprinter-p9.sh` | Both repos, compatible contracts, stack, model/cache and FFmpeg | Environment-dependent; not run here. |
-| Benchmarks | `docs/benchmarks.md`, `benchmarks/` | May fetch/benchmark; dataset and long-running workloads vary | Not routine install checks. |
+| P9 cross-service | `scripts/test-fingerprinter-p9.sh` | Both repos, compatible contracts, stack, model/cache and FFmpeg | Environment-dependent. |
 | Soak | `crawler2-soak` and `scripts/soak/` | Dedicated config/data; long-running | Harness exists; required seven-day production soak not run. |
 
 `pyproject.toml` configures pytest `testpaths=["tests"]`,
@@ -653,10 +651,6 @@ runs `env/bin/pytest`; `make check` runs Ruff check/format-check, mypy, and
 pytest. Test exit 0 means the selected tests passed; skipped tests appear in
 the pytest summary and do not prove the skipped service/browser workflow.
 Rerun one failing file with `env/bin/pytest PATH -q`.
-
-**Verified here:** `crawler2-check --help`, primary installed CLI help, and
-the repository parser/source definitions were inspected. The test suites,
-benchmarks, and Compose workflow were not run for this documentation task.
 
 ## Troubleshooting
 
@@ -704,9 +698,9 @@ make check
 make down
 ```
 
-For initial setup, see [installation.md](installation.md). Historical phase
-status and deployment limitations remain in [the project README](README.md)
-and [phase plan](docs/v2-phase-plan.md).
+For initial setup, see [installation.md](installation.md). Project status and
+deployment limitations are in [the project README](README.md) and
+[docs/operations/](docs/operations/).
 
 ## Strict navigation (optional)
 
@@ -737,7 +731,7 @@ fetch; responses are buffered through Playwright. This path is a URL check; sinc
 validating egress proxy (default on, `CRAWLER2_WORKERS__BROWSER_ENGINE__EGRESS_GUARD=false` turns it off; automatically
 off when an external browser `proxy`/Tor is set) that resolves once, validates every answer and connects only to a
 validated IP, which closes the DNS-rebinding gap for the browser (cost about +3-4 ms per fetch; see
-[security.md §1.1](docs/phases/p14-production-hardening/security.md)). Tor exit-side resolution is not covered. Running the browser tests needs the Chromium build matching Playwright 1.62.0 (revision 1234):
+[security.md §1.1](docs/operations/security.md)). Tor exit-side resolution is not covered. Running the browser tests needs the Chromium build matching Playwright 1.62.0 (revision 1234):
 `env/bin/playwright install chromium` (user-level, `~/.cache/ms-playwright`, no privileges). Browser tests are skipped
 unless `RUN_BROWSER_TESTS=1`; `scripts/test-crawlers.sh` sets it.
 
@@ -746,7 +740,7 @@ Browser worker in Docker: the app image has no browser. The `browser` Dockerfile
 (first build downloads Chromium and its libraries, about 5-6 minutes, 2 GB image). Check an image with `scripts/smoke-browser-image.sh`.
 Note: `--profile browser` **replaces** the profile set in `.env` (`COMPOSE_PROFILES`), so the `app` service is not part of that
 command unless you add it (`--profile single --profile browser`, or `COMPOSE_PROFILES=single,browser`); naming the service, as above, starts only it.
-Details and limits: [deployment.md](docs/phases/p14-production-hardening/deployment.md#browser-worker-image--built-and-verified-dhanush-ubuntu-2026-12-01).
+Details and limits: [deployment.md](docs/operations/deployment.md#browser-worker-image--built-and-verified-dhanush-ubuntu-2026-12-01).
 
 External `rel="nofollow"` links with download evidence are classified `review_candidate` (lower confidence, < 0.5): they
 are logged (`strict_review_lead`), kept in `LinkAdmissionService.review_log` and, when a Scylla store is wired (the discovery CLI does), persisted durably (V011 `review_candidates`), never queued or followed; ads, trackers

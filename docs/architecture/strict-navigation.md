@@ -1,5 +1,7 @@
 # Strict navigation (Internal / External Strict Mode)
 
+> The measurement scripts and result files named below were removed from the repository with the benchmark folders; the figures are kept as recorded.
+
 Current-state description (authoritative for strict navigation). Status: **off by default**; implemented on
 the HTTP, Tor and browser fetch paths, link admission and the Redis task lifecycle. Persistence of
 `NavigationRecord` is **not** connected; read [Known limitations](#known-limitations-and-open-dependencies).
@@ -168,8 +170,7 @@ serialisation boundary; `Provenance.to_json()` is the (separate, smaller) task-c
 
 ### Persistence status
 
-Store: `ScyllaStorage.navigation` (`ScyllaNavigationRepository`, schema V008–V010; design and attempt identity:
-[p02-storage/navigation.md](../phases/p02-storage/navigation.md)).
+Store: `ScyllaStorage.navigation` (`ScyllaNavigationRepository`, schema V008–V010; schema in `crawler2/storage/scylla/cql/V008`-`V010`).
 
 | Step | State |
 |---|---|
@@ -235,7 +236,7 @@ Phase 3 is **not** production-ready. Nothing below is hidden elsewhere.
     log `strict_review_lead` and the `strict_review_candidate` metric label. It is *not* in `blocked_log`. Persistence: no
     schema change — `link_kind` is free text, so a navigation record whose provenance carries `link_kind=review_candidate`
     reads back unchanged (integration test). *Update (Phase 5): leads are now durable. `LinkAdmissionService` maps each lead onto
-    `ReviewCandidate` and writes it with `storage.review_candidates.record` (V011, `docs/phases/p02-storage/review-candidates.md`),
+    `ReviewCandidate` and writes it with `storage.review_candidates.record` (V011),
     using the event's `occurred_at` as `observed_at`, the event's `event_id` as `causation_id` and its `correlation_id` (nullable).
     Persistence happens after frontier admission; `InvalidRecordError` drops and logs the lead, `StorageUnavailableError`
     propagates so the event is redelivered (at-least-once, idempotent, no outbox). Only strict mode produces leads.*
@@ -341,7 +342,7 @@ precision/recall are **untested**.
 
 ### Performance (Dhanush-Ubuntu, single runs, indicative)
 
-Results in `benchmarks/p4-fetch/results/phase4-*-2026-12-01-dhanush-ubuntu.json`; summary in [benchmarks.md](../benchmarks.md).
+Results in `benchmarks/p4-fetch/results/phase4-*-2026-12-01-dhanush-ubuntu.json`.
 
 ## Phase 5 FilmHub pre-campaign checks (2026-12-01, Dhanush-Ubuntu, no ground truth)
 

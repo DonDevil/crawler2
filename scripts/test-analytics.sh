@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # P13 analytics test tier, run from the host against the compose stack (like
 # scripts/test-evidence.sh): the unit tests (synthetic fixtures, no store) and the
-# Scylla-backed integration test (docs/phases/p13-analytics/validation.md). Needs `make up`.
+# Scylla-backed integration test. Needs `make up`.
 # Uses its own throwaway keyspace (crawler2_it_p13_host), a test bucket and private
 # stream prefixes; never a run's keyspace. Nothing is fetched; exports go to pytest tmp dirs.
 #

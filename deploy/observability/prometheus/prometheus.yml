@@ -1,5 +1,5 @@
 # Prometheus for the crawler2 pipeline (P14, TC-051). Validated with `promtool check config`
-# (docs/phases/p14-production-hardening/observability.md). Scrape targets are file-based so the
+# (docs/operations/observability.md). Scrape targets are file-based so the
 # operator lists real hosts in targets/*.yml (see targets/*.example.yml); nothing here names a host.
 global:
   scrape_interval: 15s

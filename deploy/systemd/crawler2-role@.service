@@ -5,7 +5,7 @@
 # period for in-flight work (claims are returned, events are idempotent), health pre-check.
 [Unit]
 Description=crawler2 role %i
-Documentation=file:///opt/crawler2/docs/phases/p14-production-hardening/deployment.md
+Documentation=file:///opt/crawler2/docs/operations/deployment.md
 After=network-online.target
 Wants=network-online.target
 PartOf=crawler2.target

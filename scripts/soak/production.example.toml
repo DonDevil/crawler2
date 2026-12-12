@@ -1,4 +1,4 @@
-# 7-day soak on the PHYSICAL topology - the M6 gate (docs/phases/p14-production-hardening/soak.md).
+# 7-day soak on the PHYSICAL topology - the M6 gate (docs/operations/soak.md).
 # Copy to scripts/soak/production.toml (git-ignored), replace every REPLACE-ME, then:
 #   crawler2-soak prepare scripts/soak/production.toml
 #   crawler2-soak start   scripts/soak/production.toml        (or the systemd unit)

@@ -20,7 +20,7 @@ from typing import Annotated, Any, Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 REQUIRED_DURATION_H = 168.0
-"""M6: a 7-day continuous soak (plan P14; docs/phases/p14-production-hardening/soak.md)."""
+"""M6: a 7-day continuous soak (plan P14; docs/operations/soak.md)."""
 
 SECRET_KEY = re.compile(r"(pass(word)?|secret|token|api[_-]?key|credential|auth)", re.IGNORECASE)
 REDACTED = "***redacted***"

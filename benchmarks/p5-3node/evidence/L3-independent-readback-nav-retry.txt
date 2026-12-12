@@ -1,7 +1,0 @@
-seed 01a233b4-b70f attempt 01a233b4-ce98 status fetch_failed stop None url http://127.0.0.1:18773/seed
-seed 01a233b4-b70f attempt 01a233b4-db03 status success stop None url http://127.0.0.1:18773/seed
-candidate 01a233b4-e0c1 attempt 01a233b4-e604 status fetch_failed stop None url http://127.0.0.2:18773/download/film
-candidate 01a233b4-e0c1 attempt 01a233b4-f22e status success stop None url http://127.0.0.2:18773/download/film
-candidate rows 2 distinct attempts 2
-seed rows 2 distinct attempts 2
-sighting {'link_id': 'lnk_d938e478384c602fe8fb46fb', 'attempt_id': '01a233b4-db03-7dd4-a4c9-d79dac23ef53', 'attempt_number': '2', 'correlation_id': 'cor_01a233b4b70f7d35b3c552e830127d41'}

@@ -1,4 +1,4 @@
-# crawler2 local development stack (P0). See docs/phases/p00-foundations/design.md.
+# crawler2 local development stack (P0).
 #
 #   cp .env.example .env
 #   docker compose up -d                      # profile "single" (from .env)

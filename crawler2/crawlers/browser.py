@@ -472,7 +472,7 @@ class _PageObserver:
         """SSRF check of one request URL (every redirect hop is a new route event).
 
         Chromium resolves the name again when it connects, so this is a check, not a
-        pin (residual TOCTOU, docs/phases/p14-production-hardening/security.md).
+        pin (residual TOCTOU, docs/operations/security.md).
         """
         if urlsplit(url).scheme in _LOCAL_SCHEMES:
             return True

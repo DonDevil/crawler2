@@ -87,7 +87,7 @@ process every event and act on it (extraction, discovery).
   existing groups. Extraction and discovery are unaffected.
 - Outbox reads grow by one reader: 32 partition reads per minute bucket.
   A full rebuild reads 14 d × 1,440 × 32 ≈ 645k partitions. That is an
-  operator-scale operation, measured in P7 benchmarks.md.
+  operator-scale operation, measured in P7.
 - Freshness is bounded below by the settle window (10 min). Source health
   works on hours (probe interval ≥ 6 h), so this is not a constraint for
   P7. A projection that needs seconds would need a group, and with it this

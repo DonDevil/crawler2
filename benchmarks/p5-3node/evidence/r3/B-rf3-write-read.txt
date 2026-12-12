@@ -1,5 +1,0 @@
-# R3 B: RF=3 write/read, three physical hosts 2026-12-02T07:25:38+05:30
-keyspace p5q NTS dc1:3, 3000 rows ids 0..2999, QUORUM write: ok 3000 failed 0 p50 5.7ms p95 111.5ms (Wi-Fi)
-M2 QUORUM read: found 3000 missing 0 errors 0 corrupt 0 sha256 8f2f55261d187488 p50 4.2ms
-M2 replica-local sstable check after flush: 3000 distinct ids, 0..2999, complete
-getendpoints p5q.kv key 7: 192.168.29.226,.225,.126 (all three hosts)

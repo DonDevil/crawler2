@@ -1,8 +1,0 @@
-== SIGKILL during QUORUM writes (bridge cluster) 2026-12-02T02:20:26+05:30
-killed p5br1 at 02:20:29
-{"op": "write", "cl": "QUORUM", "attempted": 20000, "ok": 20000, "failed": 0, "fail_types": [], "lat_ms_p50": 0.2, "lat_ms_p95": 0.3}
-{"acked": 20000, "acked_missing": 0, "cl": "QUORUM"}
-UN 172.30.50.11 1.30 MB   1      ?    7d2fd500-6aa9-4be1-b9e1-be0a16d5a93f r1  
-UN 172.30.50.12 549.27 KB 1      ?    0b8a568a-6904-4e68-a848-7040ec636e12 r2  
-UN 172.30.50.13 550.16 KB 1      ?    efebfc9e-60c5-4767-aeca-5f081dfc698b r3  
-{"acked": 20000, "acked_missing": 0, "cl": "ALL"}

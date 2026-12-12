@@ -1,7 +1,7 @@
 # ADR-028 — Staged deployment, flexible GPU hosting and tiered retention
 
 Status: Accepted (owner decisions, 2026-11-22). Scope: crawler2 and the fingerprinter (one infrastructure policy).
-Blocker register: [wp1/blockers.md](../benchmarks/wp1/blockers.md) (H-01, H-05, H-08).
+Blocker register: the `workspace` repository (H-01, H-05, H-08).
 
 ## Decisions
 
@@ -30,7 +30,7 @@ Blocker register: [wp1/blockers.md](../benchmarks/wp1/blockers.md) (H-01, H-05, 
 
    This is an accepted *strategy*, not a capacity calculation. **No production capacity figure exists**; it needs a workload and
    retention model (pages/day, media/day, embeddings/day, retention days, safety factor) that the owner has not yet supplied.
-   The model skeleton and measured unit sizes are in `benchmarks/p2-storage/capacity_model.py`.
+   The model skeleton and measured unit sizes were kept in a capacity-model script that has been removed from the repository.
 
 ## Implementation status (what exists in code today)
 

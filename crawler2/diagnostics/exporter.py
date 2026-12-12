@@ -11,7 +11,7 @@ scrape (cached for ``min_interval_s`` so Prometheus cannot hammer the services):
 
 A source that cannot be read is reported ``crawler2_exporter_source_up{source}=0`` and its
 series are *absent*, never zero. Metric names are documented in
-docs/phases/p14-production-hardening/observability.md.
+docs/operations/observability.md.
 
     crawler2-exporter [--no-scylla] [--gpu] [--min-interval 15]
 """

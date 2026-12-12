@@ -1,6 +1,6 @@
 """Validating egress proxy for the browser (Phase 5, closes R-1).
 
-Design and acceptance criteria: docs/phases/p14-production-hardening/security.md §1.1.
+Design and acceptance criteria: docs/operations/security.md §1.1.
 
 Chromium (and Playwright's own ``route.fetch``) resolve names themselves, so a check made in this
 process can be followed by a different resolution at connect time (DNS rebinding / TOCTOU). Pointing

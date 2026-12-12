@@ -9,7 +9,7 @@
 # What changes: Redis requires a login (ACL: no `default` user, separate app/monitor/operator
 # users); the application receives service credentials from ./secrets/crawler2.secrets.env and
 # environment=prod; the data services publish no host ports; Scylla requires roles (see
-# docs/phases/p14-production-hardening/security.md for the role provisioning and for what is
+# docs/operations/security.md for the role provisioning and for what is
 # NOT covered: TLS, inter-service auth, container-level egress control).
 x-secure-app-env: &secure-app-env
   CRAWLER2_ENVIRONMENT: prod

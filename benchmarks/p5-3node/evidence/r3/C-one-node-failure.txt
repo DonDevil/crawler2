@@ -1,7 +1,0 @@
-# R3 C: one-node failure (M3 graceful stop) 2026-12-02T07:39:02+05:30
-M3 stop 07:29:04.195-07:29:09.719 IST (5.5 s) exit 0 OOMKilled=false; nodetool status: .126 UN, .226 UN, .225 DN
-QUORUM write via M2+M1 while M3 down: 1000/1000 ok (ids 3000..3999), 0 failed, p50 3.8 ms p95 95.1 ms
-QUORUM read ids 0..3999 via M2+M1: run1 found 3998, errors 2 ReadTimeout (not Unavailable), 0 missing/corrupt, sha 926a6c3ecd77c3cd (covers found rows); run2 4000/4000 0 errors sha c7aa58d6c181ddaa; run3 4000/4000 0 errors
-NOTE first run's 2 ReadTimeouts (Wi-Fi, node just down, failure detection window) are recorded, not hidden
-M3 restart 07:34:33.215, UN seen 07:35:08 (35 s); 3 UN, one schema version a65f85aa-edf2-11f1-2fc4-b6be594fcd66
-M3 Load 394.86 KB -> 501.71 KB without repair (hinted handoff); CL=ALL read of 0..3999: 4000/4000 0 errors sha c7aa58d6c181ddaa (identical to QUORUM-with-M3-down)

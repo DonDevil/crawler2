@@ -41,7 +41,7 @@ retained ID ≠ cursor + 1" cannot detect a loss.
   future crawler2 mechanism re-issues them (crawler2 never re-requests,
   P8-D7). The loss is visible (gap record, `fingerprinter_intake_open_gaps`,
   non-zero `intake status`) and an accepted gap is never reported as
-  recovered (approved trade-off, decisions.md §0).
+  recovered (approved trade-off).
 - The fingerprinter cannot enumerate missed event IDs; the replay window is
   the evidence. Replay re-publishes all crawler2 event types in the window.
 - Implementation: fingerprinter `fingerprinter/intake.py`; tests TG-1…TG-14

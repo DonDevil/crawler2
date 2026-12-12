@@ -1,1 +1,0 @@
-{"correlation_id":"cor_01a2338bac127a23b0be5b52ec4865f0","keyspace":"c2_xhost","node":"192.168.29.226:29042","server_hits":2,"worker_exit":0,"attempt_rows":[{"attempt_number":1,"fetch_attempt_id":"fat_01a2338bb0077c2eb157cd5126cf5f97"},{"attempt_number":2,"fetch_attempt_id":"fat_01a2338bb6137cb6b02bc7bb36c0b94a"}]}

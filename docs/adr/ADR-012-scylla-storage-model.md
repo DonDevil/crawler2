@@ -12,7 +12,7 @@ and bounded partition sizes at a 1M-page load, on Scylla 6.2 (open source).
 ## Decision
 
 1. **One table per access pattern**, in the service-owned `crawler2`
-   keyspace (29 tables; mapping in `docs/phases/p02-storage/schema.md`).
+   keyspace (29 tables at the time of writing; the current schema is `crawler2/storage/scylla/cql/V*.cql`).
    No generic entity table, no ORM, no secondary indexes or materialized
    views. W15 (path-pattern change history) is deferred: its producer
    (`page.changed`, P5) and pattern definition (P7) do not exist yet.
@@ -67,8 +67,8 @@ and bounded partition sizes at a 1M-page load, on Scylla 6.2 (open source).
 
 - Readers of sharded/bucketed tables fan out (e.g. 16 queries for a
   domain-day); all such reads are warm/cold paths in P1.
-- The partition benchmark (`benchmarks/p2-storage`) exercises exactly these
-  layout functions; its results bound the model at a 1M-page load.
+- The partition-size benchmark (removed from the repository) exercised exactly these
+  layout functions; its results bounded the model at a 1M-page load.
 - Cells written with `earliest_wins`/`version_wins` must only ever be
   written through those functions (documented in the CQL and layout.py).
 - Full-table rebuilds (token-range scans) and archival of authoritative

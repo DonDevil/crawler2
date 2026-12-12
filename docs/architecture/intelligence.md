@@ -1,7 +1,7 @@
 # Crawl intelligence (current state)
 
 P7 decides what, when and how to crawl **outside** the crawler. Full
-design, evidence and gates: [P7 documents](../phases/p07-crawl-intelligence/).
+design, evidence and gates: P7 documents.
 
 **Implemented (increment 1):** `crawler2/intelligence/sources.py`. This is
 a pure library for source health and fetch profiles:
@@ -32,7 +32,7 @@ a pure library for source health and fetch profiles:
   When off, empty, stale, rebuilding or unreachable, admission is today's
   P6 behaviour (plan B.5 #1).
 
-**Implemented (increment 3, offline only, [what.md](../phases/p07-crawl-intelligence/what.md)):**
+**Implemented (increment 3, offline only, what.md):**
 `crawler2/intelligence/what.py` is a pure library over P5 page facts:
 
 - per-host URL templates and their role (content, mixed, spam, listing);
@@ -47,7 +47,7 @@ behaviour is unchanged.
 
 1. WHEN: hub-novelty recrawl over WHAT's hub and content-link features,
    gated on a signal validated on a new labelled hub-revisit sample (G5
-   failed for `page.changed`). Readiness audit ([when.md](../phases/p07-crawl-intelligence/when.md)):
+   failed for `page.changed`). Readiness audit (when.md):
    M1 has 6 candidate hub revisits against the 50 required. The proposed
    hub-only collection W1 is not run, because the seeds have one active
    publishing family (D-21). There is no WHEN code;
@@ -55,16 +55,15 @@ behaviour is unchanged.
 
 **Phase status:** P7 is closed (D-22, approved 2026-10-09). Increments
 1–3 are implementation-complete. WHEN, priority and M2 are deferred, not
-passed; P7 neither schedules recrawls nor sets priorities:
-[exit.md](../phases/p07-crawl-intelligence/exit.md).
+passed; P7 neither schedules recrawls nor sets priorities.
 
 **Site/template clustering (plan feature 9)** is prototyped offline in P13
 (`crawler2-analytics cluster run`): it writes *unreviewed* bootstrap
 candidates next to an analytics export and never touches
 `intel_source_profiles`, advice or priorities. Importing reviewed candidates
 into P7 is a separate, not yet approved workflow
-([P13 design §10.1](../phases/p13-analytics/design.md)).
+(P13 design §10.1).
 
-Frozen P7 boundaries: [decisions.md §4](../phases/p07-crawl-intelligence/decisions.md).
+Frozen P7 boundaries: the P7 decision record (§4).
 
 Target relevance waits for P9; Tor profiles wait for a Tor deployment.

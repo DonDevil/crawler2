@@ -2,9 +2,7 @@
 
 How to install, configure, run, test, benchmark and recover the P9
 fingerprinter: media-centric encoder, representation registry and target
-manager. Design (source of truth):
-[`phases/p09-fingerprinter-encoder/design.md`](../phases/p09-fingerprinter-encoder/design.md).
-Gate status: [`exit.md`](../phases/p09-fingerprinter-encoder/exit.md). ADRs:
+manager. ADRs:
 [025](../adr/ADR-025-groupless-intake-and-gap-protocol.md),
 [026](../adr/ADR-026-durable-intents-and-held-publication.md),
 [027](../adr/ADR-027-runtime-profiles-fail-closed.md).
@@ -16,7 +14,7 @@ Gate status: [`exit.md`](../phases/p09-fingerprinter-encoder/exit.md). ADRs:
 | Code | fingerprinter repository, package `fingerprinter/` (`~/anti_piracy/fingerprinter`). V1 packages there are not used, except `acquisition.ssrf_guard` (reused as code). |
 | Local developer guide | fingerprinter `docs/v2-encoder.md` (environment, dependency files, CLI, tests, benchmarks; this runbook stays the cross-service reference) |
 | Tests | fingerprinter `tests/v2/` (unit + real-stack integration + GPU + simulated two-host); crawler2 `tests/integration/fingerprinter/` (cross-service, `scripts/test-fingerprinter-p9.sh`) |
-| Benchmarks | fingerprinter `benchmarks/p9-encoder/` (scripts + small result JSONs); datasets and run logs in `~/anti_piracy/datasets/p9/` (never in git) |
+| Datasets | `~/anti_piracy/datasets/p9/` (never in git) |
 | Durable state | Scylla keyspace `fingerprinter` (tablets off), MinIO buckets `fingerprinter-representations`, `fingerprinter-targets`; Redis `fp:` keys (rebuildable); local scratch per attempt |
 | Streams | consumes `events:encode.requested.v1` (no group); publishes `representation.ready.v1`, `encode.failed.v1` (held until `media-registry` exists), `target.registered.v1`, `target.retired.v1` (held until a consumer registers) |
 
@@ -68,7 +66,7 @@ killer) is **uncontrolled**; the work is recovered by lease expiry.
 
 ## 4. Configuration (`FINGERPRINTER_*`, `__` for sections)
 
-Selected values (all initial proposals; tuning needs measurements, exit.md §5):
+Selected values (all initial proposals; tuning needs measurements):
 
 | Setting | Value | Why / constraint |
 |---|---|---|
@@ -167,36 +165,22 @@ every candidate's frames/s, spread and peak VRAM:
 Calibration failure: exit 75 `calibration: batch 1 does not fit` (free VRAM)
 or exit 70 `calibration: device_error` (health-check the device).
 
-## 7. Tests and benchmarks
+## 7. Tests
 
 ```bash
 cd ~/anti_piracy/fingerprinter && . scripts/p9-env.sh
 env/bin/python -m pytest -p no:cacheprovider tests/v2 -q            # unit + real stack + GPU + two-host
 RUN_P9_SLOW=1 env/bin/python -m pytest -p no:cacheprovider tests/v2/test_sources.py tests/v2/test_targets.py -k "8gib or 5gib"  # real 8 GiB / > 5 GiB; idle disk
 cd ~/anti_piracy/crawler2 && scripts/test-fingerprinter-p9.sh -q    # cross-service
-cd ~/anti_piracy/fingerprinter/benchmarks/p9-encoder
-../../env/bin/python make_real_corpora.py {reel|c-prec|l-pairs|soak-1000}   # derive the corpora from S-SRC (resumable; needs ≥ 6 verified films)
-../../env/bin/python make_real_corpora.py verify-soak   # re-check: every SOAK-1000 expected failure fails in the real decoder (OF-5)
-../../env/bin/python calibrate.py --runs 2 --out results/b-cal-….json                                 # B-CAL
-../../env/bin/python bench_inference.py --corpus <C-PREC dir> --per-item 8 --frames 504 --reps 3 --out results/…json  # B-GPU-a (G-5; GPU batch = encoder calibration)
-../../env/bin/python precision.py --clips <C-PREC dir> --out results/…json                            # B-PREC, G-2 on C-PREC
-../../env/bin/python precision.py --clips <L-PAIRS dir> --pairs <L-PAIRS dir>/l-pairs.csv --out …     # B-PREC, G-2 + G-3 on L-PAIRS
-. ../../scripts/p9-env.sh && ../../env/bin/python bench_e2e.py --corpus <C-PREC dir> --device cpu --out …  # B-CPU (G-6); --device cuda = B-GPU-b
-. ../../scripts/p9-env.sh && ../../env/bin/python soak.py --corpus <SOAK-1000 dir> --devices cuda,cpu \
-    --attempt-timeout-s 3600 --attempt-lease-s 600 --orphan-grace-s 3900 --max-hours 48 --out results/soak-1000.json  # B-SOAK (G-8)
 ```
 
-On this laptop, run every heavy job (corpus builds, benchmarks, the slow
-tests, the soak) as its own `systemd-run --user --unit=p9-<name> -p MemoryMax=…
--p MemorySwapMax=0` unit with output to a log file: systemd-oomd kills the
-terminal's cgroup when user-session memory *pressure* stays > 50 % for 20 s
-(USB-HDD writeback), which killed several sessions on 2026-10-11. Wrap the
-soak in `systemd-inhibit --what=sleep:idle:shutdown` (a power-off during the
-~4 h run aborts it, as SOAK-1000 run 3 showed).
+The gate benchmarks (calibration, inference throughput, precision, end-to-end, soak) were run during P9; their scripts and
+results are no longer kept in the repository. Reports state a `gate_status`: a gate is evaluated only on its approved
+input set (C-PREC, L-PAIRS, SOAK-1000); any other corpus is reported as a measurement with `NOT MEASURED`.
 
-Reports state `gate_status`: a gate is evaluated only on its approved input set
-(C-PREC, L-PAIRS, SOAK-1000); any other corpus is reported as a measurement
-with `NOT MEASURED`.
+On a laptop, run heavy jobs (corpus builds, the slow tests, a soak) as their own memory-capped `systemd-run --user` unit with
+output to a log file: systemd-oomd kills the terminal's cgroup when user-session memory *pressure* stays above 50 % for 20 s.
+Wrap a long soak in `systemd-inhibit --what=sleep:idle:shutdown`.
 
 ## 8. Known limitations
 
@@ -206,4 +190,4 @@ intake gaps can lose requests permanently; candidate bytes are not archived
 identity; GPU behaviour depends on driver/runtime; NVDEC is not implemented;
 DNS rebinding is not closed (P14); real multi-machine operation is validated
 only in P14 (P9 = simulated two-host); replay re-publishes every crawler2 event
-type in the window; parameter values are initial. Details: exit.md §6.
+type in the window; parameter values are initial.

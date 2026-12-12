@@ -68,7 +68,7 @@ guard for side effects; correctness comes from idempotent repositories.
 - A relay outage longer than 14 days would expire unpublished rows; the
   `outbox_late_rows_total` metric and pending age need alerting (P14).
 - Outbox partitions are bounded by the cluster event rate: ≤ ~30k events/s
-  keeps a (shard, minute) partition under 100 MB (benchmarks.md). Beyond
+  keeps a (shard, minute) partition under 100 MB (measured in P2). Beyond
   that, raise the shard count (relays scan the union of old and new shards).
 - The transport is replaceable behind `EventPublisher`; the stream name
   (`events:<type>.v<major>`) is the contract with the fingerprinter.

@@ -1,8 +1,0 @@
-replication {'class': 'org.apache.cassandra.locator.NetworkTopologyStrategy', 'dc1': '3'}
-tables 74
-max migration 13
-attempts_by_correlation 80
-navigation_by_link_v2 80
-review_candidates 29
-links 3198 {None: 3107, 'GET': 84, 'POST': 7}
-ttl 2592000

@@ -1,8 +1,0 @@
-== SIGKILL M3 during QUORUM writes (RF=2 cross-host) analysis 2026-12-02T02:41:55+05:30
-writer: {"op": "write", "cl": "QUORUM", "attempted": 60000, "ok": 59644, "failed": 356, "fail_types": ["NoHostAvailable", "WriteTimeout"], "lat_ms_p50": 2.9, "lat_ms_p95": 6.0}
-M3 kill 02:37:20.645; M3 sstable key-set @02:38:34: gap 30974..31516 (543 ids); acked-in-gap=187 (30974..31160), failed-in-gap=356 (31161..31516)
-M2-only read CL=ONE of acked in 30974..31160 (coordinator M2):
-present on M2 path: 187 of 187
-[2026-12-01 21:11:57,190] Repair session 3 finished
-repair 1s
-{"acked": 59644, "acked_missing": 0, "cl": "ALL"}

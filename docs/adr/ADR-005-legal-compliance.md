@@ -35,5 +35,5 @@ come from the project owner / counsel, not be invented by engineering.
   without these answers: provenance, SHA-256 verification, append-only
   finalization, declared gaps, no legal claims. The open owner decisions it
   depends on are listed in
-  [P12 decisions §3](../phases/p12-evidence-collector/decisions.md). This ADR
+  the P12 decision record. This ADR
   stays open.

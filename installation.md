@@ -3,7 +3,7 @@
 This guide installs the current Crawler V2 development stack in this
 repository. It is not a production deployment recipe. Production topology
 and remaining acceptance gates are documented under
-`docs/phases/p14-production-hardening/`; M6 is not passed and the system is
+[`docs/operations/`](docs/operations/); M6 is not passed and the system is
 not production-ready.
 
 ## Supported installation paths

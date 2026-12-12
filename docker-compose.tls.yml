@@ -9,7 +9,7 @@
 #   docker compose -f docker-compose.yml -f docker-compose.secure.yml -f docker-compose.tls.yml \
 #     up -d redis minio scylla
 #
-# Kernel: Scylla needs fs.aio-max-nr headroom (>= 1048576 recommended); see docs/phases/p02-storage/scylla-security.md.
+# Kernel: Scylla needs fs.aio-max-nr headroom (>= 1048576 recommended); see docs/operations/two-machine-topology.md and docs/operations/aio-limit.md.
 # Firewall: allow tcp/9042 from the crawler host(s) only; nothing else is published.
 # Client hosts set: CRAWLER2_SCYLLA__CONTACT_POINTS=<DB-HOST-LAN-IP> CRAWLER2_SCYLLA__TLS_ENABLED=true
 #   CRAWLER2_SCYLLA__TLS_CA_FILE=<path to ca.pem> (CA only; never the CA key or the server key).

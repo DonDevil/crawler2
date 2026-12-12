@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # P11 match-feedback test tier, run from the host against the compose stack (like
 # scripts/test-intelligence.sh): unit tests and the Scylla/Redis-backed M4 replay
-# (docs/phases/p11-feedback-loop/validation.md). Needs `make up` first. Uses its own
+#. Needs `make up` first. Uses its own
 # throwaway keyspace (crawler2_it_p11_host), private stream prefixes and frontier
 # namespaces (Redis db 9); never a run's keyspace or Redis keys.
 #

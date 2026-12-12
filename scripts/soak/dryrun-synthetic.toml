@@ -1,6 +1,6 @@
 # Harness mechanics check with a generated workload (no services needed): ~2 minutes.
 #   crawler2-soak dry-run scripts/soak/dryrun-synthetic.toml
-# The verdict of a synthetic run is never M6 evidence (see docs/phases/p14-production-hardening/soak.md).
+# The verdict of a synthetic run is never M6 evidence (see docs/operations/soak.md).
 run_name = "dryrun-synthetic"
 mode = "synthetic"
 duration_h = 0.0334          # 2 minutes

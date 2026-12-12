@@ -1,8 +1,12 @@
-# crawler2 operational API: proposed contract for Control Center (Phase 5, Report O)
+# crawler2 operations API (`crawler2-ops`)
 
-**Partially implemented (2026-12-02, M2): endpoints marked IMPLEMENTED below are Scylla-backed and tested; the Redis-side ones (`/v1/frontier`, `/v1/frontier/dead-letters`, `POST /v1/pause|resume`, `/v1/config/strict`) are routed in `crawler2/ops_api/server.py` and implemented in `ops_api/redis_backend.py`; reconciled 2026-12-04, when the read paths were verified live (see the Control Center repository's `docs/api-inventory.md`). `/v1/workers` and `/v1/failures/stats` were added 2026-12-04 (see "Worker registry" below).** It builds on the capability map in
-[control-center-contracts.md](control-center-contracts.md) (today there is no HTTP service API; Control Center spawns CLIs and
-reads Scylla directly). Author: Dhanush-Crawler-Node session, 2026-12-02.
+The HTTP service Control Center talks to. Everything below is **implemented**; routes are declared in
+`crawler2/ops_api/server.py` and backed by `ops_api/backend.py` (Scylla), `redis_backend.py` (frontier),
+`crawldata_backend.py` (crawl data), `evidence_backend.py` (evidence). The capability map it builds on is
+[control-center-contracts.md](control-center-contracts.md).
+
+Run it with `crawler2-ops serve --tokens FILE [--host 127.0.0.1] [--port 8765] [--tls-cert PEM --tls-key PEM]` and issue
+tokens with `crawler2-ops token --tokens FILE --name NAME --scope ops:read [--scope ops:control] [--scope ops:admin]`.
 
 ## Rules
 
@@ -18,21 +22,31 @@ reads Scylla directly). Author: Dhanush-Crawler-Node session, 2026-12-02.
 
 ## Surface
 
-| Method and path | Purpose | Backing call today |
+Scopes: `ops:read` for every `GET` except health, `ops:control` for pause/resume, run limits and review status,
+`ops:admin` for the sandbox reset.
+
+| Method and path | Scope | Purpose |
 |---|---|---|
-| `GET /v1/health` | liveness (process up) | none  **IMPLEMENTED (open, no token)** |
-| `GET /v1/ready` | Scylla (+ schema version current), Redis, MinIO each probed with the service's own connection settings | **IMPLEMENTED (2026-12-04).** `200` with `data: {status: ready\|not_ready, dependencies: {scylla\|redis\|minio: {status, reason?, ...}}}`. Dependency `status` is `healthy`, `unavailable` (with `reason`: `connection_failed`, `timeout`, `authentication_failed`, `access_denied`, `tls_failed`, `bucket_missing`, `not_configured`, `unexpected_response`, `error`) or `schema_outdated` (Scylla). Reasons are codes; exception text is never returned. HTTP status stays 200 whenever the service answers: consumers must read `status`. Redis check = authenticated read of the service's own `paused` hash; MinIO = read-only `HEAD` of the raw bucket (needs list/head permission on it); each check is bounded (MinIO 5 s, overall 12 s). **Breaking change** from the earlier flat shape (`scylla: ok`, `redis: not_checked`). The service still refuses to start if Scylla is unreachable at boot, so `scylla: unavailable` appears only for outages after start. |
-| `GET /v1/workers` | worker state, pool, claims/attempts/lost/report_failures, last heartbeat | worker metrics and `worker_state` events (no status store yet) |
-| `GET /v1/frontier` | depth per queue, scheduled, leased, gated/saturated domains, dead letters, counters | `Frontier.stats()` |
-| `GET /v1/frontier/dead-letters?limit=` | failed tasks with reason | `Frontier.dead_letters()` |
-| `GET /v1/jobs`, `GET /v1/jobs/{crawl_job_id}` | campaign status | **missing**: no job concept  **IMPLEMENTED (V014 registry; status is `finished` or `unknown`, never `running`)** |
-| `POST /v1/pause`, `POST /v1/resume` (`ops:control`) | stop/start claiming, per pool or global | **missing**: needs a Redis `paused` flag checked in `claim.lua` |
-| `GET /v1/failures/stats?window=` | failure counts by outcome/reason/domain | attempt events / `attempts_by_correlation` (30-day TTL) |
-| `GET /v1/config/strict` | effective mode, allowed domains, `max_external_redirect_hops` | settings (read-only; changing it needs a worker restart) |
-| `GET /v1/review-candidates?domain=&status=` | list with sightings | `review_candidates` reads  **IMPLEMENTED (domain required, at most 200)** |
-| `POST /v1/review-candidates/{id}/status` (`ops:control`) | `new` / `confirmed` / `rejected` / `ignored` | **missing**: no writer for `review_status`  **IMPLEMENTED (writer identity is the app role)** |
-| `GET /v1/trace/correlation/{correlation_id}` | all attempts of one logical task, ordered, with outcome and navigation rows | `attempts_by_correlation` (V012)  **IMPLEMENTED (attempts only; navigation rows not included)** |
-| `GET /v1/trace/attempt/{attempt_id}` | one attempt and its events | same, plus navigation tables  **IMPLEMENTED (summary only; navigation not included)** |
+| `GET /v1/health` | none | liveness (process up) |
+| `GET /v1/ready` | read | Scylla (and schema version), Redis and MinIO each probed with the service's own connection settings. Always HTTP 200 while the service answers; read `data.status` (`ready` or `not_ready`) and `data.dependencies.{scylla,redis,minio}.status` (`healthy`, `unavailable` with a `reason` code such as `connection_failed`, `timeout`, `authentication_failed`, `access_denied`, `tls_failed`, `bucket_missing`, `not_configured`, `unexpected_response`, `error`, or `schema_outdated` for Scylla). Exception text is never returned. Checks are bounded (MinIO 5 s, overall 12 s). The service refuses to start if Scylla is unreachable at boot. |
+| `GET /v1/workers` | read | worker registry (see below) |
+| `GET /v1/frontier` | read | depth per queue, scheduled, leased, gated/saturated domains, dead letters, counters (`Frontier.stats()`) |
+| `GET /v1/frontier/dead-letters?limit=` | read | failed tasks with reason |
+| `GET /v1/jobs`, `GET /v1/jobs/{crawl_job_id}` | read | campaign registry (V014/V015); status is `finished` or `unknown`, never `running` |
+| `POST /v1/pause`, `POST /v1/resume` | control | stop or start claiming, per pool or globally |
+| `GET /v1/failures/stats` | read | frontier failure counters (see below) |
+| `GET /v1/config/strict` | read | effective strict-navigation mode, allowed domains, `max_external_redirect_hops` (changing it needs a worker restart) |
+| `GET /v1/review-candidates?domain=&status=` | read | review candidates with sightings (domain required, at most 200) |
+| `POST /v1/review-candidates/{id}/status` | control | `new` / `confirmed` / `rejected` / `ignored` (the writer uses the `app` Scylla role) |
+| `GET /v1/trace/correlation/{correlation_id}` | read | attempts of one logical task, ordered, with outcomes (navigation rows not included) |
+| `GET /v1/trace/attempt/{attempt_id}` | read | one attempt (summary; navigation not included) |
+| `GET /v1/evidence?target_id=&month=YYYY-MM` | read | evidence items of a target in a month (both parameters required) |
+| `GET /v1/evidence/{evidence_id}` | read | candidate dossier, finalized versions and the provenance chain; absent links are reported as `present: false` |
+| `GET /v1/evidence/{evidence_id}/audit?limit=` | read | audit trail (default 100, at most 500) |
+| `GET /v1/domains`, `/v1/domains/{id}`, `/v1/domains/{id}/urls`, `/v1/domains/{id}/stats?cap=` | read | crawl data, see below |
+| `GET /v1/urls/{id}`, `/versions`, `/changes`, `/links`, `/jobs`, `/versions/{vid}/body?max_bytes=` | read | crawl data, see below |
+| `GET /v1/run`, `POST /v1/run/start`, `POST /v1/run/clear` | read / control | run limits, see below |
+| `POST /v1/sandbox/reset` | admin | guarded sandbox reset, see below |
 
 ## Added 2026-12-02: guarded sandbox reset (not in the original proposal)
 
@@ -80,7 +94,13 @@ All `ops:read`, all `GET`, implemented in `crawler2/ops_api/crawldata_backend.py
 | `GET /v1/urls/{id}/links?direction=` | outgoing links (`links_by_page_version`) or inbound links (`inlinks_by_url`) |
 | `GET /v1/urls/{id}/jobs` | crawl jobs that touched the URL (`crawl_jobs_by_url`) |
 
-Page BODIES are not served here: they are content-addressed in object storage; only digests and sizes are returned.
+Two further read endpoints were added later:
+
+* `GET /v1/domains/{id}/stats?cap=` counts a domain's known pages by summing its 64 `urls_by_domain` shards, stopping at `cap`
+  (default 10000, at most 100000); the answer carries `pages`, `at_least` (true when the cap was reached) and `cap`.
+* `GET /v1/urls/{id}/versions/{vid}/body?max_bytes=` returns the stored **text** of one page version, read from MinIO by its content
+  digest and capped at `max_bytes` (default 262144, at most 1000000); the version is looked up over up to 36 months of
+  `page_versions_by_url`. It answers `501` when the service has no object-store credentials. Show the result as source, never as a page.
 
 No re-crawl or write endpoint exists; "next scan" is not stored (the revisit gate is a fixed interval). Tests: `tests/unit/ops_api/test_crawldata_api.py`.
 

@@ -101,8 +101,7 @@ consumer's phase.
 ## First user
 
 The P8 resolver (`crawler2-media resolve`, tables `media_reader_state`,
-`media_reader_gaps`, `media_observation_claims`; P8 design §4,
-[docs/phases/p08-media-registry/](../phases/p08-media-registry/)). This
+`media_reader_gaps`, `media_observation_claims`; P8 design §4). This
 ADR is not a general framework: a further consumer needs its own design
 review that shows it meets the conditions above.
 

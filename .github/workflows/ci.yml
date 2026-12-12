@@ -77,7 +77,7 @@ jobs:
           docker compose -f docker-compose.yml -f docker-compose.secure.yml config -q
 
   # Later test tiers against the real stack (no GPU, no licensed media, no credentials).
-  # P8-P13 tiers were not in CI before P14 (to_complete.md X-8).
+  # P8-P13 tiers were not in CI before P14.
   tiers:
     runs-on: ubuntu-24.04
     needs: quality

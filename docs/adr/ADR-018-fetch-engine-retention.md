@@ -7,8 +7,7 @@ Status: Accepted (P4, 2026-09-29).
 V1 shipped aiohttp, httpx, Tor-over-httpx, Playwright, Selenium,
 Scrapling and a hybrid chain over them. Plan A.3 kept Scrapling only if
 it beat Playwright on a measured site set; D14 asked whether Selenium
-earns a place. P4 measured each V1 engine on the P0 seeds (P4 design
-§28, `benchmarks/p4-fetch/results/20260929T073053Z/`).
+earns a place. P4 measured each V1 engine on the P0 seeds (results not kept in the repository).
 
 ## Decision
 

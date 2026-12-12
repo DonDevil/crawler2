@@ -73,25 +73,7 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "N", "S", "BLE", "PT"]
 "crawler2/media/store.py" = ["S608"]
 # DuckDB/CQL over identifiers from the dataset catalog; user values are bound or quoted.
 "crawler2/analytics/**" = ["S608"]
-# dev benchmark tooling: fixed docker/cqlsh invocations on our own keyspace names
-"benchmarks/p2-storage/**" = ["S603", "S607", "S608"]
-# dev benchmark tooling: seeded pseudo-random workloads, fixed lscpu call
-"benchmarks/p3-frontier/**" = ["S311", "S603", "S607"]
-# dev benchmark tooling: seeded sampling of evaluation pairs
-"benchmarks/p5-extraction/**" = ["S311"]
-# Phase 4 qualification tools: terse one-shot scripts (plain asserts, single-letter loop vars)
-"benchmarks/p4-fetch/filmhub_campaign.py" = ["S101", "PT018", "N805", "E741", "B007", "SIM115"]
-"benchmarks/p4-fetch/xhost_nav_check.py" = ["E741", "BLE001"]
-"benchmarks/p4-fetch/phase4_browser_bench.py" = ["S101"]
-"benchmarks/p5-security/rebind_spike.py" = ["S101", "S104", "S110", "S113", "B007", "BLE001", "E501", "E701", "E702", "E741", "N801", "N805", "N812", "RUF006", "SIM105", "SIM117", "ASYNC"]
-"benchmarks/p5-filmhub/precheck.py" = ["S101", "S113", "E501", "E701", "E702", "E741", "BLE001", "B007", "SIM115", "PTH123", "UP"]
-"benchmarks/p5-filmhub/campaign.py" = ["E501", "E402", "S101", "S105", "ANN", "RUF012", "PTH123", "SIM115", "B023"]
-"benchmarks/p5-filmhub/persisted_counts.py" = ["E402", "S608", "E501"]
 "scripts/smoke-browser-image.py" = ["E501", "RUF012", "ANN", "S104"]
-"benchmarks/p5-reliability/lease_outage.py" = ["E501", "E402", "S101", "S110", "S603", "S607", "BLE001", "SIM115", "PTH123", "RUF005", "ARG002"]
-"benchmarks/p5-extraction/filmhub_revisions.py" = ["E501", "E402", "S113", "S310", "S101", "SIM115", "PTH123"]
-# exit-gate benchmark: fixed ffmpeg calls, plain asserts, catalog query on its own keyspace
-"benchmarks/p8-media/**" = ["S101", "S603", "S607", "S608"]
 
 # soak harness: fixed-argv nvidia-smi/git/validator calls, seeded synthetic workload; criterion
 # messages are operator-facing sentences
@@ -108,7 +90,7 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "N", "S", "BLE", "PT"]
 python_version = "3.12"
 strict = true
 plugins = ["pydantic.mypy"]
-files = ["crawler2", "contracts/src", "tests", "benchmarks/p2-storage", "benchmarks/p3-frontier", "benchmarks/p8-media"]
+files = ["crawler2", "contracts/src", "tests"]
 
 # Producers construct contract models in code; unknown keyword arguments must
 # fail type checking even though the models ignore unknown fields at runtime

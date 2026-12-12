@@ -1,9 +1,11 @@
 # Extraction & page intelligence (current state)
 
+> The measurement scripts and result files named below were removed from the repository with the benchmark folders; the figures are kept as recorded.
+
 Extraction turns a recorded response body into **page facts**: links,
 media references, metadata, a hash set and the page's revision. Full
 design, measurements and exit gates:
-[P5 phase documents](../phases/p05-extraction-page-intelligence/).
+P5 phase documents.
 Decision: [ADR-020](../adr/ADR-020-page-revisions.md) (page revisions,
 `page.changed`, contract 1.1).
 

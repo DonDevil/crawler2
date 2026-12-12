@@ -3,7 +3,7 @@
 Workers turn frontier claims into **attempt facts**. One runtime runs
 every pool; a pool is an execution queue plus a pluggable `Fetcher`.
 Full design, measurements and exit gates:
-[P4 phase document](../phases/p04-fetch-workers/p4-fetch-layer-worker-pools.md).
+P4 phase document.
 Decisions: [ADR-017](../adr/ADR-017-fetch-runtime-boundary.md) (boundary,
 outcomes, frontier mapping), [ADR-018](../adr/ADR-018-fetch-engine-retention.md)
 (httpx + Playwright; Scrapling and Selenium dropped).
@@ -63,7 +63,7 @@ Local capacity never bypasses P3 domain politeness.
   request, sub-resource and WebSocket (check at request time, not a pin).
   `workers.fetch.ssrf_allowed_networks` is for fixtures and is refused when
   `environment=prod`. Details and residual risks:
-  [P14 security](../phases/p14-production-hardening/security.md) §1.
+  P14 security §1.
 - **Rate limits (P14, X-14).** A 429 (or 503 with `Retry-After`) widens that
   domain's politeness interval (exponential from `workers.rate_limit_backoff.base_s`,
   `Retry-After` honoured, capped at `max_s`) and is cleared on the next success or

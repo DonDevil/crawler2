@@ -6,8 +6,7 @@ catalog, generated JSON Schemas and golden compatibility fixtures.
 Shared by `crawler2` and the `fingerprinter` (ADR-007, ADR-010).
 
 - Version **1.0.0** = contract major 1. Sole runtime dependency: pydantic.
-- Design: `docs/phases/p01-contracts/design.md`; events:
-  `docs/phases/p01-contracts/events.md`; decisions: ADR-008 (IDs),
+- Decisions: ADR-008 (IDs),
   ADR-009 (envelope and evolution), ADR-010 (scope), ADR-011 (boundary).
 
 Rules (ADR-009):

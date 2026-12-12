@@ -4,7 +4,7 @@ P6 classifies requests and links with explicit, provenance-carrying rules
 and turns seeds, search results and discovered links into frontier
 admissions. It classifies and applies stated policy; it does not score,
 learn or prioritise (P7). Full design and measurements:
-[P6 phase documents](../phases/p06-filter-discovery/). Decision:
+P6 phase documents. Decision:
 [ADR-021](../adr/ADR-021-filter-rules-and-admission.md).
 
 ## The M1 loop

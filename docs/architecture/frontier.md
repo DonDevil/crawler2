@@ -1,10 +1,12 @@
 # Frontier (current state)
 
+> The measurement scripts and result files named below were removed from the repository with the benchmark folders; the figures are kept as recorded.
+
 The frontier decides **what is executable now, on which execution queue,
 and who owns it**. It is an execution scheduler over Redis, not a record
 of the web: it forgets a URL as soon as its task ends. Full design,
 data model and measured results:
-[P3 phase document](../phases/p03-frontier-scheduling/p3-frontier-scheduling.md).
+P3 phase document.
 Decisions: [ADR-015](../adr/ADR-015-frontier-execution-model.md) (queues,
 shared gate, eligible-domain index), [ADR-016](../adr/ADR-016-frontier-task-lifecycle.md)
 (task lifecycle, dedup, retries, admission), [ADR-019](../adr/ADR-019-frontier-domain-inflight-limit.md)
@@ -81,7 +83,7 @@ or a duplicate learns whose task covers the URL. The frontier never re-tags a ta
 deduplication stays "one active task per URL (or per URL + context)". Which jobs met a URL, and how each fared, lives in
 Scylla (`crawl_job_urls`, `crawl_jobs_by_url`, V015) and is written by the admitter and the worker runtime, not by Lua.
 Once a task completes it is deleted, so a later job admits a fresh task of its own (a re-crawl) subject to the revisit
-window. Details and decisions: `docs/phases/current-phase-5-crawler-scylla-readiness/correlation-ids-audit.md` section 10.
+window. The correlation id is set at admission and kept for the task's life (`cor` field).
 
 ## Per-task context (strict navigation)
 

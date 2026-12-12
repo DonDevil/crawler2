@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Forced-command receiver for off-machine Scylla backups (runs on the BACKUP host, e.g. Dhanush).
 
-Installed as the ``command=`` of one dedicated, restricted authorized_keys entry (see docs/phases/current-phase-5-crawler-scylla-readiness/backup-schedule.md).
+Installed as the ``command=`` of one dedicated, restricted authorized_keys entry (see docs/operations/backup-schedule.md).
 It is the ONLY thing that key can do. It never gives a shell and never touches anything outside BASE.
 
 Accepted requests (SSH_ORIGINAL_COMMAND), everything else is refused with exit 126:
