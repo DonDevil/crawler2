@@ -33,6 +33,7 @@ from crawler2.core.identity import WorkerIdentity
 from crawler2.core.observability import Metrics, configure_logging, get_logger
 from crawler2.crawlers.policy import NavigationPolicy
 from crawler2.discovery.admission import Admitter, LinkAdmissionService, Scope
+from crawler2.discovery.requeue import RequeueReport, find_blocked, requeue
 from crawler2.discovery.search.runner import SearchRunner, http_fetch, read_queries
 from crawler2.discovery.seeds import load_seeds
 from crawler2.filtering.store import RulesetHolder
@@ -316,6 +317,58 @@ def cmd_search(args: Any, settings: Settings) -> int:
     return _repeat(args.every, run)
 
 
+def _requeue_urls(ctx: Any, args: Any) -> Any:
+    """(url, url_id) of what the operator pointed at: all URLs of the given hosts and crawl jobs."""
+    seen: set[str] = set()
+    for host in args.domain:
+        ref = UrlRef.of(f"https://{host.strip().lower()}/")
+        for known in ctx.storage.urls.urls_of_domain(ref.domain_id):
+            if str(known.url_id) not in seen:
+                seen.add(str(known.url_id))
+                yield known.url, known.url_id
+    for raw in args.job:
+        for ju in ctx.storage.crawl_job_urls.urls_for_job(CrawlJobId(raw), limit=100_000):
+            if str(ju.url_id) not in seen:
+                seen.add(str(ju.url_id))
+                yield ju.url, ju.url_id
+
+
+def cmd_requeue(args: Any, settings: Settings) -> int:
+    """Find URLs that crawl policy refused; with --apply re-admit them. Dry run by default."""
+    if not args.domain and not args.job:
+        print("give at least one --domain HOST or --job JOB_ID", file=sys.stderr)
+        return 2
+    since = None
+    if args.since:
+        since = datetime.fromisoformat(args.since)
+        since = since if since.tzinfo else since.replace(tzinfo=UTC)
+    ctx = build(settings)
+    report = RequeueReport()
+    blocked = find_blocked(
+        _requeue_urls(ctx, args),
+        ctx.storage.fetch_attempts,
+        since=since,
+        limit=args.limit,
+        report=report,
+    )
+    if not args.apply:
+        for _ in blocked:  # exhaust the generator: it only reads
+            pass
+        print(
+            json.dumps(
+                report.to_doc() | {"dry_run": True, "hint": "add --apply to re-admit these URLs"},
+                indent=2,
+                sort_keys=True,
+            )
+        )
+        return 0
+    job = _start_job(ctx, "requeue", ",".join(args.domain + args.job), "policy_blocked")
+    requeue(blocked, ctx.admitter, crawl_job_id=job, report=report)
+    print(json.dumps(report.to_doc() | {"dry_run": False}, indent=2, sort_keys=True), flush=True)
+    _finish_job(ctx, job)
+    return 0
+
+
 def cmd_decisions(args: Any, settings: Settings) -> int:
     from crawler2.storage.scylla import ScyllaStorage
 
@@ -354,6 +407,30 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--queries", required=True, help="operator query file")
     p.add_argument("--every", type=float, default=None, help="repeat every S seconds")
     p.set_defaults(func=cmd_search)
+    p = sub.add_parser(
+        "requeue",
+        help="re-admit URLs that crawl policy refused (dry run unless --apply)",
+    )
+    p.add_argument(
+        "--domain",
+        action="append",
+        default=[],
+        help="host whose known URLs are checked (repeatable)",
+    )
+    p.add_argument(
+        "--job",
+        action="append",
+        default=[],
+        help="crawl job id whose URLs are checked (repeatable)",
+    )
+    p.add_argument(
+        "--since",
+        default=None,
+        help="only refusals finished at/after this ISO time (UTC if no zone)",
+    )
+    p.add_argument("--limit", type=int, default=None, help="stop after N refused URLs")
+    p.add_argument("--apply", action="store_true", help="really re-admit (default: only count)")
+    p.set_defaults(func=cmd_requeue)
     p = sub.add_parser("decisions", help="show the recorded filter decisions of a URL")
     p.add_argument("url")
     p.set_defaults(func=cmd_decisions)
