@@ -273,7 +273,7 @@ def _finish_job(ctx: Any, job: CrawlJobId) -> None:
 
 def _policy_sync(ctx: Any, settings: Settings, *, apply: bool = True) -> Any:
     """Re-admit policy-refused pages if the crawl policy changed since the last start."""
-    job = _start_job(ctx, "policy-sync", "policy", "policy_blocked") if apply else None
+    job = _start_job(ctx, "seeds", "policy", "policy_blocked") if apply else None
 
     def urls_of_host(host: str) -> Any:
         ref = UrlRef.of(f"https://{host}/")

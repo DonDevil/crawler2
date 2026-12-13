@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import contextlib
 from datetime import timedelta
+from types import SimpleNamespace
 from typing import Any
 
 from crawler2.core.configuration import Settings
 from crawler2.core.configuration.settings import StrictMode
+from crawler2.discovery import cli
 from crawler2.discovery.policy_sync import policy_fingerprint, sync
 from tests.unit.discovery.test_admission import T0, World
 from tests.unit.discovery.test_requeue import FAIL, Attempts, urls
@@ -118,3 +120,33 @@ def test_a_failed_re_admit_leaves_the_marker_so_the_next_start_retries() -> None
     with contextlib.suppress(RuntimeError):
         sync(settings("site.test"), old, host_urls, attempts(), w.admitter, crawl_job_id=None)
     assert old.writes == []
+
+
+def test_policy_sync_registers_a_supported_crawl_job_kind(monkeypatch) -> None:
+    class Jobs:
+        kind: str | None = None
+
+        def register(self, _job: Any, **kwargs: Any) -> None:
+            self.kind = kwargs["kind"]
+
+        def finish(self, *_args: Any, **_kwargs: Any) -> None:
+            pass
+
+    jobs = Jobs()
+    ctx = SimpleNamespace(
+        storage=SimpleNamespace(crawl_jobs=jobs, fetch_attempts=object()),
+        redis=object(),
+        admitter=object(),
+    )
+    monkeypatch.setattr(cli, "RedisMarker", lambda *_args, **_kwargs: object())
+    monkeypatch.setattr(
+        cli,
+        "policy_sync",
+        lambda *_args, **_kwargs: SimpleNamespace(
+            state="unchanged", fingerprint="x", previous=None, requeue=None
+        ),
+    )
+
+    cli._policy_sync(ctx, settings("site.test"))
+
+    assert jobs.kind == "seeds"
