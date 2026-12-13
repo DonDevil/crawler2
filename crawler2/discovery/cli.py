@@ -407,7 +407,7 @@ def cmd_requeue(args: Any, settings: Settings) -> int:
             )
         )
         return 0
-    job = _start_job(ctx, "requeue", ",".join(args.domain + args.job), "policy_blocked")
+    job = _start_job(ctx, "seeds", ",".join(args.domain + args.job), "policy_blocked")
     requeue(blocked, ctx.admitter, crawl_job_id=job, report=report)
     print(json.dumps(report.to_doc() | {"dry_run": False}, indent=2, sort_keys=True), flush=True)
     _finish_job(ctx, job)

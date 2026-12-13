@@ -150,3 +150,31 @@ def test_policy_sync_registers_a_supported_crawl_job_kind(monkeypatch) -> None:
     cli._policy_sync(ctx, settings("site.test"))
 
     assert jobs.kind == "seeds"
+
+
+def test_manual_requeue_apply_registers_a_supported_crawl_job_kind(monkeypatch) -> None:
+    class Jobs:
+        kind: str | None = None
+
+        def register(self, _job: Any, **kwargs: Any) -> None:
+            self.kind = kwargs["kind"]
+
+        def finish(self, *_args: Any, **_kwargs: Any) -> None:
+            pass
+
+    jobs = Jobs()
+    world = World()
+    known_urls = [
+        SimpleNamespace(url=url, url_id=url_id) for url, url_id in urls("blocked", "budget")
+    ]
+    storage = SimpleNamespace(
+        crawl_jobs=jobs,
+        fetch_attempts=attempts(),
+        urls=SimpleNamespace(urls_of_domain=lambda _domain: known_urls),
+    )
+    ctx = SimpleNamespace(storage=storage, admitter=world.admitter)
+    monkeypatch.setattr(cli, "build", lambda _settings: ctx)
+    args = SimpleNamespace(domain=["site.test"], job=[], since=None, limit=None, apply=True)
+
+    assert cli.cmd_requeue(args, settings("site.test")) == 0
+    assert jobs.kind == "seeds"
